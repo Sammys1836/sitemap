@@ -757,3 +757,160 @@
     start();
   }
 })();
+
+
+
+/* MAGMA V8.6 - Dynamic Product Breadcrumbs */
+(function () {
+  'use strict';
+
+  if (window.__magmaBreadcrumbV86) return;
+  window.__magmaBreadcrumbV86 = true;
+
+  const currentClass = 'magma-current-crumb-v86';
+  const normalize = value =>
+    (value || '').replace(/\s+/g, ' ').trim();
+
+  let queued = false;
+  let connected = false;
+  let observer;
+  let rootObserver;
+  let observedRoot;
+
+  function render() {
+    queued = false;
+
+    const store = document.querySelector(
+      '.ec-store.ec-store__product-page'
+    );
+
+    if (!store) {
+      document.querySelectorAll('.' + currentClass)
+        .forEach(el => el.remove());
+      return;
+    }
+
+    const title = store.querySelector(
+      '.product-details__product-title'
+    );
+
+    const name = normalize(title && title.textContent);
+    if (!name) return;
+
+    const trails = [
+      ...store.querySelectorAll(
+        '.ec-breadcrumbs, .breadcrumbs'
+      )
+    ].filter(el =>
+      !el.parentElement.closest(
+        '.ec-breadcrumbs, .breadcrumbs'
+      ) && el.querySelector('a')
+    );
+
+    for (const trail of trails) {
+      const old = trail.querySelector('.' + currentClass);
+
+      const native = [
+        ...trail.querySelectorAll(
+          '[aria-current="page"], .ec-breadcrumbs__item, .breadcrumbs__item, a, li'
+        )
+      ].some(el =>
+        !el.closest('.' + currentClass) &&
+        normalize(el.textContent) === name
+      );
+
+      if (native) {
+        if (old) old.remove();
+        continue;
+      }
+
+      if (old) {
+        if (normalize(old.textContent) !== name) {
+          old.textContent = name;
+        }
+        continue;
+      }
+
+      const list = trail.matches('ol,ul')
+        ? trail
+        : trail.querySelector('ol,ul');
+
+      const parent = list || trail;
+      const item = document.createElement(
+        list ? 'li' : 'span'
+      );
+
+      item.className = currentClass;
+      item.setAttribute('aria-current', 'page');
+      item.textContent = name;
+      parent.appendChild(item);
+    }
+  }
+
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    window.requestAnimationFrame(render);
+  }
+
+  function attachRoot() {
+    const root = document.querySelector('.ec-size') ||
+                 document.querySelector('.ec-store');
+
+    if (root !== observedRoot) {
+      if (observer) observer.disconnect();
+      observedRoot = root;
+
+      if (root) {
+        observer = new MutationObserver(schedule);
+        observer.observe(root, {
+          childList: true,
+          subtree: true,
+          characterData: true
+        });
+      }
+    }
+
+    const event = window.Ecwid &&
+                  window.Ecwid.OnPageLoaded;
+
+    if (!connected &&
+        event &&
+        typeof event.add === 'function') {
+      connected = true;
+
+      event.add(function () {
+        attachRoot();
+        schedule();
+      });
+    }
+
+    schedule();
+  }
+
+  function start() {
+    attachRoot();
+
+    rootObserver = new MutationObserver(function () {
+      const root = document.querySelector('.ec-size') ||
+                   document.querySelector('.ec-store');
+
+      if (root !== observedRoot || !connected) {
+        attachRoot();
+      }
+    });
+
+    rootObserver.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded', start, { once: true }
+    );
+  } else {
+    start();
+  }
+})();
