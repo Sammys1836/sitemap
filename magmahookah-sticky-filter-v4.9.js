@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage3-v6-8-desktop-titles-v2.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v1.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -1978,6 +1978,109 @@ function productLink(candidate,id){
    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
    if(desktop.addEventListener)desktop.addEventListener('change',schedule);else desktop.addListener(schedule);
    const link=document.getElementById('magma-external-css-diagnostic-v1');if(link)link.addEventListener('load',schedule,{once:true});
+   window.addEventListener('pageshow',schedule);schedule();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+
+/* Signature V1: product listing presentation and verified detail links. */
+(function signatureCardsV1(){
+ 'use strict';
+ if(window.__magmaSignatureV1)return;window.__magmaSignatureV1=true;
+ const selector='.ec-store .grid-product',mark='data-magma-signature-card',nativeMark='data-magma-signature-native',duplicate='data-magma-signature-duplicate';
+ const cardRecords=new Map(),dupRecords=new Set(),marks=new Set();
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const clean=s=>norm(s).replace(/\s+(?:hookah\s+shisha\s+tobacco|shisha\s+hookah\s+tobacco|hookah\s+tobacco|shisha\s+tobacco|hookah\s+charcoals)$/i,'');
+ const active=()=>getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim()==='v1';
+ const put=(e,k,v='')=>{if(e.getAttribute(k)!==v)e.setAttribute(k,v);};
+ function route(a,card){
+   if(!a||!a.hasAttribute('href')||a.hasAttribute('download'))return null;
+   try{
+     const u=new URL(a.getAttribute('href'),location.href);
+     if(!/^https?:$/.test(u.protocol)||u.username||u.password)return null;
+     if(u.origin!==location.origin&&!/^(?:www\.)?magmahookah\.com$/i.test(u.hostname))return null;
+     const direct=/\/[^/]+-p(\d+)\/?$/.exec(u.pathname);
+     const hash=/^#!?\/(?:[^/?#]+\/)?p\/(\d+)(?:[/?#]|$)/.exec(u.hash);
+     const path=/\/(?:products|product)\/(?:[^/]+\/)?(\d+)\/?$/.exec(u.pathname);
+     const id=(direct||hash||path)?.[1];if(!id)return null;
+     const cardId=[...card.classList].map(x=>/^grid-product--id-(\d+)$/.exec(x)).find(Boolean)?.[1];
+     if(cardId&&cardId!==id)return null;
+     return {a,id,href:u.href};
+   }catch(_){return null;}
+ }
+ function productRoute(card){
+   const links=[...card.querySelectorAll('a.grid-product__title,a.grid-product__image,.grid-product__title a,.grid-product__image a')];
+   for(const e of card.querySelectorAll('.grid-product__title,.grid-product__title-inner,.grid-product__image')){
+     const a=e.closest('a[href]');if(a&&card.contains(a))links.push(a);
+   }
+   const routes=[...new Set(links)].filter(a=>!a.closest('.grid-product__button,.grid-product__buy-now')).map(a=>route(a,card)).filter(Boolean);
+   if(!routes.length||new Set(routes.map(x=>x.id)).size!==1)return null;
+   return routes[0];
+ }
+ function restore(card,rec){rec.link.remove();rec.native.removeAttribute(nativeMark);cardRecords.delete(card);}
+ function install(card,detail){
+   const prev=cardRecords.get(card);
+   if(prev){
+     const native=prev.native;
+     if(detail&&prev.href===detail.href&&prev.source===detail.a&&card.contains(native)&&card.contains(prev.link)&&native.parentElement===prev.link.parentElement&&!native.matches(':disabled,[aria-disabled="true"]')&&/^buy now$/i.test(norm(native.textContent)))return;
+     restore(card,prev);
+   }
+   if(!detail)return;
+   const buttons=[...new Set(card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button'))].filter(e=>e.matches('button,a,[role="button"]')&&!e.matches(':disabled,[aria-disabled="true"]')&&/^buy now$/i.test(norm(e.textContent)));
+   if(buttons.length!==1)return;
+   const native=buttons[0],parent=native.parentElement;
+   if(!parent||parent.closest('a,button,[role="button"]'))return;
+   if(native.querySelector('input,select,textarea')||getComputedStyle(native).display==='none'||getComputedStyle(native).visibility==='hidden')return;
+   const link=document.createElement('a');link.className='magma-signature-view';link.href=detail.href;
+   const target=detail.a.getAttribute('target');if(target)link.setAttribute('target',target);
+   const rel=detail.a.getAttribute('rel');if(rel)link.setAttribute('rel',rel);
+   link.textContent='View Product';
+   const arrow=document.createElement('span');arrow.textContent='→';arrow.setAttribute('aria-hidden','true');arrow.style.color='#ff5277';link.appendChild(arrow);
+   const name=card.querySelector('.grid-product__title-inner');
+   const raw=norm(name?.getAttribute('data-magma-desktop-brand')?name.getAttribute('data-magma-desktop-brand')+' '+name.getAttribute('data-magma-desktop-model'):name?.querySelector('.magma-stage21-display')?.textContent||name?.textContent);
+   if(raw)link.setAttribute('aria-label','View Product: '+raw);
+   // Reuse Ecwid's existing product link on normal activation, not its purchase button.
+   link.addEventListener('click',e=>{
+     e.stopPropagation();
+     if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+     const current=route(detail.a,card);
+     if(current&&current.href===detail.href&&card.contains(detail.a)){
+       e.preventDefault();detail.a.click();
+     }
+   });
+   parent.insertBefore(link,native.nextSibling);
+   put(native,nativeMark);
+   cardRecords.set(card,{native,link,href:detail.href,source:detail.a});
+ }
+ function duplicates(card,wanted){
+   const h=card.querySelector('.grid-product__title-inner');if(!h)return;
+   const visibleBrand=norm(h.getAttribute('data-magma-desktop-brand')||h.querySelector('.magma-stage21-brand')?.textContent);
+   const raw=norm([...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join('')||h.textContent);
+   for(const sub of card.querySelectorAll('.grid-product__subtitle')){
+     if(sub.querySelector('a,button,input,select,textarea,[role="button"],[role="link"]'))continue;
+     const brand=norm(sub.textContent),short=clean(brand);if(!brand||!short)continue;
+     const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
+     const prefix=[brand,short].some(b=>same(raw.slice(0,b.length),b)&&(/^[\s–—-]/.test(raw.slice(b.length))||raw.length===b.length));
+     if((visibleBrand&&(same(visibleBrand,brand)||same(visibleBrand,short)||prefix))||(!visibleBrand&&prefix)){wanted.add(sub);put(sub,duplicate);}
+   }
+ }
+ let queued=false;
+ function render(){
+   queued=false;const wanted=new Set(),wantedDups=new Set();
+   if(active())for(const card of document.querySelectorAll(selector)){
+     if(!card.querySelector('.grid-product__wrap-inner')||!card.querySelector('.grid-product__title-inner')||!card.querySelector('.grid-product__price'))continue;
+     wanted.add(card);put(card,mark);duplicates(card,wantedDups);install(card,productRoute(card));
+   }
+   for(const [card,rec] of cardRecords)if(!wanted.has(card))restore(card,rec);
+   for(const e of marks)if(!wanted.has(e))e.removeAttribute(mark);
+   marks.clear();for(const e of wanted)marks.add(e);
+   for(const e of dupRecords)if(!wantedDups.has(e))e.removeAttribute(duplicate);
+   dupRecords.clear();for(const e of wantedDups)dupRecords.add(e);
+ }
+ function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
+ function start(){
+   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled','data-magma-desktop-brand']});
+   const l=document.getElementById('magma-external-css-diagnostic-v1');if(l)l.addEventListener('load',schedule,{once:true});
    window.addEventListener('pageshow',schedule);schedule();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
