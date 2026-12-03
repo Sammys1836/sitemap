@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage3-v6-8-desktop-titles-v1.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage3-v6-8-desktop-titles-v2.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -1946,12 +1946,22 @@ function productLink(candidate,id){
        const h=el.querySelector('.grid-product__title-inner'),sub=el.querySelector('.grid-product__subtitle');
        if(!h||!sub||h.children.length||sub.querySelector(interactive))continue;
        const v=split(h.textContent,sub.textContent,true);if(!v)continue;
-       title(h,v,wanted);wantedDups.add(sub);put(sub,dup,'');
+       title(h,v,wanted);
+       for(const candidate of el.querySelectorAll('.grid-product__subtitle')){
+         if(!candidate.querySelector(interactive)&&!candidate.closest(interactive)&&same(candidate.textContent,sub.textContent)){
+           wantedDups.add(candidate);put(candidate,dup,'');
+         }
+       }
      }
      for(const store of document.querySelectorAll(product)){
        const h=store.querySelector('.product-details__sidebar .product-details__product-title'),full=norm(h?.textContent),brand=brandFor(store),parts=split(full,brand,false);
        if(parts){
          title(h,parts,wanted);
+         for(const sub of store.querySelectorAll('.product-details__sidebar :is(.product-details__subtitle,.product-details__product-subtitle,.details-product-subtitle,.product-details-module--subtitle)')){
+           if(!sub.querySelector(interactive)&&!sub.closest(interactive)&&!sub.closest('.product-details__product-attributes')&&(same(sub.textContent,brand)||same(sub.textContent,parts.brand))){
+             wantedDups.add(sub);put(sub,dup,'');
+           }
+         }
          for(const e of store.querySelectorAll('.product-details__description .magma-layout-v81 > section > h2'))if(same(e.textContent,full))title(e,parts,wanted);
        }
        reviews(store,full,parts,wantedCopies);
