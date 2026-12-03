@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-css-diagnostic.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage1-v1.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
