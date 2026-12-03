@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage2-v2.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage2-v3.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -971,7 +971,7 @@
   let queued=false;
   function render() {
     queued=false;
-    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
+    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2','mobile-stage2-v3'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     if (!active) {reset();return;}
     for (const node of textChanges.keys()) if (!node.isConnected) textChanges.delete(node);
     for (const el of marked.keys()) if (!el.isConnected) marked.delete(el);
@@ -1031,6 +1031,11 @@
     }
     return null;
   }
+  function splitDetails(split,version){
+  if(version!=='mobile-stage2-v3')return split;
+  const match=/^(.+?)\s+(\([^()]+\))$/.exec(split.model);
+  return match?{brand:split.brand,model:match[1].trim(),variant:match[2]}:split;
+}
   function remove(title,record){
     record.visual.remove();
     title.classList.remove('magma-stage21-title');
@@ -1040,10 +1045,11 @@
   let queued=false;
   function render(){
     queued=false;
-    const active=mobile.matches&&getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim()==='mobile-stage2-v2';
+    const version=getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim();
+    const active=mobile.matches&&['mobile-stage2-v2','mobile-stage2-v3'].includes(version);
     for(const [title,record] of entries){
       const full=norm(Array.from(title.childNodes).filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
-      if(!active||!title.isConnected||!record.visual.isConnected||!record.subtitle.isConnected||!title.closest(selector)||full!==record.full||norm(record.subtitle.textContent)!==record.brand||title.children.length!==1||title.firstElementChild!==record.visual)remove(title,record);
+      if(!active||record.version!==version||!title.isConnected||!record.visual.isConnected||!record.subtitle.isConnected||!title.closest(selector)||full!==record.full||norm(record.subtitle.textContent)!==record.brand||title.children.length!==1||title.firstElementChild!==record.visual)remove(title,record);
     }
     if(!active)return;
     for(const card of document.querySelectorAll(selector)){
@@ -1051,8 +1057,9 @@
       const subtitle=card.querySelector('.grid-product__subtitle');
       if(!title||!subtitle||entries.has(title)||title.children.length||!norm(title.textContent))continue;
       const full=norm(title.textContent),brand=norm(subtitle.textContent);
-      const split=displayName(full,brand);
-      if(!split)continue;
+      const parsed=displayName(full,brand);
+      if(!parsed)continue;
+      const split=splitDetails(parsed,version);
       const visual=document.createElement('span');
       visual.className='magma-stage21-display';
       visual.setAttribute('aria-hidden','true');
@@ -1065,7 +1072,7 @@
       title.appendChild(visual);
       title.classList.add('magma-stage21-title');
       subtitle.classList.add('magma-stage21-duplicate');
-      entries.set(title,{visual,subtitle,full,brand});
+      entries.set(title,{visual,subtitle,full,brand,version});
     }
   }
   function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
