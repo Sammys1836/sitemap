@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage1-v3.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage2-v1.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -938,4 +938,72 @@
   }
   if (document.head) load();
   else document.addEventListener('DOMContentLoaded', load, { once: true });
+})();
+
+/* MAGMA Stage 2 mobile text refinements. */
+(function () {
+  'use strict';
+  if (window.__magmaStage2TextV1) return;
+  window.__magmaStage2TextV1 = true;
+  const mobile = matchMedia('(max-width: 767px)');
+  const categoryMap = {"191136590":["Hookah Tobacco & Shisha","SHISHA BRANDS · FLAVOR PROFILES · COLLECTIONS","Brands and Flavor Collections"],"191140823":["Darkside Shisha Tobacco","200G COLLECTION • DARK LEAF","Dark Leaf · 200g"],"191485071":["Blackburn Shisha Tobacco","100G COLLECTION","Blackburn · 100g Collection"],"191485085":["Element Water Shisha Tobacco","ELEMENT COLLECTION • WATER LINE","Water Line"],"191485086":["Element Earth Shisha Tobacco","ELEMENT COLLECTION • EARTH LINE","Earth Line"],"191485087":["Bonche Shisha Tobacco","30G COLLECTION • CIGAR LEAF","Cigar Leaf · 30g"],"191485088":["Serbetli Shisha Tobacco","250G COLLECTION","Serbetli · 250g Collection"],"191485832":["Banger Shisha Tobacco","100G COLLECTION","Banger · 100g Collection"],"191485857":["Fumari Shisha Tobacco","FUMARI COLLECTION","Fumari Tobacco Collection"],"191486318":["MustHave Shisha Tobacco","125G COLLECTION • DARK LEAF","Dark Leaf · 125g"],"191486332":["Darkside Shake Shisha Tobacco","200G COLLECTION • DARK LEAF","Dark Leaf · 200g"],"191486349":["Hookahs","HOOKAH DESIGNS · MATERIALS · CRAFTSMANSHIP","From Compact to Full-Size Designs"],"191487083":["Hookah Charcoals","COCONUT SHELL CHARCOAL · VARIOUS SIZES","Coconut Charcoal Sizes and Formats"],"191487102":["Element Air Shisha Tobacco","ELEMENT COLLECTION • AIR LINE","Air Line"],"191487103":["Tangiers Shisha Tobacco","TANGIERS COLLECTION • AMERICAN TOBACCO","Tangiers Tobacco Collections"],"191487105":["Adalya Shisha Tobacco","250G COLLECTION","Adalya · 250g Collection"],"191931044":["Alpha Hookahs","HOOKAH COLLECTION","Signature Designs and Collections"],"192212502":["Starline Shisha Tobacco","STARLINE COLLECTION","Starline Tobacco Collections"],"192212507":["Sebero Shisha Tobacco","SEBERO COLLECTION","Sebero Tobacco Collections"],"192242651":["Eternal Smoke Shisha Tobacco","250G COLLECTION","Eternal Smoke · 250g Collection"],"192242658":["Darkside Hookahs","HOOKAH COLLECTION","Darkside Hookah Designs"],"192257947":["Al Fakher Shisha Tobacco","250G COLLECTION • BLONDE LEAF","Blonde Leaf · 250g"],"192268634":["Nakhla Shisha Tobacco","TRADITIONAL SHISHA • EGYPTIAN TOBACCO","Traditional Egyptian Tobacco"],"192268636":["Element Shisha Tobacco","ELEMENT COLLECTION","Element Tobacco Collections"],"192272611":["Heat Management Devices (HMDs)","DESIGN · MATERIALS · COMPATIBILITY","Heat Management Designs and Materials"],"192272729":["Sebero Black Shisha Tobacco","SEBERO COLLECTION • BLACK LINE","Black Line · 200g"],"192272864":["Hookah Accessories","ESSENTIALS · COMPONENTS · ACCESSORIES","Components and Replacement Parts"],"192273989":["Tangiers Burley Shisha Tobacco","100G COLLECTION • BURLEY LEAF","Burley Leaf · 100g"],"192286003":["Sebero Classic Shisha Tobacco","SEBERO COLLECTION • CLASSIC LINE","Classic Line · 200g"],"192286077":["Tangiers Noir Shisha Tobacco","100G COLLECTION • DARK LEAF","Dark Leaf · 100g"],"192286255":["Sebero Arctic Mix Shisha Tobacco","SEBERO COLLECTION • ARCTIC MIX LINE","Arctic Mix Line · 200g"],"192286261":["Tangiers F-Line Shisha Tobacco","100G COLLECTION • F-LINE","F-Line · 100g"],"192286381":["Severniy Shisha Tobacco","100G COLLECTION","Severnyi · 100g Collection"],"192288964":["Misha Hookahs","HOOKAH COLLECTION","Misha Hookah Designs"],"192288965":["Charcoal Baskets","CHARCOAL CARRIERS & HANDLING ACCESSORIES","Charcoal Baskets and Carriers"],"192288969":["Electric Charcoal Burners","ELECTRIC BURNERS & HEATING EQUIPMENT","Electric Charcoal Burners"],"192288970":["Hookah Cleaning Brushes","CLEANING & MAINTENANCE","Cleaning and Maintenance Tools"],"192288971":["Hookah Hoses","SILICONE HOSES & REPLACEMENT ACCESSORIES","Hoses and Replacement Accessories"],"192288972":["Hookah Bases","GLASSWARE · COLORS · DISTINCTIVE DESIGNS","Glass Bases and Color Options"],"192289080":["Vadra Shisha Tobacco","250G COLLECTION","Vadra · 250g Collection"],"192289189":["Hookah Bowls","PHUNNEL · TRADITIONAL · CLAY","Traditional and Modern Bowl Designs"],"192298605":["Hookah Tongs","CHARCOAL TONGS & HANDLING ACCESSORIES","Charcoal Handling Tools"],"192298606":["Hookah Mouth Tips","PERSONAL · REUSABLE · DISPOSABLE","Personal and Reusable Mouth Tips"],"192299514":["Foil & Pokers/Punchers","FOIL · PUNCHERS · PREPARATION TOOLS","Foil and Preparation Tools"],"192620287":["El Bomber Hookahs","HOOKAH COLLECTION","El Bomber Hookah Designs"],"192620288":["Union Hookahs","HOOKAH COLLECTION","Union Hookah Designs"],"192620289":["AEON Hookahs","HOOKAH COLLECTION","AEON Hookah Designs"],"192620290":["Don Hookahs","HOOKAH COLLECTION","Don Hookah Designs"],"192620364":["AGNI Hookahs","HOOKAH COLLECTION","Contemporary Hookah Designs"],"192745571":["Hookah Pumps","HOOKAH PUMPS & STARTER ACCESSORIES","Pumps and Starter Accessories"],"193602771":["Sapphire Crown Shisha Tobacco","200G COLLECTION","Sapphire Crown · 200g Collection"],"193936003":["Starline Shisha Tobacco","200G COLLECTION","Starline · 200g Collection"],"194473779":["Xperience By Darkside","200G COLLECTION","Darkside Xperience · 200g Collection"],"195767776":["Sarma Classic Line Shisha Tobacco","SARMA COLLECTION • CLASSIC LINE","Classic Line · 100g"],"195771034":["Sarma Shisha Tobacco","SARMA COLLECTION","Sarma Tobacco Collections"],"195771037":["Sarma Hard Line Shisha Tobacco","SARMA COLLECTION • HARD LINE","Hard Line · 100g"],"202794501":["Deus Shisha Tobacco","200G COLLECTION","Deus · 200g Collection"],"203505551":["Sarma 360° Soft Line Shisha Tobacco","SARMA COLLECTION • 360° SOFT LINE","360° Soft Line · 100g"],"203726006":["Conceptic Design Hookahs","HOOKAH COLLECTION","Conceptic Design Collections"],"204797021":["SATYR Brilliant Collection","SATYR • BRILLIANT SERIES","Brilliant Series · 100g"],"204797766":["SATYR Aroma Collection","SATYR • AROMA SERIES","Aroma Series · 100g"],"204797767":["SATYR Old School Shisha Tobacco","SATYR • OLD SCHOOL SERIES","Old School Series · 100g"],"204798011":["SATYR Shisha Tobacco","100G COLLECTION","SATYR Tobacco · 100g Collection"],"209510814":["All Products","THE COMPLETE MAGMA COLLECTION","The Complete Magma Collection"],"209706299":["Starway Shisha Tobacco","100G COLLECTION","Starway · 100g Collection"]};
+  const labels = {'search products':'Search','my account':'Account','track orders':'Orders','favorites':'Favorites','shopping cart':'Cart'};
+  const textChanges = new Map(), marked = new Map();
+  const norm = s => String(s || '').replace(/\s+/g,' ').trim();
+  const linkSelector = 'a,.footer__link,.ec-footer__link,[role="link"]';
+  function replace(node, value) {
+    if (node.nodeValue === value) return;
+    const prev = textChanges.get(node);
+    textChanges.set(node,{old:prev && node.nodeValue === prev.next ? prev.old : node.nodeValue,next:value});
+    node.nodeValue = value;
+  }
+  function mark(el, name) {
+    if (el.classList.contains(name)) return;
+    el.classList.add(name);
+    if (!marked.has(el)) marked.set(el,new Set());
+    marked.get(el).add(name);
+  }
+  function reset() {
+    for (const [node,v] of textChanges) if (node.isConnected && node.nodeValue===v.next) node.nodeValue=v.old;
+    for (const [el,names] of marked) for (const name of names) el.classList.remove(name);
+    textChanges.clear(); marked.clear();
+  }
+  let queued=false;
+  function render() {
+    queued=false;
+    const active=mobile.matches && getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim()==='mobile-stage2-v1';
+    if (!active) {reset();return;}
+    for (const node of textChanges.keys()) if (!node.isConnected) textChanges.delete(node);
+    for (const el of marked.keys()) if (!el.isConnected) marked.delete(el);
+    for (const store of document.querySelectorAll('.ec-store.ec-store__category-page')) {
+      const id=Array.from(store.classList).map(c=>/^ec-store__category-page--(\d+)$/.exec(c)).find(Boolean);
+      const entry=id && categoryMap[id[1]];
+      if (!entry) continue;
+      for (const h of store.querySelectorAll('.grid__description .magma-category-v81 h2')) {
+        const tag=h.nextElementSibling;
+        if (norm(h.textContent)!==entry[0] || !tag || tag.tagName!=='DIV' || tag.childNodes.length!==1 || tag.firstChild.nodeType!==3) continue;
+        if (norm(tag.textContent)===entry[1]) replace(tag.firstChild,entry[2]);
+      }
+    }
+    for (const footer of document.querySelectorAll('.ec-store:is(.ec-store__category-page,.ec-store__product-page) .ec-footer')) {
+      const walker=document.createTreeWalker(footer,NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node=walker.nextNode())) {
+        const label=labels[norm(node.nodeValue).toLowerCase()];
+        if (!label || !node.parentElement || node.parentElement.closest('svg,script,style')) continue;
+        const link=node.parentElement.closest(linkSelector);
+        if (!link || !footer.contains(link)) continue;
+        replace(node,label);mark(link,'magma-stage2-utility');mark(node.parentElement,'magma-stage2-utility-label');
+      }
+    }
+  }
+  function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
+  function start(){
+    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+    if (mobile.addEventListener) mobile.addEventListener('change',schedule); else mobile.addListener(schedule);
+    const link=document.getElementById('magma-external-css-diagnostic-v1');
+    if(link) link.addEventListener('load',schedule,{once:true});
+    schedule();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
