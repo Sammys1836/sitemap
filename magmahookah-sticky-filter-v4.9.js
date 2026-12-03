@@ -914,3 +914,28 @@
     start();
   }
 })();
+
+/* MAGMA external CSS delivery diagnostic v1 — no visual changes. */
+(function () {
+  'use strict';
+  var id = 'magma-external-css-diagnostic-v1';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-css-diagnostic.css';
+  function load() {
+    if (!document.head || document.getElementById(id)) return;
+    var link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href = url;
+    link.addEventListener('load', function () {
+      var marker = getComputedStyle(document.documentElement)
+        .getPropertyValue('--magma-external-css-test').trim();
+      console.info('[MAGMA CSS TEST] stylesheet loaded; marker:', marker || '(missing)');
+    }, { once: true });
+    link.addEventListener('error', function () {
+      console.warn('[MAGMA CSS TEST] diagnostic stylesheet could not load; existing theme unchanged.');
+    }, { once: true });
+    document.head.appendChild(link);
+  }
+  if (document.head) load();
+  else document.addEventListener('DOMContentLoaded', load, { once: true });
+})();
