@@ -1,0 +1,4 @@
+/* MAGMA external CSS delivery test. No visual styling. */
+:root {
+  --magma-external-css-test: verified-v1;
+}
