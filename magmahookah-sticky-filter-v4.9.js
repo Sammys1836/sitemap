@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage2-v3.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage3-v1.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -971,7 +971,7 @@
   let queued=false;
   function render() {
     queued=false;
-    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2','mobile-stage2-v3'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
+    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2','mobile-stage2-v3','mobile-stage3-v1'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     if (!active) {reset();return;}
     for (const node of textChanges.keys()) if (!node.isConnected) textChanges.delete(node);
     for (const el of marked.keys()) if (!el.isConnected) marked.delete(el);
@@ -1032,7 +1032,7 @@
     return null;
   }
   function splitDetails(split,version){
-  if(version!=='mobile-stage2-v3')return split;
+  if(!['mobile-stage2-v3','mobile-stage3-v1'].includes(version))return split;
   const match=/^(.+?)\s+(\([^()]+\))$/.exec(split.model);
   return match?{brand:split.brand,model:match[1].trim(),variant:match[2]}:split;
 }
@@ -1046,7 +1046,7 @@
   function render(){
     queued=false;
     const version=getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim();
-    const active=mobile.matches&&['mobile-stage2-v2','mobile-stage2-v3'].includes(version);
+    const active=mobile.matches&&['mobile-stage2-v2','mobile-stage2-v3','mobile-stage3-v1'].includes(version);
     for(const [title,record] of entries){
       const full=norm(Array.from(title.childNodes).filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
       if(!active||record.version!==version||!title.isConnected||!record.visual.isConnected||!record.subtitle.isConnected||!title.closest(selector)||full!==record.full||norm(record.subtitle.textContent)!==record.brand||title.children.length!==1||title.firstElementChild!==record.visual)remove(title,record);
@@ -1073,6 +1073,46 @@
       title.classList.add('magma-stage21-title');
       subtitle.classList.add('magma-stage21-duplicate');
       entries.set(title,{visual,subtitle,full,brand,version});
+    }
+  }
+  function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
+  function start(){
+    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+    if(mobile.addEventListener)mobile.addEventListener('change',schedule);else mobile.addListener(schedule);
+    const link=document.getElementById('magma-external-css-diagnostic-v1');
+    if(link)link.addEventListener('load',schedule,{once:true});
+    schedule();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+
+/* Stage 3.1: derive color only from exact native stock text. */
+(function stage3Stock(){
+  'use strict';
+function classify(value){
+  const s=String(value||'').replace(/\s+/g,' ').trim();
+  if(/^in stock[.!]?$/i.test(s))return 'in-stock';
+  if(/^only \d+ (?:items? )?(?:left in stock|left|in stock)[.!]?$/i.test(s)||/^(?:limited stock|low stock)[.!]?$/i.test(s))return 'limited';
+  if(/^(?:out of stock|sold out)[.!]?$/i.test(s))return 'out-of-stock';
+  return null;
+}
+  if(window.__magmaStage3Stock)return;
+  window.__magmaStage3Stock=true;
+  const mobile=matchMedia('(max-width:767px)');
+  const attr='data-magma-stage3-stock';
+  const selector='.ec-store.ec-store__product-page .product-details__sidebar .details-product-purchase__place';
+  let queued=false;
+  function render(){
+    queued=false;
+    const active=mobile.matches&&getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim()==='mobile-stage3-v1';
+    for(const el of document.querySelectorAll('['+attr+']')){
+      if(!active||!el.matches(selector))el.removeAttribute(attr);
+    }
+    if(!active)return;
+    for(const el of document.querySelectorAll(selector)){
+      const state=classify(el.textContent);
+      if(state){if(el.getAttribute(attr)!==state)el.setAttribute(attr,state);}
+      else if(el.hasAttribute(attr))el.removeAttribute(attr);
     }
   }
   function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
