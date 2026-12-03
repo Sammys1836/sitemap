@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage2-v1.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage2-v2.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -971,7 +971,7 @@
   let queued=false;
   function render() {
     queued=false;
-    const active=mobile.matches && getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim()==='mobile-stage2-v1';
+    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     if (!active) {reset();return;}
     for (const node of textChanges.keys()) if (!node.isConnected) textChanges.delete(node);
     for (const el of marked.keys()) if (!el.isConnected) marked.delete(el);
@@ -1006,4 +1006,75 @@
     schedule();
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
+})();
+
+/* MAGMA Stage 2.1: reversible mobile title presentation. */
+(function stage21(){
+  'use strict';
+  if(window.__magmaStage21Titles)return;
+  window.__magmaStage21Titles=true;
+  const mobile=matchMedia('(max-width: 767px)');
+  const selector='.ec-store.ec-store__category-page .grid-product';
+  const entries=new Map();
+  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+  function displayName(full,brand){
+    full=norm(full);brand=norm(brand);
+    if(!full||!brand)return null;
+    const clean=brand.replace(/\s+(?:hookah\s+shisha\s+tobacco|shisha\s+hookah\s+tobacco|hookah\s+tobacco|shisha\s+tobacco|hookah\s+charcoals)$/i,'');
+    const candidates=[...new Set([brand,clean,brand.replace(/\s+hookah$/i,'')])].filter(Boolean).sort((a,b)=>b.length-a.length);
+    for(const prefix of candidates){
+      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
+      let model=full.slice(prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+      let line=clean;
+      if(/^aeon hookah$/i.test(brand)){line='Aeon';model=model.replace(/^vyro\s+/i,'');}
+      if(model)return {brand:line,model};
+    }
+    return null;
+  }
+  function remove(title,record){
+    record.visual.remove();
+    title.classList.remove('magma-stage21-title');
+    record.subtitle.classList.remove('magma-stage21-duplicate');
+    entries.delete(title);
+  }
+  let queued=false;
+  function render(){
+    queued=false;
+    const active=mobile.matches&&getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim()==='mobile-stage2-v2';
+    for(const [title,record] of entries){
+      const full=norm(Array.from(title.childNodes).filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
+      if(!active||!title.isConnected||!record.visual.isConnected||!record.subtitle.isConnected||!title.closest(selector)||full!==record.full||norm(record.subtitle.textContent)!==record.brand||title.children.length!==1||title.firstElementChild!==record.visual)remove(title,record);
+    }
+    if(!active)return;
+    for(const card of document.querySelectorAll(selector)){
+      const title=card.querySelector('.grid-product__title-inner');
+      const subtitle=card.querySelector('.grid-product__subtitle');
+      if(!title||!subtitle||entries.has(title)||title.children.length||!norm(title.textContent))continue;
+      const full=norm(title.textContent),brand=norm(subtitle.textContent);
+      const split=displayName(full,brand);
+      if(!split)continue;
+      const visual=document.createElement('span');
+      visual.className='magma-stage21-display';
+      visual.setAttribute('aria-hidden','true');
+      for(const [part,value] of Object.entries(split)){
+        const span=document.createElement('span');
+        span.className='magma-stage21-'+part;
+        span.textContent=value;
+        visual.appendChild(span);
+      }
+      title.appendChild(visual);
+      title.classList.add('magma-stage21-title');
+      subtitle.classList.add('magma-stage21-duplicate');
+      entries.set(title,{visual,subtitle,full,brand});
+    }
+  }
+  function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
+  function start(){
+    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+    if(mobile.addEventListener)mobile.addEventListener('change',schedule);else mobile.addListener(schedule);
+    const link=document.getElementById('magma-external-css-diagnostic-v1');
+    if(link)link.addEventListener('load',schedule,{once:true});
+    schedule();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
