@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage3-v4-2.css';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-mobile-stage3-v5.css';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -971,7 +971,7 @@
   let queued=false;
   function render() {
     queued=false;
-    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2','mobile-stage2-v3','mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
+    const active=mobile.matches && ['mobile-stage2-v1','mobile-stage2-v2','mobile-stage2-v3','mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2','mobile-stage3-v5'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     if (!active) {reset();return;}
     for (const node of textChanges.keys()) if (!node.isConnected) textChanges.delete(node);
     for (const el of marked.keys()) if (!el.isConnected) marked.delete(el);
@@ -1032,7 +1032,7 @@
     return null;
   }
   function splitDetails(split,version){
-  if(!['mobile-stage2-v3','mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2'].includes(version))return split;
+  if(!['mobile-stage2-v3','mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2','mobile-stage3-v5'].includes(version))return split;
   const match=/^(.+?)\s+(\([^()]+\))$/.exec(split.model);
   return match?{brand:split.brand,model:match[1].trim(),variant:match[2]}:split;
 }
@@ -1046,7 +1046,7 @@
   function render(){
     queued=false;
     const version=getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim();
-    const active=mobile.matches&&['mobile-stage2-v2','mobile-stage2-v3','mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2'].includes(version);
+    const active=mobile.matches&&['mobile-stage2-v2','mobile-stage2-v3','mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2','mobile-stage3-v5'].includes(version);
     for(const [title,record] of entries){
       const full=norm(Array.from(title.childNodes).filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
       if(!active||record.version!==version||!title.isConnected||!record.visual.isConnected||!record.subtitle.isConnected||!title.closest(selector)||full!==record.full||norm(record.subtitle.textContent)!==record.brand||title.children.length!==1||title.firstElementChild!==record.visual)remove(title,record);
@@ -1104,7 +1104,7 @@ function classify(value){
   let queued=false;
   function render(){
     queued=false;
-    const active=mobile.matches&&['mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
+    const active=mobile.matches&&['mobile-stage3-v1','mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2','mobile-stage3-v5'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     for(const el of document.querySelectorAll('['+attr+']')){
       if(!active||!el.matches(selector))el.removeAttribute(attr);
     }
@@ -1198,7 +1198,7 @@ function productLink(candidate,id){
   }
   let pending=false;
   function render(){
-    pending=false;const active=mobile.matches&&['mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
+    pending=false;const active=mobile.matches&&['mobile-stage3-v2','mobile-stage3-v3','mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2','mobile-stage3-v5'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     for(const [s,name] of sections)if(!active||!s.isConnected||!s.closest(selector)){s.classList.remove(name);sections.delete(s);}
     for(const [m,r] of shares)if(!active||!m.isConnected||!m.closest(selector))removeShare(m,r);
     for(const [n,r] of changes)if(!active||!n.isConnected||!n.parentElement?.closest(selector)){if(n.isConnected&&n.nodeValue===r.next)n.nodeValue=r.old;changes.delete(n);}
@@ -1320,7 +1320,7 @@ function productLink(candidate,id){
   function render(){
     queued=false;
     const desired=new Map();
-    const active=mobile.matches&&['mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
+    const active=mobile.matches&&['mobile-stage3-v4','mobile-stage3-v4-1','mobile-stage3-v4-2','mobile-stage3-v5'].includes(getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim());
     if(active)for(const sidebar of document.querySelectorAll(root)){pair(sidebar,desired);share(sidebar,desired);}
     for(const [el,name] of marked){if(desired.get(el)!==name){el.classList.remove(name);marked.delete(el);}}
     for(const [el,name] of desired){if(marked.get(el)!==name||!el.classList.contains(name)){el.classList.add(name);marked.set(el,name);}}
@@ -1330,6 +1330,82 @@ function productLink(candidate,id){
     new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden','disabled']});
     if(mobile.addEventListener)mobile.addEventListener('change',schedule);else mobile.addListener(schedule);
     const l=document.getElementById('magma-external-css-diagnostic-v1');if(l)l.addEventListener('load',schedule,{once:true});
+    window.addEventListener('pageshow',schedule);schedule();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+
+/* Stage 3.5: narrowly mark native mobile review, share and breadcrumb content. */
+(function stage35(){
+  'use strict';
+  if(window.__magmaStage35)return;
+  window.__magmaStage35=true;
+  const mobile=matchMedia('(max-width:767px)');
+  const storeSelector='.ec-store.ec-store__product-page';
+  const marks=new Map();
+  const norm=x=>String(x||'').replace(/\s+/g,' ').trim();
+  const interactive='a,button,input,textarea,select,[role="button"],[role="link"]';
+  function minimalText(root,test){
+    return Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,div,p,span,li')).filter(e=>test(norm(e.textContent))&&!Array.from(e.children).some(c=>test(norm(c.textContent))));
+  }
+  function share(store,wanted){
+    for(const m of store.querySelectorAll('.product-details__sidebar .details-product-share.magma-stage32-share-ready')){
+      const native=m.querySelector('.details-product-share__buttons'),row=m.querySelector(':scope > .magma-stage32-share-row');
+      if(!native||!row)continue;
+      for(const h of minimalText(m,t=>/^share this product with your friends[.!]?$/i.test(t)))if(!h.closest('.details-product-share__buttons')&&!h.querySelector(interactive))wanted.set(h,'magma-stage35-share-heading');
+      for(let e=native.parentElement;e&&e!==m;e=e.parentElement){
+        if(e.contains(row)||norm(e.textContent)!==norm(native.textContent)||Array.from(e.querySelectorAll(interactive)).some(x=>!native.contains(x)))break;
+        wanted.set(e,'magma-stage35-empty-share-wrapper');
+      }
+    }
+  }
+  function crumbs(store,wanted){
+    for(const root of store.querySelectorAll('.ec-breadcrumbs,.breadcrumbs')){
+      for(const e of root.querySelectorAll('span,i,div')){
+        if(e.children.length||norm(e.textContent)!=='/'||e.closest(interactive)||e.hasAttribute('tabindex'))continue;
+        wanted.set(e,'magma-stage35-crumb-separator');
+      }
+    }
+  }
+  function reviews(store,wanted){
+    const excluded='.product-details__sidebar,.product-details__gallery,.product-details__description,.magma-layout-v81,.ec-footer,.grid-product,.review-item';
+    const heads=minimalText(store,t=>/^customer reviews(?:\s+on|\s+for|\s*$)/i.test(t)&&t.length<250).filter(e=>!e.closest(excluded)&&!e.closest(interactive)&&!e.querySelector(interactive));
+    for(const h of heads){
+      for(let e=h.parentElement;e&&e!==store;e=e.parentElement){
+        if(e.matches(excluded)||e.querySelector(excluded.replace(',.review-item','')))break;
+        if(!/^(DIV|SECTION|ARTICLE|ASIDE)$/.test(e.tagName))continue;
+        const verified=minimalText(e,t=>/^(?:reviews only from verified customers|reviews from verified customers only)[.!]?$/i.test(t))[0];
+        const empty=minimalText(e,t=>/^no reviews yet(?:[.!]|\s|$)/i.test(t)&&t.length<350)[0];
+        const review=e.querySelector('.review-item');
+        if(!verified||(!empty&&!review))continue;
+        if(!norm(e.textContent).startsWith(norm(h.textContent)))continue;
+        if(empty&&!review){
+          const leftover=norm(e.textContent).replace(norm(h.textContent),'').replace(norm(verified.textContent),'').replace(norm(empty.textContent),'').trim();
+          if(leftover.length>8)continue;
+        }
+        wanted.set(e,'magma-stage35-reviews');
+        wanted.set(h,'magma-stage35-review-heading');
+        wanted.set(verified,'magma-stage35-review-verified');
+        if(empty)wanted.set(empty,'magma-stage35-review-empty');
+        break;
+      }
+    }
+  }
+  let pending=false;
+  function render(){
+    pending=false;
+    const wanted=new Map();
+    if(mobile.matches&&getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim()==='mobile-stage3-v5'){
+      for(const store of document.querySelectorAll(storeSelector)){share(store,wanted);crumbs(store,wanted);reviews(store,wanted);}
+    }
+    for(const [el,name] of marks)if(wanted.get(el)!==name){el.classList.remove(name);marks.delete(el);}
+    for(const [el,name] of wanted)if(marks.get(el)!==name||!el.classList.contains(name)){el.classList.add(name);marks.set(el,name);}
+  }
+  function schedule(){if(!pending){pending=true;requestAnimationFrame(render);}}
+  function start(){
+    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+    if(mobile.addEventListener)mobile.addEventListener('change',schedule);else mobile.addListener(schedule);
+    const link=document.getElementById('magma-external-css-diagnostic-v1');if(link)link.addEventListener('load',schedule,{once:true});
     window.addEventListener('pageshow',schedule);schedule();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
