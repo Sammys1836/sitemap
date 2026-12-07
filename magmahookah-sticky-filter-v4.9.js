@@ -2162,18 +2162,48 @@ function productLink(candidate,id){
       attr(input,'data-magma-v55-search','');
     }
   }
-  function activeChips(panel){
+  function shortBrand(value){
+    const full=norm(value);
+    // Only remove descriptive tobacco suffixes, not words belonging to a brand.
+    return full.replace(/\s+(?:(?:hookah\s+shisha|shisha\s+hookah|hookah|shisha)\s+tobacco)$/i,'').trim()||full;
+  }
+  function replaceDisplayText(node,short){
+    const raw=node.nodeValue;
+    const applied=raw.replace(/\S(?:[\s\S]*\S)?/,short);
+    if(raw===applied)return;
+    const previous=texts.get(node);
+    texts.set(node,{old:previous&&previous.applied===raw?previous.old:raw,applied});
+    node.nodeValue=applied;
+  }
+  function brandLabels(panel){
+    const aliases=new Map([['fumari hookah tobacco','Fumari']]);
+    for(const input of panel.querySelectorAll('.ec-filter--attribute-Brand input[type="checkbox"]')){
+      const full=norm(input.value),short=shortBrand(full);
+      if(!full||short===full)continue;
+      aliases.set(full.toLowerCase(),short);
+      // The approved Fumari row already uses its original CSS alias.
+      if(full==='Fumari Hookah Tobacco')continue;
+      const row=input.closest('label,.ec-form-choice-group__item,.form-control--checkbox');
+      if(!row)continue;
+      for(const label of row.querySelectorAll('.form-control__inline-label')){
+        const walker=document.createTreeWalker(label,NodeFilter.SHOW_TEXT);
+        let node;
+        while((node=walker.nextNode())){
+          if(norm(node.nodeValue).toLowerCase()===full.toLowerCase())replaceDisplayText(node,short);
+        }
+      }
+    }
+    return aliases;
+  }
+  function activeChips(panel,aliases){
     for(const body of panel.querySelectorAll('.ec-filters__applied-body')){
       const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT);
       let n;
       while((n=walker.nextNode())){
-        const raw=n.nodeValue, label=norm(raw);
+        const label=norm(n.nodeValue);
         if(!label||/^[×✕✖]$/.test(label))continue;
-        if(label==='Fumari Hookah Tobacco'){
-          const applied=raw.replace('Fumari Hookah Tobacco','Fumari');
-          texts.set(n,{old:raw,applied});
-          n.nodeValue=applied;
-        }
+        const short=aliases.get(label.toLowerCase());
+        if(short&&short!==label)replaceDisplayText(n,short);
         const name=norm(n.nodeValue);
         for(let e=n.parentElement;e&&e!==body;e=e.parentElement){
           const visibleLabel=norm(e.textContent.replace(/[×✕✖]/g,''));
@@ -2222,7 +2252,7 @@ function productLink(candidate,id){
     const store=document.querySelector(category);
     if(!store){lastCategory=null;defaultHandled=false;return;}
     for(const panel of store.querySelectorAll(panelSelector)){
-      priceFields(panel);prepareSearch(panel);activeChips(panel);
+      priceFields(panel);prepareSearch(panel);activeChips(panel,brandLabels(panel));
     }
     sort(store);
   }
