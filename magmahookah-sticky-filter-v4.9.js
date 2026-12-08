@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.1';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.3';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -2044,9 +2044,9 @@ function productLink(candidate,id){
    const safe=enabled&&parent&&parent===link.parentElement&&!extraControls;
    if(safe){
      put(parent,'data-magma-signature-cart-row');
-     forceActionStyle(rec,parent,{'display':'grid','grid-template-columns':'minmax(0px, 1fr) 44px','grid-auto-flow':'row','gap':'5px','align-items':'stretch','min-width':'0px'});
-     forceActionStyle(rec,link,{'grid-row':'1','grid-column':'1','width':'100%','min-width':'0px','max-width':'100%','margin':'0px','box-sizing':'border-box'});
-     forceActionStyle(rec,native,{'grid-row':'1','grid-column':'2','width':'44px','min-width':'44px','max-width':'44px','margin':'0px','box-sizing':'border-box','align-self':'stretch','justify-self':'stretch'});
+     forceActionStyle(rec,parent,{'display':'flex','flex-direction':'row','flex-wrap':'nowrap','align-items':'stretch','gap':'6px'});
+     forceActionStyle(rec,link,{'flex':'1 1 0%','width':'0px','min-width':'0px','margin':'0px','padding':'8px 2px'});
+     forceActionStyle(rec,native,{'flex':'0 0 44px','width':'44px','min-width':'44px','max-width':'44px','margin':'0px'});
      if(native.style.getPropertyValue('display')!=='flex'||native.style.getPropertyPriority('display')!=='important')native.style.setProperty('display','flex','important');
      if(getComputedStyle(native).display!=='none'&&getComputedStyle(native).visibility!=='hidden')return;
    }
@@ -2131,7 +2131,7 @@ function productLink(candidate,id){
    for(const e of dupRecords)if(!wantedDups.has(e))e.removeAttribute(duplicate);
    dupRecords.clear();for(const e of wantedDups)dupRecords.add(e);
  }
- window.magmaSignatureDiagnostics=()=>({cartBuild:'2.1.1',cartCSS:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim(),cartRows:[...document.querySelectorAll('[data-magma-signature-cart-row]')].map(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns,viewWidth:e.querySelector('a.magma-signature-view')?.getBoundingClientRect().width,cartWidth:e.querySelector('[data-magma-signature-native]')?.getBoundingClientRect().width})),version:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim(),cards:[...document.querySelectorAll(selector)].map(card=>({title:norm(card.querySelector('.grid-product__title-inner')?.textContent),native:[...card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display})),view:[...card.querySelectorAll('a.magma-signature-view')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display,href:e.href})),border:getComputedStyle(card.querySelector('.grid-product__wrap-inner')||card).borderColor}))});
+ window.magmaSignatureDiagnostics=()=>({cartBuild:'2.1.3',cartCSS:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim(),cartRows:[...document.querySelectorAll('[data-magma-signature-cart-row]')].map(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns,viewWidth:e.querySelector('a.magma-signature-view')?.getBoundingClientRect().width,cartWidth:e.querySelector('[data-magma-signature-native]')?.getBoundingClientRect().width})),version:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim(),cards:[...document.querySelectorAll(selector)].map(card=>({title:norm(card.querySelector('.grid-product__title-inner')?.textContent),native:[...card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display})),view:[...card.querySelectorAll('a.magma-signature-view')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display,href:e.href})),border:getComputedStyle(card.querySelector('.grid-product__wrap-inner')||card).borderColor}))});
  function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
  function start(){
    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled','data-magma-desktop-brand']});
