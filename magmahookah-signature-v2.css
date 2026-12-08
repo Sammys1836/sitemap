@@ -765,3 +765,28 @@ html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data
     background-size:18px 18px,100% 100%!important;
   }
 }
+
+
+/* Signature V2.1.5 — isolate native cart activation from whole-card focus glow.
+ * Preserve normal card hover and the cart's own keyboard focus indicator.
+ */
+html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card]:has([data-magma-signature-cart-row] > [data-magma-signature-native]:is(:focus,:active)) .grid-product__wrap-inner {
+  border-color:#743447!important;
+  box-shadow:inset 0 1px 0 rgba(255,80,112,.15),inset 0 0 16px rgba(255,16,68,.035)!important;
+  outline:none!important;
+}
+html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card]:has([data-magma-signature-cart-row] > [data-magma-signature-native]:is(:focus,:active)), html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card]:has([data-magma-signature-cart-row] > [data-magma-signature-native]:is(:focus,:active)) .grid-product__wrap {
+  outline:none!important;
+  box-shadow:none!important;
+}
+@media (max-width:767px) {
+html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card]:has([data-magma-signature-cart-row] > [data-magma-signature-native]:hover) .grid-product__wrap-inner {
+  border-color:#743447!important;
+  box-shadow:inset 0 1px 0 rgba(255,80,112,.15),inset 0 0 16px rgba(255,16,68,.035)!important;
+  outline:none!important;
+}
+html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card]:has([data-magma-signature-cart-row] > [data-magma-signature-native]:hover), html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card]:has([data-magma-signature-cart-row] > [data-magma-signature-native]:hover) .grid-product__wrap {
+  outline:none!important;
+  box-shadow:none!important;
+}
+}
