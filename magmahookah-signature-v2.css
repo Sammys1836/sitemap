@@ -716,3 +716,24 @@ html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-sign
 @media (max-width:767px) {
   html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] [data-magma-signature-cart-row] > a.magma-signature-view {font-size:clamp(10px,2.8vw,11.5px)!important;}
 }
+
+
+/* Signature V2.1.1 — override shared Ecwid theme button stacking, desktop/mobile. */
+html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) {
+  display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;
+  grid-auto-flow:row!important;gap:5px!important;align-items:stretch!important;
+  min-width:0!important;
+}
+html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > a.magma-signature-view {
+  grid-area:1 / 1!important;width:100%!important;min-width:0!important;
+  max-width:100%!important;box-sizing:border-box!important;margin:0!important;
+}
+html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > .form-control__button[data-magma-signature-native] {
+  grid-area:1 / 2!important;display:flex!important;
+  box-sizing:border-box!important;width:44px!important;min-width:44px!important;max-width:44px!important;
+  margin:0!important;align-self:stretch!important;justify-self:stretch!important;
+}
+html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > :not(a.magma-signature-view):not([data-magma-signature-native]) {grid-column:1 / -1!important;}
+@media (max-width:767px) {
+  html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > a.magma-signature-view {font-size:11px!important;line-height:1.25!important;padding-inline:1px!important;}
+}
