@@ -644,3 +644,38 @@ html#ecwid_html body#ecwid_body .ec-size :is(.ec-store.ec-store__category-page,.
   html#ecwid_html body#ecwid_body .ec-size :is(.ec-store.ec-store__category-page,.ec-store) .grid-product[data-magma-signature-card] .grid-product__price {padding-top:8px!important;}
 }
 @media (prefers-reduced-motion:reduce) {html#ecwid_html body#ecwid_body .ec-size :is(.ec-store.ec-store__category-page,.ec-store) .grid-product[data-magma-signature-card] .grid-product__wrap-inner,html#ecwid_html body#ecwid_body .ec-size :is(.ec-store.ec-store__category-page,.ec-store) .grid-product[data-magma-signature-card] a.magma-signature-view {transition:none!important;}}
+
+
+/* MAGMA Header Search V1.0 — approved desktop header search colors.
+ * The search widget has its own narrow iframe, so use input capabilities
+ * rather than iframe viewport width. Ordinary touch/mobile layouts excluded.
+ * Keep all existing widget sizing, typography and storefront filters intact.
+ */
+@media (hover: hover) and (pointer: fine) {
+  html#ecwid_html body#search_panel .ecwid-search-widget {
+    border-color: #FF1044 !important;
+    background-color: #0E0E11 !important;
+    transition: background-color 0.2s ease !important;
+  }
+
+  html#ecwid_html body#search_panel .ecwid-search-widget:focus-within {
+    border-color: #FF1044 !important;
+    background-color: #291218 !important;
+    box-shadow: none !important;
+  }
+
+  html#ecwid_html body#search_panel .ecwid-search-widget input.ecwid-search-widget__input {
+    background: transparent !important;
+    caret-color: #FF1044 !important;
+  }
+
+  html#ecwid_html body#search_panel .ecwid-search-widget button {
+    background-color: transparent !important;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  html#ecwid_html body#search_panel .ecwid-search-widget {
+    transition: none !important;
+  }
+}
