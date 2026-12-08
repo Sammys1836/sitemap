@@ -1983,7 +1983,7 @@ function productLink(candidate,id){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
 
-/* Signature V2: single product detail control, reversible native visibility. */
+/* Signature V2.1: product detail + native purchase controls, reversible visibility. */
 (function signatureCardsV2(){
  'use strict';
  if(window.__magmaSignatureV2)return;window.__magmaSignatureV2=true;
@@ -2017,9 +2017,24 @@ function productLink(candidate,id){
    if(!routes.length||new Set(routes.map(x=>x.id)).size!==1)return null;
    return routes[0];
  }
+ function syncCardActions(rec){
+   const {native,link}=rec,parent=native.parentElement;
+   const enabled=getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim()==='v1';
+   // Do not force other Ecwid controls into a two-button layout.
+   const safe=enabled&&parent&&parent===link.parentElement&&[...parent.children].every(e=>e===native||e===link||getComputedStyle(e).display==='none'||getComputedStyle(e).visibility==='hidden');
+   if(safe){
+     put(parent,'data-magma-signature-cart-row');
+     if(native.style.getPropertyValue('display')!=='flex'||native.style.getPropertyPriority('display')!=='important')native.style.setProperty('display','flex','important');
+     if(getComputedStyle(native).display!=='none'&&getComputedStyle(native).visibility!=='hidden')return;
+   }
+   parent?.removeAttribute('data-magma-signature-cart-row');
+   if(native.style.getPropertyValue('display')!=='none'||native.style.getPropertyPriority('display')!=='important')native.style.setProperty('display','none','important');
+ }
  function restore(card,rec){
+   rec.link.parentElement?.removeAttribute('data-magma-signature-cart-row');
+   rec.native.parentElement?.removeAttribute('data-magma-signature-cart-row');
    rec.link.remove();rec.native.removeAttribute(nativeMark);
-   if(rec.native.style.getPropertyValue('display')==='none'&&rec.native.style.getPropertyPriority('display')==='important'){
+   if(['none','flex'].includes(rec.native.style.getPropertyValue('display'))&&rec.native.style.getPropertyPriority('display')==='important'){
      if(rec.display)rec.native.style.setProperty('display',rec.display,rec.priority);else rec.native.style.removeProperty('display');
    }
    cardRecords.delete(card);
@@ -2030,7 +2045,7 @@ function productLink(candidate,id){
      const native=prev.native;
      if(detail&&prev.href===detail.href&&prev.source===detail.a&&card.contains(native)&&card.contains(prev.link)&&native.parentElement===prev.link.parentElement&&!native.matches(':disabled,[aria-disabled="true"]')&&/^buy now$/i.test(norm(native.textContent))){
        if(getComputedStyle(prev.link).display==='none'||getComputedStyle(prev.link).visibility==='hidden'){restore(card,prev);return;}
-       if(native.style.getPropertyValue('display')!=='none'||native.style.getPropertyPriority('display')!=='important')native.style.setProperty('display','none','important');
+       syncCardActions(prev);
        return;
      }
      restore(card,prev);
@@ -2058,13 +2073,13 @@ function productLink(candidate,id){
      }
    });
    const display=native.style.getPropertyValue('display'),priority=native.style.getPropertyPriority('display');
-   parent.insertBefore(link,native.nextSibling);
+   parent.insertBefore(link,native);
    if(getComputedStyle(link).display==='none'||getComputedStyle(link).visibility==='hidden'){link.remove();return;}
    put(native,nativeMark);
-   native.style.setProperty('display','none','important');
    const rec={native,link,href:detail.href,source:detail.a,display,priority};
    cardRecords.set(card,rec);
-   if(getComputedStyle(native).display!=='none')restore(card,rec);
+   syncCardActions(rec);
+   if(!parent.hasAttribute('data-magma-signature-cart-row')&&getComputedStyle(native).display!=='none')restore(card,rec);
  }
  function duplicates(card,wanted){
    const h=card.querySelector('.grid-product__title-inner');if(!h)return;
