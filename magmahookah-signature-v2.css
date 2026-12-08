@@ -746,13 +746,14 @@ html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data
 /* Signature V2.1.4 — compact mobile action row only. Desktop remains V2.1.3. */
 @media (max-width:767px) {
   html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) {
-    --magma-card-cart-width:34px;
+    --magma-card-cart-width:30px;
     --magma-card-action-gap:4px;
-    --magma-card-view-padding:8px 1px;
+    --magma-card-view-padding:4px 2px;
     gap:var(--magma-card-action-gap)!important;
   }
   html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > a.magma-signature-view {
-    font-size:10px!important;line-height:1.25!important;
+    font-size:10px!important;line-height:1.2!important;
+    height:44px!important;min-height:44px!important;max-height:44px!important;
     letter-spacing:-.2px!important;white-space:nowrap!important;
     padding:var(--magma-card-view-padding)!important;
   }
@@ -761,8 +762,8 @@ html#ecwid_html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data
     width:var(--magma-card-cart-width)!important;
     min-width:var(--magma-card-cart-width)!important;
     max-width:var(--magma-card-cart-width)!important;
-    min-height:44px!important;
-    background-size:18px 18px,100% 100%!important;
+    height:44px!important;min-height:44px!important;max-height:44px!important;
+    background-size:16px 16px,100% 100%!important;
   }
 }
 
