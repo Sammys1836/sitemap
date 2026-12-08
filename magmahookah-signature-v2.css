@@ -737,3 +737,18 @@ html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-sign
 @media (max-width:767px) {
   html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > a.magma-signature-view {font-size:11px!important;line-height:1.25!important;padding-inline:1px!important;}
 }
+
+
+/* Signature V2.1.2 — preserve cart glyph and match View Product hover. */
+@media (hover:hover) and (pointer:fine) {
+  html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > .form-control__button[data-magma-signature-native]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6f4f1' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h3l2.5 12h11l3-9H6'/%3E%3Ccircle cx='9' cy='20' r='1'/%3E%3Ccircle cx='18' cy='20' r='1'/%3E%3C/svg%3E") center/20px 20px no-repeat,linear-gradient(180deg,#782438,#3c1b29)!important;
+    border-color:#ff1044!important;
+    box-shadow:0 0 12px rgba(255,16,68,.24)!important;
+  }
+}
+html#ecwid_html body#ecwid_body .ec-size .ec-store .grid-product[data-magma-signature-card] :is(#magma-cart-row-specificity,[data-magma-signature-cart-row]) > .form-control__button[data-magma-signature-native]:active:not(:disabled):not([aria-disabled="true"]) {
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6f4f1' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h3l2.5 12h11l3-9H6'/%3E%3Ccircle cx='9' cy='20' r='1'/%3E%3Ccircle cx='18' cy='20' r='1'/%3E%3C/svg%3E") center/20px 20px no-repeat,linear-gradient(180deg,#782438,#3c1b29)!important;
+  border-color:#ff1044!important;
+  box-shadow:0 0 12px rgba(255,16,68,.24)!important;
+}
