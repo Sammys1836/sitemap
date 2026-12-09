@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.6';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -2049,9 +2049,9 @@ function productLink(candidate,id){
      const mobile=actionMobile.matches;
      if(rec.actionMode!==mobile){clearActionStyles(rec);rec.actionMode=mobile;}
      const width=mobile?'30px':'44px';
-     forceActionStyle(rec,parent,{'display':'flex','flex-direction':'row','flex-wrap':'nowrap','align-items':'stretch','gap':mobile?'4px':'6px'});
-     forceActionStyle(rec,link,{'flex':'1 1 0%','width':'0px','min-width':'0px','margin':'0px','padding':mobile?'4px 2px':'8px 2px',...(mobile?{'font-size':'10px','line-height':'1.2','letter-spacing':'-0.2px','white-space':'nowrap','height':'44px','min-height':'44px','max-height':'44px','box-sizing':'border-box'}:{})});
-     forceActionStyle(rec,native,{'flex':'0 0 '+width,'width':width,'min-width':width,'max-width':width,'margin':'0px',...(mobile?{'height':'44px','min-height':'44px','max-height':'44px','background-size':'16px 16px, 100% 100%'}:{})});
+     forceActionStyle(rec,parent,{'display':'flex','flex-direction':'row','flex-wrap':'nowrap','align-items':'stretch','gap':mobile?'4px':'6px',...(mobile?{'box-sizing':'border-box','width':'calc(100% + 6px)','max-width':'none','margin-inline':'-3px'}:{})});
+     forceActionStyle(rec,link,{'flex':'1 1 0%','width':'0px','min-width':'0px','margin':'0px','padding':mobile?'4px 4px':'8px 2px',...(mobile?{'font-size':'9.5px','line-height':'1.2','letter-spacing':'-0.2px','white-space':'nowrap','height':'38px','min-height':'38px','max-height':'38px','box-sizing':'border-box','-webkit-text-size-adjust':'100%','text-size-adjust':'100%'}:{})});
+     forceActionStyle(rec,native,{'flex':'0 0 '+width,'width':width,'min-width':width,'max-width':width,'margin':'0px',...(mobile?{'height':'38px','min-height':'38px','max-height':'38px','background-size':'16px 16px, 100% 100%'}:{})});
      if(native.style.getPropertyValue('display')!=='flex'||native.style.getPropertyPriority('display')!=='important')native.style.setProperty('display','flex','important');
      if(getComputedStyle(native).display!=='none'&&getComputedStyle(native).visibility!=='hidden')return;
    }
@@ -2136,7 +2136,7 @@ function productLink(candidate,id){
    for(const e of dupRecords)if(!wantedDups.has(e))e.removeAttribute(duplicate);
    dupRecords.clear();for(const e of wantedDups)dupRecords.add(e);
  }
- window.magmaSignatureDiagnostics=()=>({cartBuild:'2.1.6',cartCSS:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim(),cartRows:[...document.querySelectorAll('[data-magma-signature-cart-row]')].map(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns,viewWidth:e.querySelector('a.magma-signature-view')?.getBoundingClientRect().width,cartWidth:e.querySelector('[data-magma-signature-native]')?.getBoundingClientRect().width})),version:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim(),cards:[...document.querySelectorAll(selector)].map(card=>({title:norm(card.querySelector('.grid-product__title-inner')?.textContent),native:[...card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display})),view:[...card.querySelectorAll('a.magma-signature-view')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display,href:e.href})),border:getComputedStyle(card.querySelector('.grid-product__wrap-inner')||card).borderColor}))});
+ window.magmaSignatureDiagnostics=()=>({cartBuild:'2.1.7',cartCSS:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim(),cartRows:[...document.querySelectorAll('[data-magma-signature-cart-row]')].map(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns,viewWidth:e.querySelector('a.magma-signature-view')?.getBoundingClientRect().width,cartWidth:e.querySelector('[data-magma-signature-native]')?.getBoundingClientRect().width})),version:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim(),cards:[...document.querySelectorAll(selector)].map(card=>({title:norm(card.querySelector('.grid-product__title-inner')?.textContent),native:[...card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display})),view:[...card.querySelectorAll('a.magma-signature-view')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display,href:e.href})),border:getComputedStyle(card.querySelector('.grid-product__wrap-inner')||card).borderColor}))});
  function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
  function start(){
    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled','data-magma-desktop-brand']});
