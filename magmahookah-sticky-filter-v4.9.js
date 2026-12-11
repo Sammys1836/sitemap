@@ -3319,3 +3319,101 @@ function productLink(candidate,id){
  window[key]={version:'search-stage32-v1.0.20',diagnostics:()=>({desktopIntegrated:!!integratedBar,desktopGapReport,scrollFix,desktopPanelTop,desktopPhraseFields:document.querySelectorAll('[data-magma-desktop-phrase-input]').length,desktopBrandLabels:desktopBrandTexts.size,page:page?.type||null,active:!!current,nativeSearch:!!(current&&searchInput(current)),toolbar:!!current?.querySelector('.grid__sort'),customSearch:!!current?.querySelector('[data-magma-search32-created]')}),dispose(){disposed=true;window.removeEventListener('resize',schedule);restoreDesktopToolbar();restoreMobileToolbarLabels();mobile.removeEventListener?.('change',schedule);restoreDesktopBrands();restorePricePlaceholders();document.removeEventListener('wheel',userInteraction,true);document.removeEventListener('pointerdown',userInteraction,true);document.removeEventListener('keydown',userInteraction,true);clearTimeout(timer);clearTimeout(scrollTimer);if(frame)cancelAnimationFrame(frame);observer?.disconnect();api?.remove?.(onLoad);readyApi?.remove?.(attach);clearMarks(current);style?.remove();delete window[key];}};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+
+/* MAGMA Card Names V1.0 — storefront-wide, presentation-only shisha card titles.
+ * Preserve native product names, links, subtitle values and all purchase controls.
+ * Only normalize confidently recognized brand + weight product cards.
+ */
+(function magmaShishaCardNames(){
+ 'use strict';
+ const key='__magmaShishaCardNames';if(window[key])return;
+ const selector='.ec-store .grid-product',brandAttr='data-magma-card-brand',flavorAttr='data-magma-card-flavor',dupAttr='data-magma-card-brand-subtitle';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const stripDescriptor=s=>norm(s).replace(/\s+(?:(?:hookah\s+shisha|shisha\s+hookah|hookah|shisha)\s+tobacco)$/i,'').trim();
+ const families=[
+   ['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],
+   ['Element',['Element Air','Element Earth','Element Water','Element Fire','Element']],
+   ['SATYR',['SATYR Aroma Collection','SATYR']],
+   ['Sarma Soft Line',['Sarma Soft Line']],['Sarma Classic',['Sarma Classic']],
+   ['Sarma',['Sarma']],
+   ['Sebero Black Line',['Sebero Black Line']],['Sebero Classic Line',['Sebero Classic Line']],['Sebero',['Sebero']],
+   ['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside']],
+   ['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],
+   ['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],
+   ['Starway',['Starway']],['Starline',['Starline']],['Deus',['Deus']],['Banger',['Banger']],
+   ['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],
+   ['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Xperience',['Xperience']],['Severniy',['Severniy']]
+ ];
+ const starts=(text,prefix)=>text.slice(0,prefix.length).toLowerCase()===prefix.toLowerCase()&&/^[\s–—-]/.test(text.slice(prefix.length));
+ const equal=(a,b)=>norm(a).toLowerCase()===norm(b).toLowerCase();
+ const all=families.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix,aliases}))).sort((a,b)=>b.prefix.length-a.prefix.length);
+ const related=(a,b)=>equal(a,b)||starts(a,b)||starts(b,a);
+ function parse(full,subtitles=[]){
+   full=norm(full);
+   if(!/\b\d+(?:[.,]\d+)?\s*(?:g|gr|grams)\b/i.test(full))return null;
+   const descriptions=subtitles.map(norm).filter(Boolean);
+   for(const item of all){
+     if(!starts(full,item.prefix))continue;
+     const model=full.slice(item.prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+     if(!model||/^\d+(?:[.,]\d+)?\s*(?:g|gr|grams)$/i.test(model))continue;
+     // With a known brand prefix and gram weight, retain the original title's
+     // full flavor wording, including parenthetical descriptions and weight.
+     const redundant=descriptions.filter(sub=>{
+       const short=stripDescriptor(sub);
+       return item.aliases.some(alias=>equal(short,alias)||equal(short,alias+' Hookah'))||
+         (related(short,item.brand)&&/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))||
+         item.aliases.some(alias=>equal(short.replace(/\s+\d+\s*(?:g|gr|grams)$/i,''),alias));
+     });
+     // A descriptive non-brand subtitle is never hidden.
+     return {brand:item.brand,flavor:model,redundant};
+   }
+   // Future brands can be inferred from a confirmed tobacco subtitle only
+   // when the cleaned brand is an exact prefix of the actual product name.
+   for(const sub of descriptions){
+     if(!/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))continue;
+     const brand=stripDescriptor(sub);
+     if(!brand||!starts(full,brand))continue;
+     const flavor=full.slice(brand.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+     if(flavor&&!/^\d+\s*g$/i.test(flavor))return {brand,flavor,redundant:[sub]};
+   }
+   return null;
+ }
+ const q='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .grid-product';
+ const h=q+' .grid-product__title-inner['+brandAttr+']['+flavorAttr+']';
+ const css=h+'{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;font-size:0!important;line-height:0!important;letter-spacing:0!important;text-align:center!important;white-space:normal!important;overflow:visible!important;-webkit-line-clamp:unset!important;}'+
+ h+' > .magma-stage21-display{display:none!important;}'+
+ h+'::before{content:attr('+brandAttr+')!important;content:attr('+brandAttr+') / ""!important;display:block!important;font:700 15px/1.3 Sora,Arial,sans-serif!important;color:#f6f4f1!important;-webkit-text-fill-color:#f6f4f1!important;margin:0 0 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
+ h+'::after{content:attr('+flavorAttr+')!important;content:attr('+flavorAttr+') / ""!important;display:block!important;font:600 12px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;-webkit-text-fill-color:#bfb9c4!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
+ q+' .grid-product__subtitle['+dupAttr+']{display:none!important;margin:0!important;padding:0!important;min-height:0!important;}'+
+ '@media(max-width:767px){'+h+'::before{font-size:13px!important;}'+h+'::after{font-size:12px!important;}}';
+ const interactive='a,button,input,select,textarea,[role="button"],[role="link"]';
+ const titles=new Set(),subtitles=new Set();let frame=0,observer=null,style=null,disposed=false;
+ const put=(e,k,v)=>{if(e.getAttribute(k)!==v)e.setAttribute(k,v);};
+ function render(){
+   frame=0;if(disposed)return;
+   const nextTitles=new Set(),nextSubtitles=new Set();
+   for(const card of document.querySelectorAll(selector)){
+     const title=card.querySelector('.grid-product__title-inner');
+     if(!title||[...title.children].some(e=>!e.matches('.magma-stage21-display')))continue;
+     const full=norm([...title.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
+     const subs=[...card.querySelectorAll('.grid-product__subtitle')].filter(e=>!e.querySelector(interactive)&&!e.closest(interactive));
+     const parsed=parse(full,subs.map(e=>e.textContent));
+     if(!parsed)continue;
+     nextTitles.add(title);put(title,brandAttr,parsed.brand);put(title,flavorAttr,parsed.flavor);
+     for(const sub of subs)if(parsed.redundant.some(s=>equal(s,sub.textContent))){nextSubtitles.add(sub);put(sub,dupAttr,'');}
+   }
+   for(const e of titles)if(!nextTitles.has(e)){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
+   for(const e of subtitles)if(!nextSubtitles.has(e))e.removeAttribute(dupAttr);
+   titles.clear();subtitles.clear();for(const e of nextTitles)titles.add(e);for(const e of nextSubtitles)subtitles.add(e);
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){
+   if(disposed)return;
+   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css;document.head.appendChild(style);
+   observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+   window.addEventListener('pageshow',schedule);schedule();
+ }
+ window[key]={version:'card-names-v1.0',diagnostics:()=>({cards:titles.size,hiddenSubtitles:subtitles.size,samples:[...titles].slice(0,20).map(e=>({brand:e.getAttribute(brandAttr),flavor:e.getAttribute(flavorAttr)}))}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);for(const e of titles){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}for(const e of subtitles)e.removeAttribute(dupAttr);titles.clear();subtitles.clear();style?.remove();delete window[key];}};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
