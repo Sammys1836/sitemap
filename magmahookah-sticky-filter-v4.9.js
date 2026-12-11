@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v1.2';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v1.3';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -3452,4 +3452,56 @@ function productLink(candidate,id){
  }
  window[key]={version:'card-names-v1.0',diagnostics:()=>({cards:titles.size,hiddenSubtitles:subtitles.size,samples:[...titles].slice(0,20).map(e=>({brand:e.getAttribute(brandAttr),flavor:e.getAttribute(flavorAttr)}))}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);for(const e of titles){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}for(const e of subtitles)e.removeAttribute(dupAttr);titles.clear();subtitles.clear();style?.remove();delete window[key];}};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+
+/* MAGMA Stage 4 V1.3 — identify existing cart text and total row for visual repair only. */
+(function magmaCartPresentation13(){
+ 'use strict';
+ const key='__magmaCartPresentation13';if(window[key])return;
+ const rootSelector='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
+ const attrs=['data-magma-cart-total-row','data-magma-cart-total-label','data-magma-cart-total-value','data-magma-cart-step-heading','data-magma-cart-step-description','data-magma-cart-utility'];
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const money=s=>/^(?:[A-Z]{3}\s*)?(?:[$€£]\s*)\d[\d,.]*(?:\s*[A-Z]{3})?$/.test(norm(s));
+ const heading=/^(?:Shipping options|Delivery information|Payment information|Order confirmation)$/i;
+ const description=/^(?:Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?)$/i;
+ const shortcut=/^(?:Search Products|My Account|Track Orders|Favorites|Shopping Cart(?:\s*\(\d+\))?)$/i;
+ const interactive='input,select,button,textarea,[role="button"]';
+ let previous=new Map(),frame=0,observer,disposed=false;
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map();
+   function mark(e,a){if(!e)return;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
+   for(const root of document.querySelectorAll(rootSelector)){
+     for(const cart of root.querySelectorAll('.ec-cart')){
+       const walker=document.createTreeWalker(cart,NodeFilter.SHOW_TEXT);let n;
+       while((n=walker.nextNode())){
+         const text=norm(n.nodeValue),el=n.parentElement;if(!text||!el||el.closest('.ec-cart-item,script,style,svg,.ec-footer'))continue;
+         if(/^total$/i.test(text)&&/^total$/i.test(norm(el.textContent))){
+           for(let row=el.parentElement,depth=0;row&&row!==cart&&depth<5;row=row.parentElement,depth++){
+             if(row.querySelector(interactive)||row.querySelector('.ec-cart-item')||row.children.length<2)continue;
+             const all=norm(row.textContent);
+             if(all.length>50||!/^total\s*/i.test(all)||!money(all.replace(/^total\s*/i,'')))continue;
+             const candidates=[...row.children].filter(e=>!e.contains(el)&&money(e.textContent));
+             if(candidates.length!==1)continue;
+             const label=[...row.children].find(e=>e.contains(el)&&/^total$/i.test(norm(e.textContent)));
+             if(!label)continue;
+             mark(row,attrs[0]);mark(label,attrs[1]);mark(candidates[0],attrs[2]);break;
+           }
+         }
+         if(heading.test(text)&&heading.test(norm(el.textContent)))mark(el,attrs[3]);
+         if(description.test(text)&&description.test(norm(el.textContent)))mark(el,attrs[4]);
+       }
+     }
+     for(const footer of root.querySelectorAll('.ec-footer'))for(const link of footer.querySelectorAll('a,.footer__link,.ec-footer__link,[role="link"]')){
+       if(shortcut.test(norm(link.textContent)))mark(link,attrs[5]);
+     }
+   }
+   for(const [e,as] of previous)for(const a of as)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
+   previous=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'stage4-v1.3',diagnostics:()=>Object.fromEntries(attrs.map(a=>[a,[...previous.values()].filter(s=>s.has(a)).length])),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);for(const [e,as] of previous)for(const a of as)e.removeAttribute(a);previous.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
