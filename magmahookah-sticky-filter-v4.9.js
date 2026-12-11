@@ -2920,12 +2920,12 @@ function productLink(candidate,id){
    const deny=mobile.matches?mobileExcluded:excluded;
    const valid=e=>visible(e)&&!e.matches(deny)&&!e.querySelector('.ec-cart,.ec-checkout,.product-details,.ec-confirmation');
    const matches=[...document.querySelectorAll(dedicated)].filter(valid);
-   if(matches.length===1&&(!page||isSearch(page)||mobile.matches))return matches[0];
-   if(!isSearch(page)&&!(mobile.matches&&routeQuery()!==null))return null;
+   if(matches.length===1&&(!page||isSearch(page)))return matches[0];
+   if(!isSearch(page)&&!(mobile.matches&&!page&&routeQuery()!==null))return null;
    const candidates=[...document.querySelectorAll('.ec-store')].filter(e=>valid(e)&&!!e.querySelector('.grid__sort,.grid__products,.ec-page-title,input[type="search"]'));
    return candidates.length===1?candidates[0]:null;
  }
- function confirmedSearch(root){return isSearch(page)||(mobile.matches&&(root?.matches(dedicated)||routeQuery()!==null));}
+ function confirmedSearch(root){return isSearch(page)||(mobile.matches&&!page&&(root?.matches(dedicated)||routeQuery()!==null));}
  function mark(e,value){if(e&&e.getAttribute(part)!==value)e.setAttribute(part,value);}
  function clearMarks(root){
    if(!root)return;
