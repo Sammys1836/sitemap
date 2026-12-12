@@ -3936,35 +3936,26 @@ function productLink(candidate,id){
    frame=0;if(disposed)return;
    const wanted=new Map();
    function mark(e,k){if(!e)return;const a=prefix+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
-   if(mobile.matches)for(const coupon of document.querySelectorAll(root+' .ec-cart-coupon')){
-     if(!visible(coupon))continue;
-     const fields=[...coupon.querySelectorAll('input[data-magma-cart16-coupon],input:not([type]),input[type="text"]')].filter(visible);
-     const buttons=[...coupon.querySelectorAll('button,[role="button"],input[type="submit"]')].filter(e=>visible(e)&&/^apply$/i.test(norm(e.matches('input')?e.value:e.textContent)));
-     if(fields.length!==1||buttons.length!==1)continue;
-     const input=fields[0],button=buttons[0];
-     for(let group=input.parentElement;group&&coupon.contains(group);group=group.parentElement){
-       if(!group.contains(button))continue;
-       const a=branch(group,input),b=branch(group,button);
-       if(!a||!b||a===b||!visible(a)||!visible(b))break;
-       const children=[...group.children].filter(visible);
-       const index=children.indexOf(a);
-       if(index<0||children[index+1]!==b)break;
-       // Native messages, labels and additional controls must not be hidden or rearranged.
-       // If any live message shares the input/button branch, fall back to the existing layout.
-       if(norm(a.textContent)||(!b.matches('input')&&!/^apply$/i.test(norm(b.textContent))))break;
-       if([...a.querySelectorAll('input,select,textarea,button,a,[role="button"]')].some(e=>e!==input&&visible(e)))break;
-       if([...b.querySelectorAll('input,select,textarea,button,a,[role="button"]')].some(e=>e!==button&&visible(e)&&!e.contains(button)))break;
-       const simple=children.length===2;
-       if(!simple&&(a===input||b===button))break;
-       mark(group,'group');if(simple)mark(group,'simple');
-       mark(a,'field-branch');mark(b,'button-branch');mark(input,'input');mark(button,'apply');break;
-     }
+   if(mobile.matches)for(const group of document.querySelectorAll(root+' .ec-cart-coupon__wrap')){
+     const a=group.querySelector(':scope > form.ec-cart-coupon__input');
+     const b=group.querySelector(':scope > .ec-cart-coupon__buttons');
+     const input=a?.querySelector('input.form-control__text[type="text"]');
+     const button=b?.querySelector('.ec-cart-coupon__button--apply button');
+     if(!visible(input)||!visible(button)||!visible(a)||!visible(b))continue;
+     // Allow Ecwid's native placeholder and hidden Cancel wrapper; preserve visible extra actions.
+     if([...b.querySelectorAll('button,input,a,[role="button"]')].some(e=>e!==button&&visible(e)))continue;
+     if([...a.querySelectorAll('input,select,textarea,button,a,[role="button"]')].some(e=>e!==input&&visible(e)))continue;
+     if([...a.querySelectorAll('[role="alert"],.form-control__error,.form-control__message')].some(visible))continue;
+     const children=[...group.children].filter(visible);
+     if(children.indexOf(b)!==children.indexOf(a)+1)continue;
+     mark(group,'group');if(children.length===2)mark(group,'simple');
+     mark(a,'field-branch');mark(b,'button-branch');mark(input,'input');mark(button,'apply');
    }
    for(const [e,as] of marks)for(const a of as)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
    marks=wanted;
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style','data-magma-cart16-coupon']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule,{passive:true});schedule();}
- window[key]={version:'stage4-v2.4-mobile',diagnostics:()=>({mobile:mobile.matches,groups:document.querySelectorAll(root+' ['+prefix+'group]').length,markedElements:marks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,as] of marks)for(const a of as)e.removeAttribute(a);marks.clear();delete window[key];}};
+ window[key]={version:'stage4-v2.5-mobile',diagnostics:()=>({mobile:mobile.matches,groups:document.querySelectorAll(root+' ['+prefix+'group]').length,markedElements:marks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,as] of marks)for(const a of as)e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
