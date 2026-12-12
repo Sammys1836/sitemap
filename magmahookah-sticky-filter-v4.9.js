@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v1.7';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v1.8';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -3867,5 +3867,55 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-cart16-step','data-magma-cart15-total','data-magma-cart-utility']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
  window[key]={version:'stage4-v1.7-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+
+/* MAGMA Stage 4 V1.8 — native mobile cart selectors confirmed by DOM report.
+ * Only apply presentation attributes; no input state or link modifications.
+ */
+(function magmaCartMobile18(){
+ 'use strict';
+ const key='__magmaCartMobile18';if(window[key])return;
+ const mobile=matchMedia('(max-width:767px)');
+ const selector='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const labelAttr='data-magma-cart18-label',consentAttr='data-magma-cart18-consent';
+ const labels={'footer__link--all-products':'Search','footer__link--my-account':'Account','footer__link--track-order':'Orders','footer__link--favorites':'Favorites'};
+ let marks=new Map(),frame=0,observer,disposed=false;
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map();
+   function mark(el,attr,value=''){
+     if(!el)return;
+     if(!wanted.has(el))wanted.set(el,new Map());
+     wanted.get(el).set(attr,value);
+     if(el.getAttribute(attr)!==value)el.setAttribute(attr,value);
+   }
+   if(mobile.matches)for(const root of document.querySelectorAll(selector)){
+     for(const row of root.querySelectorAll('.ec-cart .form-control--checkbox')){
+       if(row.querySelector('input.form-control__checkbox[type="checkbox"]')&&
+          /loyalty program|receive promotions/i.test(norm(row.querySelector('.form-control__inline-label')?.textContent)))mark(row,consentAttr);
+     }
+     for(const link of root.querySelectorAll('.ec-footer a.ec-footer__link')){
+       // Native direct text remains unchanged for accessible naming and Ecwid updates.
+       // Only apply replacement display to the verified icon-plus-text structure.
+       if(link.children.length!==1||!link.firstElementChild.matches('.svg-icon'))continue;
+       const raw=norm([...link.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(' '));
+       if(!raw)continue;
+       const found=Object.keys(labels).find(c=>link.classList.contains(c));
+       if(found)mark(link,labelAttr,labels[found]);
+       else if(link.classList.contains('footer__link--shopping-cart')){
+         const m=/\(\s*(\d+)\s*\)/.exec(raw);
+         mark(link,labelAttr,'Cart'+(m?' ('+m[1]+')':''));
+       }
+     }
+   }
+   for(const [el,as] of marks)for(const a of as.keys())if(!wanted.get(el)?.has(a))el.removeAttribute(a);
+   marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'stage4-v1.8-mobile',diagnostics:()=>({mobile:mobile.matches,quantity:document.querySelectorAll(selector+' .ec-cart-item__count--select').length,steps:document.querySelectorAll(selector+' .ec-cart-step--empty > .ec-cart-step__wrap:has([data-magma-cart16-step])').length,labels:document.querySelectorAll(selector+' ['+labelAttr+']').length,consent:document.querySelectorAll(selector+' ['+consentAttr+']').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [el,as] of marks)for(const a of as.keys())el.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
