@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v2.3';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v2.4';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -3917,5 +3917,54 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
  window[key]={version:'stage4-v1.8-mobile',diagnostics:()=>({mobile:mobile.matches,quantity:document.querySelectorAll(selector+' .ec-cart-item__count--select').length,steps:document.querySelectorAll(selector+' .ec-cart-step--empty > .ec-cart-step__wrap:has([data-magma-cart16-step])').length,labels:document.querySelectorAll(selector+' ['+labelAttr+']').length,consent:document.querySelectorAll(selector+' ['+consentAttr+']').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [el,as] of marks)for(const a of as.keys())el.removeAttribute(a);marks.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+
+/* MAGMA Stage 4 V2.4 — mark native mobile coupon controls without moving any node. */
+(function magmaCartMobile24(){
+ 'use strict';
+ const key='__magmaCartMobile24';if(window[key])return;
+ const mobile=matchMedia('(max-width:767px)');
+ const root='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart';
+ const prefix='data-magma-cart24-';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
+ const branch=(parent,node)=>{let e=node;while(e&&e.parentElement!==parent)e=e.parentElement;return e;};
+ let marks=new Map(),frame=0,observer,disposed=false;
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map();
+   function mark(e,k){if(!e)return;const a=prefix+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
+   if(mobile.matches)for(const coupon of document.querySelectorAll(root+' .ec-cart-coupon')){
+     if(!visible(coupon))continue;
+     const fields=[...coupon.querySelectorAll('input[data-magma-cart16-coupon],input:not([type]),input[type="text"]')].filter(visible);
+     const buttons=[...coupon.querySelectorAll('button,[role="button"],input[type="submit"]')].filter(e=>visible(e)&&/^apply$/i.test(norm(e.matches('input')?e.value:e.textContent)));
+     if(fields.length!==1||buttons.length!==1)continue;
+     const input=fields[0],button=buttons[0];
+     for(let group=input.parentElement;group&&coupon.contains(group);group=group.parentElement){
+       if(!group.contains(button))continue;
+       const a=branch(group,input),b=branch(group,button);
+       if(!a||!b||a===b||!visible(a)||!visible(b))break;
+       const children=[...group.children].filter(visible);
+       const index=children.indexOf(a);
+       if(index<0||children[index+1]!==b)break;
+       // Native messages, labels and additional controls must not be hidden or rearranged.
+       // If any live message shares the input/button branch, fall back to the existing layout.
+       if(norm(a.textContent)||(!b.matches('input')&&!/^apply$/i.test(norm(b.textContent))))break;
+       if([...a.querySelectorAll('input,select,textarea,button,a,[role="button"]')].some(e=>e!==input&&visible(e)))break;
+       if([...b.querySelectorAll('input,select,textarea,button,a,[role="button"]')].some(e=>e!==button&&visible(e)&&!e.contains(button)))break;
+       const simple=children.length===2;
+       if(!simple&&(a===input||b===button))break;
+       mark(group,'group');if(simple)mark(group,'simple');
+       mark(a,'field-branch');mark(b,'button-branch');mark(input,'input');mark(button,'apply');break;
+     }
+   }
+   for(const [e,as] of marks)for(const a of as)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
+   marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style','data-magma-cart16-coupon']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule,{passive:true});schedule();}
+ window[key]={version:'stage4-v2.4-mobile',diagnostics:()=>({mobile:mobile.matches,groups:document.querySelectorAll(root+' ['+prefix+'group]').length,markedElements:marks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,as] of marks)for(const a of as)e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
