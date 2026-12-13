@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.7-cart-v3.6-desktop-v1.3-checkout-v1.0';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.7-cart-v3.6-desktop-v1.3-checkout-v1.2';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4315,7 +4315,16 @@ function productLink(candidate,id){
    if(mobile.matches)for(const root of document.querySelectorAll(scope)){
      for(const link of root.querySelectorAll('a,[role="link"]'))if(/^back to store$/i.test(clean(link)))mark(link,'back');
      for(const cart of root.querySelectorAll('.ec-cart')){
-       for(const field of cart.querySelectorAll('input[autocomplete="name"],input[type="tel"],input[autocomplete="tel"],.form-control--type-name > input.form-control__text,.form-control--type-phone > input.form-control__text')){
+       const namedFields=new Set(cart.querySelectorAll('input[autocomplete="name"],input[type="tel"],input[autocomplete="tel"],.form-control--type-name > input.form-control__text,.form-control--type-phone > input.form-control__text'));
+       for(const cell of cart.querySelectorAll('.ec-form__cell')){
+         const label=[...cell.querySelectorAll('label,.ec-form__label,.form-control__label,.ec-header-h6')].find(e=>/^first and last name\s*\*?$/i.test(clean(e)));
+         const nameText=label||leaves(cell).find(({t})=>/^first and last name\s*\*?$/i.test(t))?.e;
+         if(!nameText)continue;
+         mark(nameText,'name-label');
+         const candidates=[...cell.querySelectorAll('input.form-control__text:not([type="hidden"]):not([type="tel"]):not([type="email"]):not([type="checkbox"]):not([type="radio"])')];
+         if(candidates.length===1)namedFields.add(candidates[0]);
+       }
+       for(const field of namedFields){
          if(field.disabled||field.type==='hidden'||!field.getClientRects().length)continue;
          const isPhone=field.type==='tel'||field.autocomplete==='tel'||!!field.closest('.form-control--type-phone');
          mark(field,'field');fields.add(field);
@@ -4354,6 +4363,14 @@ function productLink(candidate,id){
            if(/^(?:email\s*)?[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(rest)){
              if(/^email\s/i.test(rest))mark(e,'native-heading');
              mark(e,'contact');
+             const emailStep=e.closest('.ec-cart-step');
+             if(emailStep&&!emailStep.querySelector('input,select,textarea,iframe')){
+               mark(emailStep,'email-step');
+               if(!/^email\s/i.test(rest)){
+                 const headings=leaves(emailStep).filter(({e:h,t})=>/^email$/i.test(t)&&!e.contains(h)&&!h.closest(interactive));
+                 if(headings.length===1)mark(headings[0].e,'email-heading');
+               }
+             }
              // Only remove verified empty decoration or an otherwise identical contact-only wrapper.
              for(let p=e.parentElement,d=0;p&&p!==cart&&d<2;p=p.parentElement,d++){
                if(clean(p)!==clean(e)||p.querySelector('input,select,textarea,iframe'))break;
@@ -4366,6 +4383,29 @@ function productLink(candidate,id){
              break;
            }
          }
+       }
+       // Only style recognized native shipping/payment steps; leave provider frames and inputs in place.
+       const sectionKeys={'payment information':'payment','payment method':'payment','payment options':'payment','payment':'payment','delivery information':'delivery','shipping options':'shipping','shipping method':'shipping','delivery method':'shipping'};
+       for(const step of cart.querySelectorAll('.ec-cart-step:not(.ec-cart-step--empty)')){
+         const entries=leaves(step);
+         const headings=entries.filter(({e,t})=>Object.prototype.hasOwnProperty.call(sectionKeys,t.toLowerCase())&&!e.closest('label,button,a,[role="button"]'));
+         if(headings.length===1){
+           const h=headings[0],kind=sectionKeys[h.t.toLowerCase()];
+           mark(h.e,'section',kind);
+           if(kind==='payment'||kind==='shipping'||kind==='delivery'){
+             for(const radio of step.querySelectorAll('input[type="radio"]')){
+               const row=radio.closest('.form-control--radio')||radio.closest('label');
+               if(!row||!step.contains(row)||row.querySelectorAll('input[type="radio"]').length!==1||row.querySelector('iframe,input:not([type="radio"]):not([type="hidden"]),select,textarea'))continue;
+               if(clean(row))mark(row,'option');
+             }
+           }
+           const edit=[...step.querySelectorAll('a,button,[role="button"]')].filter(e=>/^(change|edit)(?:\s+(?:shipping|delivery|address|payment|shipping method|delivery information|payment method))?$/i.test(clean(e)));
+           for(const e of edit)mark(e,'edit');
+           if(edit.length&&!step.querySelector('input,select,textarea,iframe'))mark(step,'completed');
+         }
+       }
+       for(const button of cart.querySelectorAll('button,[role="button"]')){
+         if(/^(place order|place my order|pay now|complete order|submit order|confirm order)$/i.test(clean(button)))mark(button,'final');
        }
        const rows=[];
        for(const step of cart.querySelectorAll('.ec-cart-step.ec-cart-step--empty')){
@@ -4414,7 +4454,7 @@ function productLink(candidate,id){
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'desktop-checkout-v1.0',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}placeholders.clear();marks.clear();delete window[key];}};
+ window[key]={version:'desktop-checkout-v1.2',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}placeholders.clear();marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
