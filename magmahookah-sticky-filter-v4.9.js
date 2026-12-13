@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.6-cart-v3.4-desktop-v1.0';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.7-cart-v3.5-desktop-v1.1';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4048,6 +4048,7 @@ function productLink(candidate,id){
          if(!label.children.length&&/^first and last name$/i.test(clean(label)))mark(label,'name-label');
        }
        for(const {e,t} of leaves(cart)){
+         if(/^first and last name$/i.test(t)&&!e.closest('.ec-cart-item,button,a,[role="button"]'))mark(e,'name-label');
          if(e.closest('.ec-cart-item,button,a,[role="button"],label'))continue;
          if(/^shipping\s*&\s*delivery$/i.test(t))mark(e,'shipping');
          if(/^all fields are required unless they(?:['’]re| are) explicitly marked as optional\.?$/i.test(t))mark(e,'help');
@@ -4125,7 +4126,7 @@ function productLink(candidate,id){
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'stage5-v1.6-mobile',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();delete window[key];}};
+ window[key]={version:'stage5-v1.7-mobile',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
