@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v2.6';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v2.7';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -3720,7 +3720,15 @@ function productLink(candidate,id){
        for(const input of cart.querySelectorAll('input[type="email"],input[autocomplete="email"]'))if(visible(input))field(input,'email','Your email address');
        for(const coupon of cart.querySelectorAll('.ec-cart-coupon')){
          const fields=[...coupon.querySelectorAll('input:not([type]),input[type="text"]')].filter(visible);
-         if(fields.length===1)field(fields[0],'coupon','Enter promo code');
+         if(fields.length===1){
+           const input=fields[0];
+           const nativeHint=input.closest('.form-control')?.querySelector('.form-control__placeholder-inner');
+           if(nativeHint&&norm(nativeHint.textContent)){
+             // Ecwid already renders a visual placeholder: do not add a competing input placeholder.
+             mark(input,'coupon');
+             if(nativeHint.childNodes.length===1&&nativeHint.firstChild.nodeType===3&&/^(?:enter (?:your )?(?:coupon|promo) code)$/i.test(norm(nativeHint.textContent)))replace(nativeHint.firstChild,'Enter promo code');
+           }else field(input,'coupon','Enter promo code');
+         }
        }
        for(const count of cart.querySelectorAll('.ec-cart-item .ec-cart-item__count')){
          if(visible(count)&&!count.querySelector('.form-control__select,.form-control__text')&&count.querySelector('select,input,[role="combobox"],button,[role="button"]'))mark(count,'quantity');
@@ -3956,6 +3964,6 @@ function productLink(candidate,id){
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style','data-magma-cart16-coupon']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule,{passive:true});schedule();}
- window[key]={version:'stage4-v2.5-mobile',diagnostics:()=>({mobile:mobile.matches,groups:document.querySelectorAll(root+' ['+prefix+'group]').length,markedElements:marks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,as] of marks)for(const a of as)e.removeAttribute(a);marks.clear();delete window[key];}};
+ window[key]={version:'stage4-v2.7-mobile',diagnostics:()=>({mobile:mobile.matches,groups:document.querySelectorAll(root+' ['+prefix+'group]').length,markedElements:marks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,as] of marks)for(const a of as)e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
