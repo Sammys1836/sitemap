@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v3.2';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.0';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -3982,5 +3982,113 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style','data-magma-cart16-coupon']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule,{passive:true});schedule();}
  window[key]={version:'stage4-v2.7-mobile',diagnostics:()=>({mobile:mobile.matches,groups:document.querySelectorAll(root+' ['+prefix+'group]').length,markedElements:marks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,as] of marks)for(const a of as)e.removeAttribute(a);marks.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA Stage 5 V1.0 — attribute-only mobile checkout presentation markers.
+ * Never rewrite text, move controls, handle input, or change native checkout state.
+ * Own marker attributes are intentionally excluded from mutation observation.
+ */
+(function magmaCheckoutMobile10(){
+ 'use strict';
+ const key='__magmaCheckoutMobile10';if(window[key])return;
+ const scope='.ec-store.ec-store__checkout-page';
+ const mobile=matchMedia('(max-width:767px)');
+ const prefix='data-magma-checkout-';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const clean=e=>norm(e?.textContent);
+ const interactive='input,select,textarea,button,a,[role="button"],[role="link"]';
+ const stepCopy={
+   'shipping options':{key:'shipping',description:/^select how the order will be shipped to you\.?$/i},
+   'delivery information':{key:'delivery',description:/^specify your details to choose a shipping method\.?$/i},
+   'payment information':{key:'payment',description:/^choose a payment method and enter your credentials\.?$/i},
+   'order confirmation':{key:'confirmation',description:/^place your order and receive a confirmation email\.?$/i}
+ };
+ let marks=new Map(),frame=0,observer,disposed=false;
+ function leaves(root){
+   const out=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+   while((n=walker.nextNode())){
+     const e=n.parentElement,t=norm(n.nodeValue);
+     if(!e||!t||e.children.length||clean(e)!==t||e.closest('script,style,svg,iframe,input,textarea,select,option,[contenteditable="true"]'))continue;
+     out.push({e,t});
+   }
+   return out;
+ }
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map();
+   function mark(e,k,v=''){
+     if(!e)return;
+     const a=prefix+k;if(!wanted.has(e))wanted.set(e,new Map());wanted.get(e).set(a,v);
+     if(e.getAttribute(a)!==v)e.setAttribute(a,v);
+   }
+   if(mobile.matches)for(const root of document.querySelectorAll(scope)){
+     for(const link of root.querySelectorAll('a,[role="link"]'))if(/^back to store$/i.test(clean(link)))mark(link,'back');
+     for(const cart of root.querySelectorAll('.ec-cart')){
+       for(const {e,t} of leaves(cart)){
+         if(e.closest('.ec-cart-item,button,a,[role="button"],label'))continue;
+         if(/^shipping\s*&\s*delivery$/i.test(t))mark(e,'shipping');
+         if(/^all fields are required unless they(?:['’]re| are) explicitly marked as optional\.?$/i.test(t))mark(e,'help');
+         if(/^next$/i.test(t))mark(e,'next');
+       }
+       for(const control of cart.querySelectorAll('a,button,[role="button"],[role="link"]')){
+         const text=clean(control);
+         if(/^continue$/i.test(text)&&control.matches('button,[role="button"]'))mark(control,'continue');
+         if(!/^change email$/i.test(text))continue;
+         mark(control,'change-email');
+         // Mark the smallest self-contained email/contact block; never store the actual address.
+         for(let e=control.parentElement,d=0;e&&e!==cart&&d<4;e=e.parentElement,d++){
+           const text=clean(e);
+           if(text.length>200||e.querySelector('input,select,textarea,iframe'))break;
+           if([...e.querySelectorAll(interactive)].some(a=>a!==control&&!a.contains(control)&&!control.contains(a)))break;
+           const rest=norm(text.replace(/change email/i,''));
+           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(rest)){mark(e,'contact');break;}
+         }
+       }
+       const rows=[];
+       for(const step of cart.querySelectorAll('.ec-cart-step.ec-cart-step--empty')){
+         if(step.querySelector(interactive+',iframe'))continue;
+         const entries=leaves(step);
+         const headings=entries.filter(({t})=>Object.prototype.hasOwnProperty.call(stepCopy,t.toLowerCase()));
+         if(headings.length!==1)continue;
+         const heading=headings[0],spec=stepCopy[heading.t.toLowerCase()];
+         const descriptions=entries.filter(({t})=>spec.description.test(t));
+         if(descriptions.length!==1)continue;
+         const desc=descriptions[0];
+         let row=step.querySelector(':scope > .ec-cart-step__wrap');
+         if(!row||!row.contains(heading.e)||!row.contains(desc.e))row=step;
+         mark(row,'step',spec.key);mark(heading.e,'step-heading');mark(desc.e,'step-description');
+         rows.push({step,row});
+       }
+       // Join only a contiguous run of verified native informational steps.
+       let run=[];
+       const join=()=>{
+         if(run.length>1){
+           for(const x of run)mark(x.row,'joined');
+           mark(run[0].row,'first');mark(run[run.length-1].row,'last');
+         }
+         run=[];
+       };
+       for(const x of rows){
+         if(run.length&&run[run.length-1].step.nextElementSibling!==x.step)join();
+         run.push(x);
+       }
+       join();
+     }
+   }
+   for(const [e,as] of marks)for(const a of as.keys())if(!wanted.get(e)?.has(a))e.removeAttribute(a);
+   marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){
+   if(disposed)return;
+   observer=new MutationObserver(records=>{
+     if(!mobile.matches&&!marks.size)return;
+     if(marks.size||document.querySelector(scope))schedule();
+   });
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+   mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
+ }
+ window[key]={version:'stage5-v1.0-mobile',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
