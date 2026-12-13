@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.6';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.6-cart-v3.3';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4126,5 +4126,51 @@ function productLink(candidate,id){
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
  window[key]={version:'stage5-v1.6-mobile',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA Stage 4 V3.3 — optional mobile cart Continue Shopping link.
+ * Uses only a verified same-origin native Store breadcrumb destination.
+ * No checkout events, cart state, or existing links are modified.
+ */
+(function magmaCartContinue33(){
+ 'use strict';
+ if(window.__magmaCartContinue33)return;
+ const scope='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
+ const mobile=matchMedia('(max-width:767px)');
+ const attr='data-magma-cart33-continue';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+ let frame=0,observer,disposed=false;
+ function render(){
+   frame=0;if(disposed)return;
+   const keep=new Set();
+   if(mobile.matches)for(const root of document.querySelectorAll(scope)){
+     if(!visible(root))continue;
+     const native=[...root.querySelectorAll('a[href]')].find(a=>!a.hasAttribute(attr)&&/^(continue shopping|back to store)$/i.test(norm(a.textContent))&&visible(a));
+     if(native)continue;
+     const crumbs=[...root.querySelectorAll('.breadcrumbs a[href],.ec-breadcrumbs a[href],a.ec-breadcrumbs__link[href]')];
+     const store=crumbs.find(a=>/^(store|shop)$/i.test(norm(a.textContent))&&visible(a));
+     if(!store)continue;
+     let dest;try{dest=new URL(store.getAttribute('href'),location.href);}catch{continue;}
+     if(dest.origin!==location.origin||!/^https?:$/.test(dest.protocol)||dest.href===location.href||store.getAttribute('href')==='#'||/cart|checkout/i.test(dest.pathname+dest.hash))continue;
+     const cart=root.querySelector('.ec-cart');if(!cart)continue;
+     const button=[...cart.querySelectorAll('[data-magma-cart15-button],.ec-cart__button--checkout button')].find(e=>visible(e)&&/^checkout$/i.test(norm(e.textContent)));
+     if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')continue;
+     const host=button.closest('.ec-cart__button--checkout')||button.closest('.form-control--button');
+     if(!host||!host.parentElement||!cart.contains(host)||host.contains(host.parentElement))continue;
+     let link=host.nextElementSibling;
+     if(!link||!link.hasAttribute(attr)){
+       link=document.createElement('a');link.setAttribute(attr,'');link.textContent='Continue Shopping';link.href=dest.href;
+       host.insertAdjacentElement('afterend',link);
+     }
+     if(link.href!==dest.href)link.href=dest.href;
+     keep.add(link);
+   }
+   for(const e of document.querySelectorAll('['+attr+']'))if(!keep.has(e))e.remove();
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(()=>{if(mobile.matches&&document.querySelector(scope)||document.querySelector('['+attr+']'))schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window.__magmaCartContinue33={version:'stage4-v3.3-mobile',dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const e of document.querySelectorAll('['+attr+']'))e.remove();delete window.__magmaCartContinue33;}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
