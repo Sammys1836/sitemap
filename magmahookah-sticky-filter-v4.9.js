@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v2.7';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage4-v3.0';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -3733,6 +3733,23 @@ function productLink(candidate,id){
        for(const count of cart.querySelectorAll('.ec-cart-item .ec-cart-item__count')){
          if(visible(count)&&!count.querySelector('.form-control__select,.form-control__text')&&count.querySelector('select,input,[role="combobox"],button,[role="button"]'))mark(count,'quantity');
        }
+       // Stage 4 V3.0: shorten verified native text with reversible text map.
+       const copyMap=new Map([
+         ['apply a promo coupon','Promo Code'],
+         ['enter your email address. this address will be used to send you order status updates.','We’ll send order updates to this email.'],
+         ['select how the order will be shipped to you.','Choose your shipping method.'],
+         ['specify your details to choose a shipping method.','Enter your delivery details.'],
+         ['choose a payment method and enter your credentials.','Select your payment method.'],
+         ['place your order and receive a confirmation email.','Place your order and receive confirmation.']
+       ]);
+       const copyWalker=document.createTreeWalker(cart,NodeFilter.SHOW_TEXT);let copyNode;
+       while((copyNode=copyWalker.nextNode())){
+         const e=copyNode.parentElement;if(!e||!visible(e)||e.closest('script,style,svg,.ec-cart-item,.ec-footer,button,a,input,textarea,label'))continue;
+         const prior=texts.get(copyNode);
+         const raw=norm(prior&&copyNode.nodeValue===prior.value?prior.old:copyNode.nodeValue).toLowerCase();
+         const value=copyMap.get(raw);if(!value)continue;
+         if(raw==='apply a promo coupon'||e.closest('[data-magma-cart15-email],[data-magma-cart15-step-description],[data-magma-cart-step-description]'))replace(copyNode,value);
+       }
        const walker=document.createTreeWalker(cart,NodeFilter.SHOW_TEXT);let node;
        while((node=walker.nextNode())){
          const e=node.parentElement,s=norm(node.nodeValue);
@@ -3786,7 +3803,7 @@ function productLink(candidate,id){
    observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-cart15-step','data-magma-cart-mobile-step','data-magma-cart-utility','data-magma-cart15-step-heading']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'stage4-v1.6-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((out,m)=>{for(const k of m.keys())out[k]=(out[k]||0)+1;return out;},{})}),dispose(){
+ window[key]={version:'stage4-v3.0-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((out,m)=>{for(const k of m.keys())out[k]=(out[k]||0)+1;return out;},{})}),dispose(){
    disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);
    for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();
    for(const [node,rec] of texts)if(node.isConnected&&node.nodeValue===rec.value)node.nodeValue=rec.old;texts.clear();
