@@ -3464,7 +3464,7 @@ function productLink(candidate,id){
  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
  const money=s=>/^(?:[A-Z]{3}\s*)?(?:[$€£]\s*)\d[\d,.]*(?:\s*[A-Z]{3})?$/.test(norm(s));
  const heading=/^(?:Shipping options|Delivery information|Payment information|Order confirmation)$/i;
- const description=/^(?:Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?)$/i;
+ const description=/^(?:Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?|Choose your shipping method\.?|Enter your delivery details\.?|Select your payment method\.?|Place your order and receive confirmation\.?)$/i;
  const shortcut=/^(?:Search Products|My Account|Track Orders|Favorites|Shopping Cart(?:\s*\(\d+\))?)$/i;
  const interactive='input,select,button,textarea,[role="button"]';
  let previous=new Map(),frame=0,observer,disposed=false;
@@ -3520,7 +3520,7 @@ function productLink(candidate,id){
  const currency=s=>/^(?:[A-Z]{3}\s*)?[$€£]\s*\d[\d,.]*(?:\s*[A-Z]{3})?$/.test(norm(s));
  const forbidden='.ec-cart-item,button,input,select,textarea,[role="button"],script,style,svg,.ec-footer';
  const headings=/^(Shipping options|Delivery information|Payment information|Order confirmation)$/i;
- const descriptions=/^(Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?)$/i;
+ const descriptions=/^(Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?|Choose your shipping method\.?|Enter your delivery details\.?|Select your payment method\.?|Place your order and receive confirmation\.?)$/i;
  let marks=new Map(),frame=0,observer,disposed=false;
  function render(){
    frame=0;if(disposed)return;
@@ -3588,7 +3588,7 @@ function productLink(candidate,id){
  const clean=e=>norm(e?.innerText||e?.textContent||'');
  const money=s=>/^(?:[A-Z]{3}\s*)?[$€£]\s*\d[\d,.]*(?:\s*[A-Z]{3})?$/.test(norm(s));
  const heading=/^(Shipping options|Delivery information|Payment information|Order confirmation)$/i;
- const desc=/^(Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?)$/i;
+ const desc=/^(Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?|Choose your shipping method\.?|Enter your delivery details\.?|Select your payment method\.?|Place your order and receive confirmation\.?)$/i;
  const shortcut=/^(Search Products|My Account|Track Orders|Favorites|Shopping Cart(?:\s*\(\d+\))?)$/i;
  const prefix='data-magma-cart15-';
  let marks=new Map(),frame=0,observer,disposed=false;
@@ -3637,7 +3637,7 @@ function productLink(candidate,id){
            }
          }
          if(desc.test(s)&&desc.test(clean(e)))mark(e,'step-description');
-         if(/^enter your email address\.\s*this address will be used to send you order status updates\.?$/i.test(s)&&clean(e)===s)mark(e,'email');
+         if(/^(?:enter your email address\.\s*this address will be used to send you order status updates\.?|we[’']ll send order updates to this email\.?)$/i.test(s)&&clean(e)===s)mark(e,'email');
          if(/^sign up for our loyalty program\s*&\s*receive promotions$/i.test(s)){
            const label=e.closest('label')||e;
            mark(label,'consent');
@@ -3803,7 +3803,7 @@ function productLink(candidate,id){
    observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-cart15-step','data-magma-cart-mobile-step','data-magma-cart-utility','data-magma-cart15-step-heading']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'stage4-v3.0-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((out,m)=>{for(const k of m.keys())out[k]=(out[k]||0)+1;return out;},{})}),dispose(){
+ window[key]={version:'stage4-v3.1-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((out,m)=>{for(const k of m.keys())out[k]=(out[k]||0)+1;return out;},{})}),dispose(){
    disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);
    for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();
    for(const [node,rec] of texts)if(node.isConnected&&node.nodeValue===rec.value)node.nodeValue=rec.old;texts.clear();
