@@ -960,7 +960,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.7-cart-v3.6-desktop-v1.5-checkout-v1.3';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.7-cart-v3.6-desktop-v1.6-checkout-v1.4';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4303,7 +4303,7 @@ function productLink(candidate,id){
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(()=>{if((desktop.matches&&document.querySelector(scope))||marks.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
- window[key]={version:'desktop-cart-v1.5',diagnostics:()=>({desktop:desktop.matches,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}marks.clear();placeholders.clear();delete window[key];}};
+ window[key]={version:'desktop-cart-v1.6',diagnostics:()=>({desktop:desktop.matches,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}marks.clear();placeholders.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
@@ -4509,7 +4509,7 @@ function productLink(candidate,id){
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'desktop-checkout-v1.3',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}placeholders.clear();marks.clear();delete window[key];}};
+ window[key]={version:'desktop-checkout-v1.4',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}placeholders.clear();marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
