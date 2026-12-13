@@ -919,7 +919,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.6-cart-v3.4';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.6-cart-v3.4-desktop-v1.0';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4172,5 +4172,91 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(()=>{if(mobile.matches&&document.querySelector(scope)||document.querySelector('['+attr+']'))schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
  window.__magmaCartContinue33={version:'stage4-v3.3-mobile',dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const e of document.querySelectorAll('['+attr+']'))e.remove();delete window.__magmaCartContinue33;}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA Desktop Cart V1.0 — desktop-only visual markers and missing placeholders.
+ * Preserve native labels, values, links, controls, totals and consent.
+ */
+(function magmaDesktopCart10(){
+ 'use strict';
+ const key='__magmaDesktopCart10';if(window[key])return;
+ const scope='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
+ const desktop=matchMedia('(min-width:768px)');
+ const prefix='data-magma-desktop-cart-';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const clean=e=>norm(e?.textContent);
+ const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+ const steps={
+   'shipping options':{key:'shipping',rx:/^select how the order will be shipped to you\.?$/i,copy:'Choose your shipping method.'},
+   'delivery information':{key:'delivery',rx:/^specify your details to choose a shipping method\.?$/i,copy:'Enter your delivery details.'},
+   'payment information':{key:'payment',rx:/^choose a payment method and enter your credentials\.?$/i,copy:'Select your payment method.'},
+   'order confirmation':{key:'confirmation',rx:/^place your order and receive a confirmation email\.?$/i,copy:'Place your order and receive confirmation.'}
+ };
+ const interactive='input,select,textarea,button,a,[role="button"],[role="link"]';
+ let marks=new Map(),placeholders=new Map(),frame=0,observer,disposed=false;
+ function leaves(root){
+   const out=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+   while((n=w.nextNode())){
+     const e=n.parentElement,t=norm(n.nodeValue);
+     if(!e||!t||e.children.length||clean(e)!==t||e.closest('script,style,svg,iframe,input,textarea,select,option,[contenteditable="true"]')||!visible(e))continue;
+     out.push({e,t});
+   }
+   return out;
+ }
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map(),fields=new Set();
+   function mark(e,k,v=''){
+     if(!e)return;
+     const a=prefix+k;if(!wanted.has(e))wanted.set(e,new Map());wanted.get(e).set(a,v);
+     if(e.getAttribute(a)!==v)e.setAttribute(a,v);
+   }
+   function field(e,hint){
+     if(!visible(e))return;
+     mark(e,'field');fields.add(e);
+     if(norm(e.getAttribute('placeholder')))return;
+     const native=e.closest('.form-control')?.querySelector('.form-control__placeholder-inner');
+     if(native&&clean(native))return;
+     if(!placeholders.has(e))placeholders.set(e,{old:e.getAttribute('placeholder'),value:hint});
+     e.setAttribute('placeholder',hint);
+   }
+   if(desktop.matches)for(const root of document.querySelectorAll(scope)){
+     if(!visible(root))continue;
+     for(const cart of root.querySelectorAll('.ec-cart')){
+       if(!visible(cart))continue;
+       for(const e of cart.querySelectorAll('input[type="email"],input[autocomplete="email"]'))field(e,'Your Email Address');
+       for(const coupon of cart.querySelectorAll('.ec-cart-coupon')){
+         const es=[...coupon.querySelectorAll('input.form-control__text:not([type]),input.form-control__text[type="text"]')].filter(visible);
+         if(es.length===1)field(es[0],'Enter Promo Code');
+       }
+       for(const {e,t} of leaves(cart)){
+         if(e.closest('.ec-cart-item,button,a,[role="button"],[role="link"],.ec-footer'))continue;
+         if(/^apply a promo coupon$/i.test(t))mark(e,'label','Promo Code');
+         if(/^next$/i.test(t))mark(e,'label','What Happens Next?');
+       }
+       const rows=[];
+       for(const step of cart.querySelectorAll('.ec-cart-step.ec-cart-step--empty')){
+         if(step.querySelector(interactive+',iframe'))continue;
+         const entries=leaves(step),hs=entries.filter(({t})=>Object.prototype.hasOwnProperty.call(steps,t.toLowerCase()));
+         if(hs.length!==1)continue;
+         const h=hs[0],spec=steps[h.t.toLowerCase()],ds=entries.filter(({t})=>spec.rx.test(t));
+         if(ds.length!==1)continue;
+         let row=step.querySelector(':scope > .ec-cart-step__wrap');
+         if(!row||!row.contains(h.e)||!row.contains(ds[0].e))row=step;
+         mark(row,'step',spec.key);mark(ds[0].e,'description',spec.copy);rows.push({step,row});
+       }
+       let run=[];
+       function join(){if(run.length>1){for(const x of run)mark(x.row,'joined');mark(run[0].row,'first');mark(run[run.length-1].row,'last');}run=[];}
+       for(const x of rows){if(run.length&&run[run.length-1].step.nextElementSibling!==x.step)join();run.push(x);}join();
+     }
+   }
+   for(const [e,as] of marks)for(const a of as.keys())if(!wanted.get(e)?.has(a))e.removeAttribute(a);
+   marks=wanted;
+   for(const [e,p] of placeholders)if(!fields.has(e)){if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}placeholders.delete(e);}
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(()=>{if((desktop.matches&&document.querySelector(scope))||marks.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'desktop-cart-v1.0',diagnostics:()=>({desktop:desktop.matches,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);for(const [e,p] of placeholders)if(e.getAttribute('placeholder')===p.value){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}marks.clear();placeholders.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
