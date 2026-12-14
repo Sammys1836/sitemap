@@ -5062,83 +5062,107 @@ function productLink(candidate,id){
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA account V1.1 — identify the two native columns and sign-in labels. */
+/* MAGMA account V1.2 — independent native sidebar and content detection. */
 (function magmaAccount63(){
  'use strict';
  const key='__magmaAccount63';if(window[key])return;
  const prefix='data-magma-account63';
  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
- const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
- const heads='h1,h2,h3,h4,.ec-header-h1,.ec-header-h2,.ec-header-h3,[role="heading"]';
- const blocked='.ec-store__cart-page,.ec-store__checkout-page,.ec-store__product-page,.ec-store__category-page,.ec-store__search-page,.ec-store__favorites-page,.ec-store__orders-page,.ecwid-productBrowser-OrdersPage';
+ const visible=e=>{if(!e)return false;const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>2&&b.height>2&&c.visibility!=='hidden'&&c.display!=='none'&&c.opacity!=='0';};
+ const blocked='.ec-store__cart-page,.ec-store__checkout-page,.ec-store__product-page,.ec-store__category-page,.ec-store__search-page,.ec-store__favorites-page';
+ const official='.ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage';
  let marked=new Map(),labels=new Map(),frame=0,observer,disposed=false,serial=0;
+ function exact(root,rx,allowControls=false){
+   const items=[...root.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"],div,span,p,strong,b')].filter(e=>!e.closest('.ec-footer')&&(allowControls||!e.closest('button,a,[role="button"]'))&&norm(e.textContent).length<120&&rx.test(norm(e.textContent))&&visible(e));
+   return items.find(e=>!items.some(other=>other!==e&&e.contains(other)))||null;
+ }
+ function ancestor(nodes,root){
+   if(!nodes.length)return null;let e=nodes[0].parentElement;
+   while(e&&e!==root&&!nodes.every(n=>e.contains(n)))e=e.parentElement;
+   return e&&e!==root&&root.contains(e)?e:null;
+ }
  function render(){
    frame=0;if(disposed)return;
    const wanted=new Map(),wantedLabels=new Set();
-   function mark(e,k,v=''){if(!e)return;const a=prefix+(k?'-'+k:'');if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==v)e.setAttribute(a,v);}
-   function labelField(input,copy){
-     const container=input.closest('.form-control')||input.parentElement;
-     if(!container||!container.parentElement||container.querySelectorAll('input:not([type="hidden"])').length>1)return;
-     const native=[...input.labels||[]].some(l=>!l.hasAttribute(prefix+'-label')&&visible(l)&&norm(l.textContent).toLowerCase()===copy.toLowerCase());
-     const nearby=[...container.querySelectorAll('.form-control__label,.form-control__placeholder,.form-control__placeholder-inner')].some(l=>visible(l)&&norm(l.textContent).toLowerCase()===copy.toLowerCase());
-     if(native||nearby)return;
-     wantedLabels.add(input);
-     let rec=labels.get(input);
-     if(!rec){
-       const el=document.createElement('label');el.setAttribute(prefix+'-label','');el.textContent=copy;
-       const existingId=input.id;
-       if(!existingId){let id;do{id='magma-account-field-'+(++serial);}while(document.getElementById(id));input.id=id;}
-       el.htmlFor=input.id;
-       rec={el,existingId,assignedId:input.id};labels.set(input,rec);
-     }
+   function mark(e,k='',v=''){if(!e)return;const a=prefix+(k?'-'+k:'');if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==v)e.setAttribute(a,v);}
+   function addLabel(input,copy){
+     let container=input.closest('.form-control')||input.parentElement;
+     if(!container||!container.parentElement||container.querySelectorAll('input:not([type="hidden"])').length>1)container=input;
+     const native=[...(input.labels||[])].filter(l=>!l.hasAttribute(prefix+'-label'));
+     const existing=native.find(l=>visible(l)&&norm(l.textContent).length>0&&l.getBoundingClientRect().height>8);
+     if(existing){mark(existing,'native-label');return;}
+     wantedLabels.add(input);let rec=labels.get(input);
+     if(!rec){const el=document.createElement('label');el.setAttribute(prefix+'-label','');el.textContent=copy;const old=input.id;if(!old){let id;do{id='magma-account-field-'+(++serial);}while(document.getElementById(id));input.id=id;}el.htmlFor=input.id;rec={el,old,assigned:input.id};labels.set(input,rec);}
      if(rec.el.parentElement!==container.parentElement||rec.el.nextElementSibling!==container)container.before(rec.el);
    }
    for(const root of document.querySelectorAll('.ec-store')){
-     if(root.matches(blocked)||root.querySelector('.ec-cart,.grid-product'))continue;
-     const account=[...root.querySelectorAll(heads)].find(e=>visible(e)&&/^account$/i.test(norm(e.textContent))&&!e.closest('.ec-footer'));
-     const right=[...root.querySelectorAll(heads)].find(e=>visible(e)&&/^(sign in|orders)$/i.test(norm(e.textContent))&&!e.closest('.ec-footer'));
-     if(!account||!right||account===right)continue;
-     const guest=/^sign in$/i.test(norm(right.textContent));
-     const recognized=root.hasAttribute('data-magma-account62')||root.matches('.ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage')||root.closest('.ecwid-productBrowser-AccountSettingsPage')||/(?:^|\/|~)account(?:\/(?:settings|login|signin|sign-in))?\/?(?=$|[?#\s])/i.test(location.pathname+' '+location.hash);
-     if(!recognized)continue;
-     let common=account.parentElement;while(common&&common!==root&&!common.contains(right))common=common.parentElement;
-     if(!common||!common.contains(right))continue;
-     function branch(e){while(e.parentElement&&e.parentElement!==common)e=e.parentElement;return e;}
-     const leftCol=branch(account),rightCol=branch(right);
-     if(leftCol===rightCol||leftCol===common||rightCol===common||leftCol.querySelector('.ec-footer')||rightCol.querySelector('.ec-footer'))continue;
-     mark(root,'',guest?'guest':'signed-in');mark(common,'layout');mark(leftCol,'left');mark(rightCol,'right');mark(account,'heading');mark(right,'heading');
-     const leftHeads=[...leftCol.querySelectorAll(heads)].filter(e=>visible(e)&&/^(shopping cart|favorites|reviews)$/i.test(norm(e.textContent)));
-     for(const h of leftHeads){mark(h,'section-heading');let e=h.parentElement;
-       while(e&&e!==leftCol&&!e.contains(account)&&!leftHeads.some(other=>other!==h&&e.contains(other))){
-         if(norm(e.textContent).length>norm(h.textContent).length+2){mark(e,'side-section');break;}e=e.parentElement;
+     if(root.matches(blocked))continue;
+     const account=exact(root,/^(?:my )?account$/i);
+     const cart=exact(root,/^shopping cart$/i),fav=exact(root,/^favorites$/i),reviews=exact(root,/^reviews$/i);
+     const route=/(?:^|\/|~)account(?:\/(?:settings|login|signin|sign-in|orders))?\/?(?=$|[?#\s])/i.test(location.pathname+' '+location.hash);
+     const recognized=root.hasAttribute('data-magma-account62')||root.matches(official)||root.closest(official)||!!root.querySelector('.ecwid-productBrowser-AccountSettingsPage')||route;
+     if(!recognized&&!(account&&cart&&fav&&reviews))continue;
+     if(!account&&!(cart&&fav&&reviews))continue;
+     const leftNodes=[account,cart,fav,reviews].filter(Boolean);
+     const pass=[...root.querySelectorAll("input[type='password']")].find(visible);
+     const orderTitle=exact(root,/^orders$/i);
+     const signTitle=exact(root,/^sign in$/i);
+     const orderRef=exact(root,/^order\s*#\S+(?:\s.*)?$/i);
+     const support=exact(root,/^have questions\?\s*contact us$/i);
+     const guest=!!pass||!!signTitle||!!exact(root,/^guest account$/i);
+     mark(root,'',guest?'guest':'signed-in');
+     if(account)mark(account,'heading');
+     // Identify sidebar independently; the sign-in panel may be hidden on mobile.
+     let left=ancestor(leftNodes,root);
+     if(left&&left.querySelector('.ec-footer'))left=null;
+     const emailSel="input[type='email'],input[autocomplete~='email'],input[autocomplete~='username'],input[name*='email' i],input[name*='login' i]";
+     let email=[...root.querySelectorAll(emailSel)].find(visible);
+     let form=null;
+     if(pass){form=pass.closest('form')||ancestor([pass,email].filter(Boolean),root);if(!email&&form)email=[...form.querySelectorAll("input[type='text'],input:not([type])")].find(visible);}
+     const action=[...root.querySelectorAll('button,input[type="submit"],[role="button"]')].find(e=>visible(e)&&/^sign in$/i.test(norm(e.textContent||e.value))&&(!left||!left.contains(e)));
+     const rightNodes=guest?[signTitle,pass,email,action].filter(e=>e&&(!left||!left.contains(e))):[orderTitle,orderRef,support].filter(Boolean);
+     let right=ancestor(rightNodes,root);
+     if(right&&right.querySelector('.ec-footer'))right=null;
+     if(left&&right&&!left.contains(right)&&!right.contains(left)){
+       const common=ancestor([left,right],root)||root;
+       const branch=e=>{while(e.parentElement&&e.parentElement!==common)e=e.parentElement;return e;};
+       const l=branch(left),rr=branch(right);
+       if(l!==rr&&!l.querySelector('.ec-footer')&&!rr.querySelector('.ec-footer')){left=l;right=rr;}
+     }
+     if(left)mark(left,'left');
+     if(right&&(!left||!left.contains(right)&&!right.contains(left)))mark(right,'right');
+     if(signTitle&&(!left||!left.contains(signTitle)))mark(signTitle,'heading');
+     if(orderTitle)mark(orderTitle,'heading');
+     const sideHeads=[cart,fav,reviews].filter(Boolean);
+     for(const h of sideHeads){
+       mark(h,'section-heading');let e=h.parentElement;
+       while(e&&e!==root&&e!==left&&!e.contains(account)&&!sideHeads.some(x=>x!==h&&e.contains(x))){
+         if(norm(e.textContent).length>norm(h.textContent).length+2&&!e.querySelector('.ec-footer')){mark(e,'side-section');break;}e=e.parentElement;
        }
      }
      if(guest){
-       const inputs=[...rightCol.querySelectorAll("input[type='email'],input[autocomplete~='email'],input[type='password']")].filter(visible);
-       const email=inputs.find(e=>e.type==='email'||e.autocomplete.split(' ').includes('email'));
-       const pass=inputs.find(e=>e.type==='password');
-       if(email&&pass){labelField(email,'Email Address');labelField(pass,'Password');}
-       for(const b of rightCol.querySelectorAll('button,input[type="submit"],[role="button"]'))if(visible(b)&&/^sign in$/i.test(norm(b.textContent||b.value)))mark(b,'submit');
-       for(const a of rightCol.querySelectorAll('a,button,[role="button"]'))if(visible(a)&&/^(forgot your password\?|create new account)$/i.test(norm(a.textContent)))mark(a,'auth-link');
+       if(pass){mark(pass,'field');addLabel(pass,'Password');}
+       if(email){mark(email,'field');addLabel(email,'Email Address');}
+       if(action)mark(action,'submit');
+       for(const e of root.querySelectorAll('a,button,[role="button"]'))if(visible(e)&&/^(forgot your password\?|create new account)$/i.test(norm(e.textContent)))mark(e,'auth-link');
      }else{
-       const orderHead=[...rightCol.querySelectorAll(heads+',strong,b,div,span')].find(e=>visible(e)&&/^order\s*#\S+/i.test(norm(e.textContent))&&norm(e.textContent).length<100&&!e.querySelector('div,p,section,article'));
-       const support=[...rightCol.querySelectorAll(heads+',strong,b')].find(e=>visible(e)&&/^have questions\?\s*contact us$/i.test(norm(e.textContent)));
        if(support)mark(support,'support-heading');
-       if(orderHead){for(let e=orderHead.parentElement;e&&e!==rightCol;e=e.parentElement){
-         if(e.contains(right)||support&&e.contains(support))break;
-         const hasAction=[...e.querySelectorAll('button,a,[role="button"]')].some(b=>/^(buy again|more actions)$/i.test(norm(b.textContent)));
-         if(hasAction&&e.querySelector('img')){mark(e,'order');break;}
+       const scope=right||root;
+       const orders=[...scope.querySelectorAll('div,span,strong,b,h2,h3,h4')].filter(e=>visible(e)&&/^order\s*#\S+/i.test(norm(e.textContent))&&norm(e.textContent).length<110);
+       for(const h of orders.filter(e=>!orders.some(x=>x!==e&&e.contains(x)))){mark(h,'order-heading');for(let e=h.parentElement;e&&e!==scope;e=e.parentElement){
+         if(e.contains(orderTitle)||e.contains(support)||e.querySelector('.ec-footer'))break;
+         if(e.querySelector('img')&&/buy again|more actions/i.test(norm(e.textContent))){mark(e,'order');break;}
        }}
-       for(const e of rightCol.querySelectorAll('span,div,strong,b'))if(!e.children.length&&visible(e)&&/^(paid|delivered|shipped|awaiting payment|processing|ready for pickup|cancelled|canceled)$/i.test(norm(e.textContent)))mark(e,'status',norm(e.textContent).toLowerCase());
-       for(const b of rightCol.querySelectorAll('button,a,[role="button"]'))if(visible(b)&&/^(buy again|more actions|view details)$/i.test(norm(b.textContent)))mark(b,'order-action');
+       for(const e of scope.querySelectorAll('span,div,strong,b'))if(!e.children.length&&visible(e)&&/^(paid|delivered|shipped|awaiting payment|processing|ready for pickup|cancelled|canceled)$/i.test(norm(e.textContent)))mark(e,'status',norm(e.textContent).toLowerCase());
+       for(const b of scope.querySelectorAll('button,a,[role="button"]'))if(visible(b)&&/^(buy again|more actions|view details)$/i.test(norm(b.textContent)))mark(b,'order-action');
+       const pickup=exact(scope,/^pickup$/i);if(pickup)mark(pickup,'support-heading');
      }
    }
-   for(const [e,attrs] of marked)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
-   marked=wanted;
-   for(const [input,rec] of labels)if(!wantedLabels.has(input)){rec.el.remove();if(!rec.existingId&&input.id===rec.assignedId)input.removeAttribute('id');labels.delete(input);}
+   for(const [e,attrs] of marked)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);marked=wanted;
+   for(const [input,rec] of labels)if(!wantedLabels.has(input)){rec.el.remove();if(!rec.old&&input.id===rec.assigned)input.removeAttribute('id');labels.delete(input);}
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
- function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-label']});window.addEventListener('pageshow',schedule);window.addEventListener('hashchange',schedule);window.addEventListener('popstate',schedule);schedule();}
- window[key]={version:'account-v1.1',diagnostics:()=>({pages:document.querySelectorAll('['+prefix+']').length,layouts:document.querySelectorAll('['+prefix+'-layout]').length,labels:labels.size,orders:document.querySelectorAll('['+prefix+'-order]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('hashchange',schedule);window.removeEventListener('popstate',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);for(const [input,rec] of labels){rec.el.remove();if(!rec.existingId&&input.id===rec.assignedId)input.removeAttribute('id');}marked.clear();labels.clear();delete window[key];}};
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-label']});window.addEventListener('pageshow',schedule);window.addEventListener('hashchange',schedule);window.addEventListener('popstate',schedule);window.addEventListener('resize',schedule);schedule();}
+ window[key]={version:'account-v1.2',diagnostics:()=>({pages:document.querySelectorAll('['+prefix+']').length,left:document.querySelectorAll('['+prefix+'-left]').length,right:document.querySelectorAll('['+prefix+'-right]').length,labels:labels.size,fields:document.querySelectorAll('['+prefix+'-field]').length,orders:document.querySelectorAll('['+prefix+'-order]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);for(const event of ['pageshow','hashchange','popstate','resize'])window.removeEventListener(event,schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);for(const [input,rec] of labels){rec.el.remove();if(!rec.old&&input.id===rec.assigned)input.removeAttribute('id');}marked.clear();labels.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
