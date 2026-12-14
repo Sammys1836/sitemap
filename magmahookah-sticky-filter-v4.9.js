@@ -985,7 +985,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.1';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.2';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4903,6 +4903,24 @@ function productLink(candidate,id){
          const state=saved.test(t)||saved.test(label)||native?.matches('.favorite-product__button-saved')?'saved':unsaved.test(t)||unsaved.test(label)||native?.matches('.favorite-product__button-add')?'unsaved':null;
          if(!state||!visible(control))continue;
          mark(control,'action',state);
+         // Keep native action in its original DOM. Only use a flex footer if its
+         // top-level card branch contains the favorite action and nothing else interactive.
+         const inner=control.closest('.grid-product__wrap-inner');
+         if(inner&&card.contains(inner)){
+           let branch=control;
+           while(branch.parentElement&&branch.parentElement!==inner)branch=branch.parentElement;
+           const other=branch!==control&&[...branch.querySelectorAll('a,button,input,select,textarea,[role="button"]')].some(e=>e!==control&&!control.contains(e)&&!e.contains(control)&&visible(e));
+           if(branch.parentElement===inner&&!other&&!branch.querySelector('.grid-product__image,.grid-product__title,.grid-product__price')&&branch!==control){
+             mark(branch,'action-row');
+             if([...inner.children].filter(visible).at(-1)===branch)mark(inner,'layout');
+             for(let e=control.parentElement;e&&e!==branch;e=e.parentElement){
+               if(!norm(e.textContent)||norm(e.textContent)===t)mark(e,'action-wrap');else break;
+             }
+           }else if(control.parentElement!==inner&&!other){
+             const wrap=control.parentElement;
+             if(wrap&&!wrap.querySelector('.grid-product__image,.grid-product__title,.grid-product__price')&&[...wrap.querySelectorAll('a,button,input,select,textarea,[role="button"]')].every(e=>e===control||control.contains(e)||e.contains(control)||!visible(e)))mark(wrap,'action-wrap');
+           }
+         }
          // Reset the positioning of decorative icon wrappers, not the label or native button.
          for(const svg of control.querySelectorAll('svg')){
            for(let e=svg.parentElement;e&&e!==control;e=e.parentElement){
@@ -4959,6 +4977,6 @@ function productLink(candidate,id){
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(()=>{if(desktop.matches||marked.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label','aria-pressed','hidden']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
- window[key]={version:'favorites-desktop-v1.1',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-action]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
+ window[key]={version:'favorites-desktop-v1.2',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-action]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
