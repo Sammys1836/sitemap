@@ -5697,8 +5697,8 @@ function productLink(candidate,id){
      menu=null;for(let p=item.parentElement,n=0;p&&p!==document.body&&n<5;n++,p=p.parentElement){if(triggers.some(t=>p.contains(t)))break;if(/absolute|fixed/.test(getComputedStyle(p).position)||p.matches('[role="menu"],[class*="dropdown__menu"],[class*="dropdown__content"],[class*="popover__content"]')){menu=p;break;}}
     }
     if(!menu||menu.closest('[hidden],[aria-hidden="true"]'))continue;
-    const ms=getComputedStyle(menu),is=getComputedStyle(item);
-    if(ms.display==='none'||ms.visibility==='hidden'||Number(ms.opacity)===0||is.pointerEvents==='none')continue;
+    const ms=getComputedStyle(menu);
+    if(ms.display==='none'||ms.visibility==='hidden')continue;
     const rect=menu.getBoundingClientRect();
     const trigger=triggers.find(t=>t===lastTrigger||(lastTrigger&&(t.contains(lastTrigger)||lastTrigger.contains(t))))||triggers.find(t=>t.getAttribute('aria-expanded')==='true'||t.querySelector('[aria-expanded="true"]'))||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
     if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
