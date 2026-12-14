@@ -5108,8 +5108,8 @@ function productLink(candidate,id){
      const orderTitle=exact(root,/^(?:orders|order history)$/i);
      const signTitle=exact(root,/^sign in$/i);
      const orderRef=exact(root,/^order\s*#\S+(?:\s.*)?$/i);
-     const support=exact(root,/^(?:have questions\?\s*contact us|need help with your order\?)$/i);
-     const guest=!!pass||!!signTitle||!!exact(root,/^guest account$/i);
+     const support=exact(root,/^(?:have questions\?\s*contact us|need help with your order\?|order support)$/i);
+     const guest=!!pass||!!signTitle||!!exact(root,/^(?:guest account|welcome to magma)$/i);
      mark(root,'',guest?'guest':'signed-in');
      if(account)mark(account,'heading');
      // Identify sidebar independently; the sign-in panel may be hidden on mobile.
@@ -5162,7 +5162,7 @@ function productLink(candidate,id){
      const copyMap=new Map([
        ['account','My Account'],['orders','Order History'],
        ['sign in','Sign In'],['shopping cart','Shopping Cart'],
-       ['guest account','Guest Account'],['you are not signed in','Not signed in'],
+       ['guest account','Welcome to MAGMA'],['you are not signed in','Sign in or create an account.'],['not signed in','Sign in or create an account.'],
        ['your shopping cart is empty','Your cart is empty.'],
        ['you haven’t favorited anything yet','No saved items yet.'],
        ["you haven't favorited anything yet",'No saved items yet.'],
@@ -5174,9 +5174,9 @@ function productLink(candidate,id){
        ['pickup','Store Pickup'],['where to pick up the order:','Pickup Location'],
        ['store hours:','Store Hours'],['buy again','Buy Again'],
        ['view details','View Details'],['total','Order Total'],
-       ['have questions? contact us','Need Help With Your Order?']
+       ['have questions? contact us','Order Support'],['need help with your order?','Order Support']
      ]);
-     const muted=new Set(['not signed in','your cart is empty.','no saved items yet.','no products awaiting review.','sign in to view your orders and manage your account.','switch accounts?']);
+     const muted=new Set(['sign in or create an account.','not signed in','your cart is empty.','no saved items yet.','no products awaiting review.','sign in to view your orders and manage your account.','switch accounts?']);
      for(const panel of [left,right].filter(Boolean)){
        const walker=document.createTreeWalker(panel,NodeFilter.SHOW_TEXT);
        const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
@@ -5333,7 +5333,7 @@ function productLink(candidate,id){
   for(const root of document.querySelectorAll('.ec-store['+old+']')){
    const left=root.querySelector('['+old+'-left]'),right=root.querySelector('['+old+'-right]');
    if(left){
-    const profile=leaf(left,/^guest account$/i)||left.querySelector('['+old+'-profile-email]');
+    const profile=leaf(left,/^(?:guest account|welcome to magma)$/i)||left.querySelector('['+old+'-profile-email]');
     if(profile){let p=profile.parentElement;while(p&&p!==left&&!p.querySelector(controls)&&!p.querySelector('svg'))p=p.parentElement;if(p&&p!==left&&!p.querySelector('['+old+'-side-section],['+old+'-heading]')&&norm(p.textContent).length<220)mark(p,'profile');}
     const sections=[...left.querySelectorAll('['+old+'-side-section]')];
     for(const section of sections){
@@ -5370,7 +5370,7 @@ function productLink(candidate,id){
      const a=branch(buy),b=branch(more);if(a!==b){mark(row,'actions');mark(a,'action-cell');mark(b,'action-cell');break;}
     }
    }
-   const pickup=leaf(right,/^store pickup$/i),loc=leaf(right,/^pickup location$/i),hours=leaf(right,/^store hours:?$/i),support=leaf(right,/^need help with your order\?$/i);
+   const pickup=leaf(right,/^store pickup$/i),loc=leaf(right,/^pickup location$/i),hours=leaf(right,/^store hours:?$/i),support=leaf(right,/^(?:need help with your order\?|order support)$/i);
    if(pickup)mark(pickup,'pickup-title');
    if(loc)mark(loc,'detail-label');if(hours)mark(hours,'detail-label');
    const details=common([pickup,loc,hours].filter(Boolean),right);
@@ -5434,13 +5434,13 @@ function productLink(candidate,id){
     for(const h of left.querySelectorAll('['+old+'-section-heading]')){
      const t=norm(h.textContent).toLowerCase();if(/^(shopping cart|favorites|saved items|reviews)$/.test(t))mark(h,'icon',t==='shopping cart'?'cart':t==='reviews'?'reviews':'favorites');
     }
-    const profileText=guest?exact(left,/^guest account$/i)[0]:left.querySelector('['+old+'-profile-email]')||exact(left,/^[^\s@]+@[^\s@]+\.[^\s@]+$/)[0];
+    const profileText=guest?exact(left,/^(?:guest account|welcome to magma)$/i)[0]:left.querySelector('['+old+'-profile-email]')||exact(left,/^[^\s@]+@[^\s@]+\.[^\s@]+$/)[0];
     let profile=left.querySelector('['+prev+'-profile]');
     if(profileText){
      let p=profileText.parentElement;
      for(let i=0;p&&p!==left&&i<5;i++,p=p.parentElement){
       if(p.querySelector('['+old+'-heading],['+old+'-side-section]')||norm(p.textContent).length>200)break;
-      if(guest?/not signed in/i.test(norm(p.textContent)):/\bedit\b/i.test(norm(p.textContent)))profile=p;
+      if(guest?/(?:not signed in|sign in or create an account)/i.test(norm(p.textContent)):/\bedit\b/i.test(norm(p.textContent)))profile=p;
      }
     }
     if(profile){mark(profile,'profile');if(profileText)mark(profileText,'identity-text');
@@ -5450,8 +5450,8 @@ function productLink(candidate,id){
      for(const svg of profile.querySelectorAll('svg'))if(!svg.closest('a,button,[role="button"]'))mark(svg,'avatar');
     }
     if(guest){
-     const title=exact(left,/^(?:guest account|welcome)$/i)[0];if(title)mark(title,'welcome');
-     if(profile){for(const e of exact(profile,/^not signed in$/i))mark(e,'guest-status');}
+     const title=exact(left,/^(?:guest account|welcome|welcome to magma)$/i)[0];if(title)mark(title,'welcome');
+     if(profile){for(const e of exact(profile,/^(?:not signed in|sign in or create an account\.)$/i))mark(e,'guest-status');for(const e of exact(profile,/^sign in$/i))mark(action(e,profile,/^sign in$/i),'guest-link');}
      for(const sec of left.querySelectorAll('['+old+'-side-section],['+prefix+'-guest-reviews]'))if(sec.hasAttribute(prefix+'-guest-reviews')||/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
     else if(profile){
      let rec=proxies.get(left);
