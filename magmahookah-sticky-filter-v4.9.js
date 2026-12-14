@@ -985,7 +985,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.0';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.1';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4897,7 +4897,19 @@ function productLink(candidate,id){
      for(const card of root.querySelectorAll('.grid-product')){
        for(const control of card.querySelectorAll('button,a,[role="button"]')){
          const t=norm(control.textContent),label=norm(control.getAttribute('aria-label'));
-         if(visible(control)&&(/^(favorited|saved|remove from favorites?)$/i.test(t)||(!t&&/^remove from favorites?$/i.test(label))))mark(control,'saved');
+         const saved=/^(?:favorited|saved|remove from favorites?|unfavorite)$/i;
+         const unsaved=/^(?:favorite|add to favorites?|save to favorites?|save|not favorited)$/i;
+         const native=control.closest('.favorite-product__button-add,.favorite-product__button-saved');
+         const state=saved.test(t)||saved.test(label)||native?.matches('.favorite-product__button-saved')?'saved':unsaved.test(t)||unsaved.test(label)||native?.matches('.favorite-product__button-add')?'unsaved':null;
+         if(!state||!visible(control))continue;
+         mark(control,'action',state);
+         // Reset the positioning of decorative icon wrappers, not the label or native button.
+         for(const svg of control.querySelectorAll('svg')){
+           for(let e=svg.parentElement;e&&e!==control;e=e.parentElement){
+             if(norm(e.textContent)||e.querySelector('button,a,input,select,textarea,[role="button"]')||e.querySelectorAll('svg').length!==1)break;
+             mark(e,'icon');
+           }
+         }
        }
      }
      let count=null;
@@ -4946,7 +4958,7 @@ function productLink(candidate,id){
    for(const [root,node] of counts)if(!wantedCounts.has(root)){node.remove();counts.delete(root);}
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
- function start(){if(disposed)return;observer=new MutationObserver(()=>{if(desktop.matches||marked.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label','hidden']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
- window[key]={version:'favorites-desktop-v1.0',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-saved]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
+ function start(){if(disposed)return;observer=new MutationObserver(()=>{if(desktop.matches||marked.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label','aria-pressed','hidden']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'favorites-desktop-v1.1',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-action]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
