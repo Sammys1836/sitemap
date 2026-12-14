@@ -5238,3 +5238,78 @@ function productLink(candidate,id){
  window[key]={version:'account-v1.4',diagnostics:()=>({pages:document.querySelectorAll('['+prefix+']').length,left:document.querySelectorAll('['+prefix+'-left]').length,right:document.querySelectorAll('['+prefix+'-right]').length,labels:labels.size,fields:document.querySelectorAll('['+prefix+'-field]').length,orders:document.querySelectorAll('['+prefix+'-order]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);for(const event of ['pageshow','hashchange','popstate','resize'])window.removeEventListener(event,schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);for(const [input,rec] of labels){rec.el.remove();if(!rec.old&&input.id===rec.assigned)input.removeAttribute('id');}marked.clear();labels.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+
+/* MAGMA mobile V1.5 — native shortcut alignment and account/cart copy markers.
+ * Presentation only. No link targets, order data, authentication or checkout state changes.
+ */
+(function magmaMobileAccountUtility15(){
+ 'use strict';
+ const key='__magmaMobileAccountUtility15';if(window[key])return;
+ const mobile=matchMedia('(max-width:767.98px)'),prefix='data-magma-mobile15';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const types={'footer__link--all-products':'Search Products','footer__link--my-account':'My Account','footer__link--track-order':'Track Orders','footer__link--favorites':'Favorites','footer__link--shopping-cart':'Shopping Cart'};
+ const navSel=Object.keys(types).map(c=>'a.'+c).join(',');
+ let marks=new Map(),observer,frame=0,disposed=false;
+ function render(){
+  frame=0;if(disposed)return;
+  const wanted=new Map();
+  function mark(e,k,v=''){if(!e)return;const a=prefix+'-'+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==v)e.setAttribute(a,v);}
+  if(mobile.matches)for(const root of document.querySelectorAll('.ec-store')){
+   const cart=root.matches('.ec-store__cart-page:not(.ec-store__checkout-page)');
+   for(const footer of root.querySelectorAll('.ec-footer')){
+    for(const link of footer.querySelectorAll(navSel)){
+     const type=Object.keys(types).find(c=>link.classList.contains(c));if(!type)continue;
+     const raw=norm(link.textContent),count=raw.match(/\(\s*(\d+)\s*\)/);
+     const label=cart?({'footer__link--my-account':'Account','footer__link--track-order':'Orders','footer__link--all-products':'Search','footer__link--shopping-cart':'Cart'}[type]||types[type]):types[type];
+     mark(link,'shortcut',type);
+     // Only replace visual text if native accessible text is still present.
+     if(raw&&link.children.length===1&&link.firstElementChild.matches('.svg-icon'))mark(link,'nav-label',label+(count&&/favorites|shopping-cart/.test(type)?' ('+count[1]+')':''));
+    }
+   }
+   if(cart){
+    const scope=root.querySelector('.ec-cart');if(!scope)continue;
+    for(const e of scope.querySelectorAll('p,span,div')){
+     if(e.closest('.ec-cart-item,.ec-footer,button,a,[role="button"],label')||!visible(e))continue;
+     const t=norm(e.textContent);
+     if(/^(?:order status updates will be sent to the email address specified in your account\.|we’ll send order updates to this email\.|we'll send order updates to this email\.)$/i.test(t)&&![...e.children].some(x=>norm(x.textContent)===t))mark(e,'email-copy');
+    }
+    for(const e of scope.querySelectorAll('a,button,[role="button"]'))if(visible(e)&&/^change email$/i.test(norm(e.textContent)))mark(e,'change-email');
+   }
+   if(!root.hasAttribute('data-magma-account63'))continue;
+   const left=root.querySelector('[data-magma-account63-left]'),right=root.querySelector('[data-magma-account63-right]');
+   for(const panel of [left,right].filter(Boolean)){
+    for(const e of panel.querySelectorAll('p,div,span,strong,b,h1,h2,h3,h4')){
+     if(!visible(e)||e.closest('.ec-footer,.ec-breadcrumbs,.breadcrumbs,button,a,[role="button"],label'))continue;
+     const t=norm(e.textContent);
+     if(!t||t.length>220||[...e.children].some(x=>norm(x.textContent)===t))continue;
+     if(/^(?:enter your email and password to sign in to your account\.|sign in to view your orders and manage your account\.)$/i.test(t))mark(e,'intro');
+     if(/^(?:you are not signed in|not signed in|your shopping cart is empty|your cart is empty\.|you haven[’']t favorited anything yet|no saved items yet\.|you don[’']t have any products waiting for reviews\. buy something from the store and share your thoughts\.|no products awaiting review\.)$/i.test(t))mark(e,'secondary');
+     if(/^(?:where to pick up the order:|pickup location|store hours:?)$/i.test(t))mark(e,'detail-label');
+     if(/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}(?:\s+\d{1,2}:\d{2}\s*(?:AM|PM))?$/i.test(t))mark(e,'date');
+     if(/^(?:phone|email):\s*.+$/i.test(t)&&panel===right)mark(e,'contact');
+     if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t))mark(e,'email');
+    }
+    if(panel===right){
+     const links=[...panel.querySelectorAll('a,button,[role="button"]')].filter(e=>visible(e)&&/^(?:forgot (?:your )?password\?|create (?:new|an) account)$/i.test(norm(e.textContent)));
+     for(const link of links){
+      mark(link,'auth-link');
+      let e=link.parentElement;
+      if(e&&e!==panel&&norm(e.textContent)===norm(link.textContent)&&!e.querySelector('input,select,textarea'))mark(e,'auth-wrap');
+     }
+     if(links.length===2){
+      let row=links[0].parentElement;while(row&&row!==panel&&!row.contains(links[1]))row=row.parentElement;
+      if(row&&row!==panel&&!row.querySelector('input,select,textarea')&&[...row.querySelectorAll('a,button,[role="button"]')].filter(visible).every(e=>links.includes(e)))mark(row,'auth-row');
+     }
+     for(const e of panel.querySelectorAll('a[href^="mailto:"],a[href^="tel:"]'))mark(e,'contact-link');
+    }
+   }
+  }
+  for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-current']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'mobile-account-utility-v1.5',diagnostics:()=>({mobile:mobile.matches,shortcuts:document.querySelectorAll('['+prefix+'-shortcut]').length,accountPanels:document.querySelectorAll('[data-magma-account63-left],[data-magma-account63-right]').length,emailCopy:document.querySelectorAll('['+prefix+'-email-copy]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);marks.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
