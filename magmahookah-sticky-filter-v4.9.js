@@ -985,7 +985,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v1.9-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4206,7 +4206,7 @@ function productLink(candidate,id){
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'stage5-v1.9-mobile',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();for(const [e,p] of hints){if(e.getAttribute('placeholder')===p.hint){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}e.removeAttribute('data-magma-mobile-checkout-hint');}hints.clear();delete window[key];}};
+ window[key]={version:'stage5-v2.0-mobile',diagnostics:()=>({mobile:mobile.matches,checkout:document.querySelectorAll(scope).length,marks:[...marks.values()].reduce((o,m)=>{for(const k of m.keys())o[k]=(o[k]||0)+1;return o;},{})}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();for(const [e,p] of hints){if(e.getAttribute('placeholder')===p.hint){if(p.old===null)e.removeAttribute('placeholder');else e.setAttribute('placeholder',p.old);}e.removeAttribute('data-magma-mobile-checkout-hint');}hints.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
@@ -4572,6 +4572,7 @@ function productLink(candidate,id){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
  let marked=new Map(),attempted=new WeakMap(),headers=new Map(),fallbacks=new Map(),frame=0,observer,clicks=0,retry=0,disposed=false;
  let snapshot=null,requesting=false,requestId=0,apiBound=false,lastRequest=0;
+ const mobileHidden=new Map();
  function fullRows(root){
    return [...root.querySelectorAll('.ec-cart-item:not(.ec-cart-item--summary)')].filter(row=>
      row.querySelector(':scope > .ec-cart-item__image')&&
@@ -4703,11 +4704,64 @@ function productLink(candidate,id){
    try{const v=window.Ecwid?.formatCurrency?.(amount);if(typeof v==='string'&&v.trim())return v;}catch(_){}
    return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(amount);
  }
+ function mobileFallback(list){
+   if(!snapshot||!list.parentElement||typeof window.Ecwid?.openPage!=='function')return null;
+   // Only replace the product-only panel when the actual native totals exist separately.
+   const side=list.closest('.ec-cart__sidebar-inner')||list.parentElement;
+   const totals=[...side.querySelectorAll('table.ec-cart-summary,.ec-cart-summary,.ec-cart__total,.ec-cart__total-row')].find(e=>!list.contains(e)&&!e.contains(list));
+   if(!totals||list.querySelector('table,.ec-cart-summary,.ec-cart__total,.ec-cart__total-row,form,input,select,textarea,iframe'))return null;
+   const signature='mobile:'+JSON.stringify(snapshot);
+   let saved=fallbacks.get(list);
+   if(saved?.signature===signature&&saved.panel.parentElement===list.parentElement)return saved.panel;
+   function make(tag,cls,value,style){
+     const e=document.createElement(tag);
+     if(cls)e.className=cls;if(value!==undefined)e.textContent=value;
+     if(style)for(const [k,v] of Object.entries(style))e.style.setProperty(k,v,'important');
+     return e;
+   }
+   const panel=make('section',null,undefined,{display:'block','box-sizing':'border-box',width:'100%','max-width':'100%','min-width':'0',padding:'10px 10px 3px',margin:'0',background:'#17161b',border:'1px solid #743447','border-bottom':'0','border-radius':'10px 10px 0 0',color:'#f6f4f1'});
+   panel.setAttribute('data-magma-mobile-order-v20','');panel.setAttribute('aria-label','Order Summary');
+   const head=make('div','magma-mor-head',undefined,{display:'flex','align-items':'center','justify-content':'space-between','flex-wrap':'wrap',gap:'6px','padding-bottom':'8px','border-bottom':'1px solid #403943',font:'600 14px/1.4 Sora,Arial,sans-serif'});
+   const edit=make('button','magma-mor-edit','Edit Cart',{'min-height':'36px',padding:'4px 8px',border:'1px solid #743447','border-radius':'7px',background:'transparent',color:'#ff7796',font:'500 11px/1.4 Sora,Arial,sans-serif'});
+   edit.type='button';edit.setAttribute('aria-label','Edit cart items and quantities');edit.addEventListener('click',()=>{if(typeof window.Ecwid?.openPage==='function')window.Ecwid.openPage('cart');});
+   head.append(make('span',null,'Order Summary'),edit);panel.append(head);
+   const rows=make('div');rows.setAttribute('role','list');
+   for(const item of snapshot.items){
+     const row=make('div','magma-mor-row',undefined,{display:'grid','grid-template-columns':'46px minmax(0,1fr)','align-items':'center',gap:'9px',padding:'10px 0','min-width':'0','border-bottom':'1px solid #403943'});row.setAttribute('role','listitem');
+     const thumb=make('div','magma-mor-img',undefined,{display:'flex','align-items':'center','justify-content':'center','box-sizing':'border-box',width:'46px',height:'46px',padding:'3px',background:'#201e24','border-radius':'7px'});
+     if(item.image){const img=make('img',null,undefined,{display:'block',width:'100%',height:'100%','object-fit':'contain'});img.src=item.image;img.alt='';thumb.append(img);}else thumb.setAttribute('aria-hidden','true');
+     const details=make('div',null,undefined,{'min-width':'0'});
+     details.append(make('div','magma-mor-name',item.name,{font:'600 13px/1.4 Sora,Arial,sans-serif',color:'#f6f4f1','overflow-wrap':'break-word'}));
+     for(const option of item.options)details.append(make('div','magma-mor-option',option,{font:'400 11px/1.4 Sora,Arial,sans-serif',color:'#bfb9c4','overflow-wrap':'break-word'}));
+     const meta=make('div','magma-mor-meta',undefined,{display:'flex','justify-content':'space-between','flex-wrap':'wrap',gap:'4px 6px','margin-top':'4px',font:'500 12px/1.4 Sora,Arial,sans-serif'});
+     meta.append(make('span',null,'Qty: '+item.quantity));
+     if(snapshot.prices)meta.append(make('strong',null,currency(item.unit*item.quantity),{'white-space':'nowrap','margin-inline-start':'auto'}));
+     details.append(meta);row.append(thumb,details);rows.append(row);
+   }
+   rows.lastElementChild?.style.setProperty('border-bottom','0','important');
+   panel.append(rows);
+   if(snapshot.prices)panel.append(make('div','magma-mor-note','Item prices before discounts, tax and delivery.',{font:'400 10px/1.4 Sora,Arial,sans-serif',color:'#bfb9c4',padding:'4px 0 6px'}));
+   if(saved?.panel.parentElement===list.parentElement)saved.panel.replaceWith(panel);else {saved?.panel.remove();list.before(panel);}
+   fallbacks.set(list,{signature,panel});return panel;
+ }
+ function setMobileHidden(list){
+   if(!mobileHidden.has(list))mobileHidden.set(list,{value:list.style.getPropertyValue('display'),priority:list.style.getPropertyPriority('display')});
+   if(list.style.getPropertyValue('display')!=='none'||list.style.getPropertyPriority('display')!=='important')list.style.setProperty('display','none','important');
+   list.setAttribute('data-magma-mobile-order-replaced','');
+ }
+ function restoreMobileHidden(list){
+   const old=mobileHidden.get(list);if(!old)return;
+   if(list.style.getPropertyValue('display')==='none'&&list.style.getPropertyPriority('display')==='important'){
+     if(old.value)list.style.setProperty('display',old.value,old.priority);else list.style.removeProperty('display');
+   }
+   list.removeAttribute('data-magma-mobile-order-replaced');mobileHidden.delete(list);
+ }
  function fallback(list){
+   if(!desktop.matches)return mobileFallback(list);
    if(!snapshot||!list.parentElement||typeof window.Ecwid?.openPage!=='function')return null;
    // Never hide anything containing native totals, fields, or payment frames.
    if(list.querySelector('table,.ec-cart-summary,form,input,select,textarea,iframe'))return null;
-   const signature=JSON.stringify(snapshot);
+   const signature='desktop:'+JSON.stringify(snapshot);
    let saved=fallbacks.get(list);
    if(saved?.signature===signature&&saved.panel.parentElement===list.parentElement)return saved.panel;
    const panel=element('section','fallback-summary');panel.setAttribute('aria-label','Order Summary');
@@ -4732,7 +4786,7 @@ function productLink(candidate,id){
  }
  function render(){
    frame=0;if(disposed)return;
-   const wanted=new Map(),wantedHeaders=new Set(),wantedFallbacks=new Set();
+   const wanted=new Map(),wantedHeaders=new Set(),wantedFallbacks=new Set(),wantedMobileHidden=new Set();
    function mark(e,name){
      if(!e)return;
      const a=prefix+name;
@@ -4760,7 +4814,9 @@ function productLink(candidate,id){
        }
      }
      for(const root of document.querySelectorAll(checkoutScope)){
-       for(const list of root.querySelectorAll('.ec-cart__sidebar-inner .ec-cart__products')){
+       const candidates=desktop.matches?root.querySelectorAll('.ec-cart__sidebar-inner .ec-cart__products'):root.querySelectorAll('.ec-cart__products');
+       for(const list of candidates){
+         if(!desktop.matches&&list.closest('.ec-cart-step'))continue;
          const side=list.closest('.ec-cart__sidebar-inner');
          const more=disclosure(list)||mobileDisclosure(list)||(side&&disclosure(side));
          const rows=fullRows(list);
@@ -4769,7 +4825,7 @@ function productLink(candidate,id){
          // current, validated cart snapshot remains available.
          if(snapshot&&(!desktop.matches||more||!rows.length||fallbacks.has(list))){
            const panel=fallback(list);
-           if(panel){wantedFallbacks.add(list);mark(list,'fallback-hidden');continue;}
+           if(panel){wantedFallbacks.add(list);if(desktop.matches)mark(list,'fallback-hidden');else{wantedMobileHidden.add(list);setMobileHidden(list);}continue;}
          }
          if(more&&!more.hasAttribute('data-magma-desktop-disclosure-hidden')){
            const now=Date.now(),state=attempted.get(more)||{count:0,last:0};
@@ -4794,6 +4850,7 @@ function productLink(candidate,id){
        }
      }
    }
+   for(const list of mobileHidden.keys())if(!wantedMobileHidden.has(list))restoreMobileHidden(list);
    for(const [e,attrs] of marked)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
    marked=wanted;
    for(const [list,header] of headers)if(!wantedHeaders.has(list)){header.remove();headers.delete(list);}
@@ -4807,6 +4864,6 @@ function productLink(candidate,id){
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-expanded','hidden']});
    desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'full-order-v2.3-mobile-native',diagnostics:()=>({desktop:desktop.matches,rows:document.querySelectorAll('[data-magma-desktop-order-row]').length,expanded:document.querySelectorAll('[data-magma-desktop-order-expanded]').length,removeControls:document.querySelectorAll('[data-magma-desktop-remove-control]').length,expansionAttempts:clicks,fallbacks:fallbacks.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const header of headers.values())header.remove();headers.clear();for(const saved of fallbacks.values())saved.panel.remove();fallbacks.clear();if(retry)clearTimeout(retry);delete window[key];}};
+ window[key]={version:'full-order-v2.4-mobile-independent',diagnostics:()=>({desktop:desktop.matches,rows:document.querySelectorAll('[data-magma-desktop-order-row]').length,expanded:document.querySelectorAll('[data-magma-desktop-order-expanded]').length,removeControls:document.querySelectorAll('[data-magma-desktop-remove-control]').length,expansionAttempts:clicks,fallbacks:fallbacks.size,mobilePanels:mobileHidden.size,cssVersion:getComputedStyle(document.documentElement).getPropertyValue('--magma-mobile-review-version').trim()}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const header of headers.values())header.remove();headers.clear();for(const saved of fallbacks.values())saved.panel.remove();fallbacks.clear();for(const list of mobileHidden.keys())restoreMobileHidden(list);if(retry)clearTimeout(retry);delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
