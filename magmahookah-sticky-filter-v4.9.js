@@ -5547,7 +5547,7 @@ function productLink(candidate,id){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
  const controls='a,button,[role="button"],[tabindex]';
  const own='['+q+'owned]';
- let marks=new Map(),extras=new Map(),observer,frame=0,disposed=false,lastTrigger=null;
+ let marks=new Map(),extras=new Map(),observer,frame=0,disposed=false,lastTrigger=null,anchorFrame=0,anchors=new Map();
  function textNodes(scope,rx){return [...scope.querySelectorAll('div,span,p,strong,b,a,button,label,h1,h2,h3,h4')].filter(e=>!e.closest(own)&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
  function leaf(scope,rx){return textNodes(scope,rx).find(e=>visible(e)||e.hasAttribute(q+'native-contact')||e.hasAttribute(q+'redundant')||e.closest('['+q+'redundant]'));}
  function control(e,scope){const c=e?.closest(controls);return c&&scope.contains(c)?c:e;}
@@ -5555,7 +5555,7 @@ function productLink(candidate,id){
   frame=0;if(disposed)return;const wanted=new Map(),keep=new Set();
   function mark(e,k,val=''){if(!e)return;const a=q+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==val)e.setAttribute(a,val);}
   function extra(anchor,k,create){let rec=extras.get(anchor);if(rec&&rec.k!==k){rec.el.remove();extras.delete(anchor);rec=null;}if(!rec){const el=create();el.setAttribute(q+'owned','');rec={el,k};extras.set(anchor,rec);}keep.add(anchor);if(rec.el.parentElement!==anchor.parentElement||rec.el.previousElementSibling!==anchor)anchor.after(rec.el);return rec.el;}
-  const orderRoots=[];
+  const orderRoots=[], nextAnchors=new Map();
   for(const root of document.querySelectorAll('.ec-store['+old+']')){
    const guest=root.getAttribute(old)==='guest',left=root.querySelector('['+old+'-left]'),right=root.querySelector('['+old+'-right]');
    if(left){
@@ -5569,6 +5569,19 @@ function productLink(candidate,id){
      if(icon){let wrap=icon;for(let p=icon.parentElement;p&&p!==profile&&p!==left;p=p.parentElement){if(norm(p.textContent)||p.querySelector('button,a,input')||p.getBoundingClientRect().width>80)break;wrap=p;}mark(wrap,'avatar');if(wrap!==icon)mark(icon,'avatar-original');}
     }
     if(guest&&right){
+     // Keep the actual native sign-in action; never bind to the registration form or submit.
+     const registrationView=right.hasAttribute(old+'-registration');
+     const loginRx=/^(?:sign in\.?|i have a password[.!]?\s*sign in[.!]?)$/i;
+     const authCandidates=[...right.querySelectorAll('a,button,[role="button"],[tabindex],span,div')].filter(e=>visible(e)&&loginRx.test(norm(e.textContent))&&!e.matches('h1,h2,h3,h4,[role="heading"],input[type="submit"]')&&!e.hasAttribute(old+'-submit')&&!e.closest('['+old+'-submit]')&&!e.querySelector('input,textarea,select,form,button[type="submit"]'));
+     const nativeLogin=registrationView&&(authCandidates.find(e=>e.matches('a,button,[role="button"],[tabindex]')&&/^sign in\.?$/i.test(norm(e.textContent)))||authCandidates.find(e=>e.matches('a,button,[role="button"],[tabindex]'))||authCandidates.find(e=>/^sign in\.?$/i.test(norm(e.textContent))&&!e.children.length)||authCandidates.find(e=>!e.children.length));
+     if(nativeLogin)mark(nativeLogin,'auth-login');
+     if(nativeLogin){
+      const parent=nativeLogin.parentElement;
+      if(parent&&parent!==right&&!parent.querySelector('input,select,textarea,form')&&/^i have a password[.!]?\s*sign in[.!]?$/i.test(norm(parent.textContent)))mark(parent,'auth-login-row');
+     }
+     const guestLinks=[...left.querySelectorAll('['+v+'-guest-link],a,button,[role="button"]')].filter(e=>/^sign in\.?$/i.test(norm(e.textContent))&&!e.querySelector('input,form,textarea,select')&&!e.querySelector('['+old+'-heading]'));
+     const hasSignInForm=!registrationView&&!!right.querySelector('['+old+'-submit]');
+     for(const link of guestLinks){if(nativeLogin||hasSignInForm)mark(link,'auth-duplicate');else mark(link,'auth-side');}
      const status=leaf(left,/^(?:manage your orders and saved items in one place\.|sign in or create an account\.)$/i);
      const createLeaf=textNodes(right,/^create (?:an|new) account$/i).find(e=>visible(e)&&e.closest('a,button,[role="button"]')&&!e.closest('h1,h2,h3,h4,[role="heading"]')&&!right.hasAttribute('data-magma-account63-registration'));
      // Never select a generic focusable ancestor: it may be the sign-in form.
@@ -5604,7 +5617,7 @@ function productLink(candidate,id){
      }
      if(profile){
       const name=[...profile.querySelectorAll('strong,b,div,span')].find(e=>visible(e)&&!e.children.length&&norm(e.textContent).length>1&&norm(e.textContent).length<80&&!/@|^edit$|sign out/i.test(norm(e.textContent)));if(name)mark(name,'name');
-      const proxy=left.querySelector('['+v+'-proxy]');if(proxy)mark(proxy,'signout');
+      const proxy=left.querySelector('['+v+'-proxy]');if(proxy){mark(proxy,'signout');mark(left,'auth-header');}
      }
     }
    }
@@ -5657,36 +5670,55 @@ function productLink(candidate,id){
     }
     if(!menu)continue;
     const rect=menu.getBoundingClientRect();
-    const trigger=triggers.includes(lastTrigger)?lastTrigger:triggers.find(t=>t.getAttribute('aria-expanded')==='true')||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
+    const trigger=triggers.find(t=>t===lastTrigger||(lastTrigger&&(t.contains(lastTrigger)||lastTrigger.contains(t))))||triggers.find(t=>t.getAttribute('aria-expanded')==='true'||t.querySelector('[aria-expanded="true"]'))||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
     if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
-    // Align the actual rendered border boxes, including scaled or translated containing blocks.
-    const tr=trigger.getBoundingClientRect();
-    const width=Math.min(tr.width,innerWidth-16);const value=width+'px';if(menu.style.getPropertyValue('--magma-popup-width')!==value)menu.style.setProperty('--magma-popup-width',value);
-    const mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5;
-    const left=tr.left>=0&&tr.left+mr.width<=innerWidth?tr.left:Math.max(0,Math.min(tr.left,innerWidth-mr.width));
-    const setPosition=(x,y)=>{menu.style.setProperty('--magma-popup-x',x+'px');menu.style.setProperty('--magma-popup-y',y+'px');};
-    if(Math.abs(mr.left-left)>0.35||Math.abs(mr.top-top)>0.35||!menu.style.getPropertyValue('--magma-popup-x')||!menu.style.getPropertyValue('--magma-popup-y')){
-      const st=getComputedStyle(menu),x=parseFloat(st.left)||0,y=parseFloat(st.top)||0;
-      setPosition(x,y);const p=menu.getBoundingClientRect();
-      const step=32;setPosition(x+step,y);const px=menu.getBoundingClientRect();
-      setPosition(x,y+step);const py=menu.getBoundingClientRect();
-      const a=(px.left-p.left)/step,b=(py.left-p.left)/step,c=(px.top-p.top)/step,d=(py.top-p.top)/step,det=a*d-b*c;
-      const dx=left-p.left,dy=top-p.top;
-      let nx=x+(Math.abs(det)>0.0001?(d*dx-b*dy)/det:dx),ny=y+(Math.abs(det)>0.0001?(a*dy-c*dx)/det:dy);
-      setPosition(nx,ny);
-      const actual=menu.getBoundingClientRect(),ex=left-actual.left,ey=top-actual.top;
-      if(Math.abs(det)>0.0001&&(Math.abs(ex)>0.35||Math.abs(ey)>0.35)){
-        nx+=(d*ex-b*ey)/det;ny+=(a*ey-c*ex)/det;setPosition(nx,ny);
-      }
-    }
+    // Keep the same physical button as anchor, even after Ecwid repositions a portal.
+    nextAnchors.set(menu,trigger);alignMenu(menu,trigger);
+
    }
   }
   for(const [anchor,rec] of extras)if(!keep.has(anchor)){rec.el.remove();extras.delete(anchor);}
   for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a)){e.removeAttribute(a);if(a===q+'popup'){e.style.removeProperty('--magma-popup-x');e.style.removeProperty('--magma-popup-y');e.style.removeProperty('--magma-popup-width');}}marks=wanted;
+  anchors=nextAnchors;if(anchors.size&&!anchorFrame)anchorFrame=requestAnimationFrame(trackAnchors);
  }
+ function alignMenu(menu,trigger){
+  if(!menu.isConnected||!trigger.isConnected||!visible(menu)||!visible(trigger))return false;
+  const tr=trigger.getBoundingClientRect();if(tr.width<1||tr.height<1)return false;
+  const targetWidth=Math.min(tr.width,innerWidth-16);
+  let cssWidth=parseFloat(menu.style.getPropertyValue('--magma-popup-width'))||targetWidth;
+  if(!menu.style.getPropertyValue('--magma-popup-width'))menu.style.setProperty('--magma-popup-width',cssWidth+'px');
+  let mr=menu.getBoundingClientRect();
+  if(mr.width>0&&Math.abs(mr.width-targetWidth)>.35){
+   cssWidth=cssWidth*targetWidth/mr.width;
+   if(Number.isFinite(cssWidth)&&cssWidth>0)menu.style.setProperty('--magma-popup-width',cssWidth+'px');
+   mr=menu.getBoundingClientRect();
+  }
+  const top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5;
+  const left=Math.max(0,Math.min(tr.left,innerWidth-mr.width));
+  if(Math.abs(mr.left-left)<=.35&&Math.abs(mr.top-top)<=.35&&menu.style.getPropertyValue('--magma-popup-x')&&menu.style.getPropertyValue('--magma-popup-y'))return true;
+  const st=getComputedStyle(menu),x=parseFloat(st.left)||0,y=parseFloat(st.top)||0;
+  const set=(a,b)=>{menu.style.setProperty('--magma-popup-x',a+'px');menu.style.setProperty('--magma-popup-y',b+'px');};
+  set(x,y);const p=menu.getBoundingClientRect();
+  const step=32;set(x+step,y);const px=menu.getBoundingClientRect();set(x,y+step);const py=menu.getBoundingClientRect();
+  const a=(px.left-p.left)/step,b=(py.left-p.left)/step,c=(px.top-p.top)/step,d=(py.top-p.top)/step,det=a*d-b*c;
+  if(Math.abs(det)<.0001){set(x,y);return true;}
+  const dx=left-p.left,dy=top-p.top;let nx=x+(d*dx-b*dy)/det,ny=y+(a*dy-c*dx)/det;
+  set(nx,ny);const actual=menu.getBoundingClientRect(),ex=left-actual.left,ey=top-actual.top;
+  if(Math.abs(ex)>.35||Math.abs(ey)>.35){nx+=(d*ex-b*ey)/det;ny+=(a*ey-c*ex)/det;set(nx,ny);}
+  return true;
+ }
+ function trackAnchors(){anchorFrame=0;if(disposed)return;for(const [menu,trigger] of anchors){if(!alignMenu(menu,trigger))anchors.delete(menu);}if(anchors.size)anchorFrame=requestAnimationFrame(trackAnchors);}
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
- function click(e){const t=e.target?.closest?.('[data-magma-account19-trigger]')||e.target?.closest?.('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]');if(t)lastTrigger=t;schedule();}
+ function click(e){
+  if(!e.target?.closest?.('['+q+'popup], [data-magma-account16-menu]')){
+   const path=e.composedPath?.()||[];
+   const outer=path.find(n=>n?.hasAttribute?.(q+'trigger'));
+   const fallback=path.filter(n=>n?.matches?.('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]')).pop();
+   if(outer||fallback)lastTrigger=outer||fallback;
+  }
+  schedule();
+ }
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',v+'-profile','data-magma-account16-menu','data-magma-account16-menu-item']});document.addEventListener('click',click,true);window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);schedule();}
- window[key]={version:'account-v1.12',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
+ window[key]={version:'account-v1.13',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);if(anchorFrame)cancelAnimationFrame(anchorFrame);anchors.clear();document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
