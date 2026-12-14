@@ -5105,10 +5105,10 @@ function productLink(candidate,id){
      if(!account&&!(cart&&fav&&reviews))continue;
      const leftNodes=[account,cart,fav,reviews].filter(Boolean);
      const pass=[...root.querySelectorAll("input[type='password']")].find(visible);
-     const orderTitle=exact(root,/^orders$/i);
+     const orderTitle=exact(root,/^(?:orders|order history)$/i);
      const signTitle=exact(root,/^sign in$/i);
      const orderRef=exact(root,/^order\s*#\S+(?:\s.*)?$/i);
-     const support=exact(root,/^have questions\?\s*contact us$/i);
+     const support=exact(root,/^(?:have questions\?\s*contact us|need help with your order\?)$/i);
      const guest=!!pass||!!signTitle||!!exact(root,/^guest account$/i);
      mark(root,'',guest?'guest':'signed-in');
      if(account)mark(account,'heading');
@@ -5144,7 +5144,7 @@ function productLink(candidate,id){
        if(pass){mark(pass,'field');addLabel(pass,'Password');}
        if(email){mark(email,'field');addLabel(email,'Email Address');}
        if(action)mark(action,'submit');
-       for(const e of root.querySelectorAll('a,button,[role="button"]'))if(visible(e)&&/^(forgot your password\?|create new account)$/i.test(norm(e.textContent)))mark(e,'auth-link');
+       for(const e of root.querySelectorAll('a,button,[role="button"]'))if(visible(e)&&/^(forgot your password\?|forgot password\?|create new account|create an account)$/i.test(norm(e.textContent)))mark(e,'auth-link');
      }else{
        if(support)mark(support,'support-heading');
        const scope=right||root;
@@ -5155,14 +5155,86 @@ function productLink(candidate,id){
        }}
        for(const e of scope.querySelectorAll('span,div,strong,b'))if(!e.children.length&&visible(e)&&/^(paid|delivered|shipped|awaiting payment|processing|ready for pickup|cancelled|canceled)$/i.test(norm(e.textContent)))mark(e,'status',norm(e.textContent).toLowerCase());
        for(const b of scope.querySelectorAll('button,a,[role="button"]'))if(visible(b)&&/^(buy again|more actions|view details)$/i.test(norm(b.textContent)))mark(b,'order-action');
-       const pickup=exact(scope,/^pickup$/i);if(pickup)mark(pickup,'support-heading');
+       const pickup=exact(scope,/^(?:pickup|store pickup)$/i);if(pickup)mark(pickup,'support-heading');
      }
+
+     // V1.4: account-specific copy only; edit existing text nodes, not native controls.
+     const copyMap=new Map([
+       ['account','My Account'],['orders','Order History'],
+       ['sign in','Sign In'],['shopping cart','Shopping Cart'],
+       ['guest account','Guest Account'],['you are not signed in','Not signed in'],
+       ['your shopping cart is empty','Your cart is empty.'],
+       ['you haven’t favorited anything yet','No saved items yet.'],
+       ["you haven't favorited anything yet",'No saved items yet.'],
+       ['you don’t have any products waiting for reviews. buy something from the store and share your thoughts.','No products awaiting review.'],
+       ["you don't have any products waiting for reviews. buy something from the store and share your thoughts.",'No products awaiting review.'],
+       ['enter your email and password to sign in to your account.','Sign in to view your orders and manage your account.'],
+       ['forgot your password?','Forgot Password?'],['create new account','Create an Account'],
+       ['view favorites','View Favorites'],['have another account?','Switch accounts?'],
+       ['pickup','Store Pickup'],['where to pick up the order:','Pickup Location'],
+       ['store hours:','Store Hours'],['buy again','Buy Again'],
+       ['view details','View Details'],['total','Order Total'],
+       ['have questions? contact us','Need Help With Your Order?']
+     ]);
+     const muted=new Set(['not signed in','your cart is empty.','no saved items yet.','no products awaiting review.','sign in to view your orders and manage your account.','switch accounts?']);
+     for(const panel of [left,right].filter(Boolean)){
+       const walker=document.createTreeWalker(panel,NodeFilter.SHOW_TEXT);
+       const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+       for(const node of nodes){
+         const el=node.parentElement;if(!el||el.closest('.ec-footer,.ec-breadcrumbs,.breadcrumbs,script,style,textarea,select,option,[contenteditable]'))continue;
+         const raw=node.nodeValue||'',old=norm(raw).toLowerCase(),replacement=copyMap.get(old);
+         if(replacement&&raw.trim()!==replacement)node.nodeValue=raw.replace(raw.trim(),replacement);
+         const now=norm(node.nodeValue).toLowerCase();
+         // Only mark a standalone label; never reflow an entire native action.
+         if(norm(el.textContent).toLowerCase()!==now)continue;
+         if(muted.has(now))mark(el,now.startsWith('sign in to view')?'intro':'muted-copy');
+         if(/^(pickup location|store hours):?$/i.test(now))mark(el,'detail-label');
+         if(/^order total$/i.test(now))mark(el,'total-label');
+         if(/^published\s*\(\d+\)$/i.test(now))mark(el,'review-count');
+         if(/^\d+\s+items?$/i.test(now))mark(el,'item-count');
+         if(/^view favorites$/i.test(now))mark(el,'favorites-link');
+         if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(now)&&panel===left&&!el.closest('a[href^="mailto:"]'))mark(el,'profile-email');
+         if(/^(?:phone|email):\s*.+/i.test(now)&&panel===right)mark(el,'contact-line');
+       }
+       // A single native text element can contain several text nodes. Handle
+       // only exact, non-interactive, childless copy to preserve links and form bindings.
+       for(const el of panel.querySelectorAll('p,span,div')){
+         if(el.children.length||el.closest('a,button,[role="button"],.ec-breadcrumbs,.breadcrumbs,.ec-footer,[contenteditable]'))continue;
+         const t=norm(el.textContent).toLowerCase(),replacement=copyMap.get(t);
+         if(replacement&&el.textContent.trim()!==replacement&&el.childNodes.length===1&&el.firstChild.nodeType===3)el.firstChild.nodeValue=replacement;
+       }
+     }
+     if(right&&guest){
+       const links=[...right.querySelectorAll('a,button,[role="button"]')].filter(e=>visible(e)&&/^(forgot password\?|forgot your password\?|create an account|create new account)$/i.test(norm(e.textContent)));
+       if(links.length===2){
+         const row=ancestor(links,right);
+         if(row&&!row.querySelector('input,select,textarea')&&[...row.querySelectorAll('a,button,[role="button"]')].filter(visible).every(e=>links.includes(e)))mark(row,'auth-row');
+       }
+     }
+     if(right&&!guest){
+       const dateRx=/^(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},\s+\d{4}(?:\s+\d{1,2}:\d{2}\s*(?:AM|PM))?$/i;
+       const dateEls=[...right.querySelectorAll('time,span,div,p')].filter(e=>visible(e)&&!e.closest('.ec-footer')&&dateRx.test(norm(e.textContent)));
+       for(const d of dateEls.filter(e=>!dateEls.some(x=>x!==e&&e.contains(x))))mark(d,'order-date');
+       // Reflow only verified header rows with three distinct direct branches.
+       for(const ref of right.querySelectorAll('[data-magma-account63-order-heading]')){
+         for(const d of dateEls){
+           const row=ancestor([ref,d],right);if(!row||row.querySelector('img,button,input')||norm(row.textContent).length>125)continue;
+           const branch=e=>{while(e.parentElement&&e.parentElement!==row)e=e.parentElement;return e;};
+           const rb=branch(ref),db=branch(d),kids=[...row.children].filter(visible);
+           if(rb===db||kids.length!==3||!kids.includes(rb)||!kids.includes(db))continue;
+           const pb=kids.find(e=>e!==rb&&e!==db);
+           if(!/^(?:US\s*)?\$\s*[\d,.]+$/.test(norm(pb?.textContent)))continue;
+           mark(row,'order-meta');mark(rb,'order-number-cell');mark(db,'order-date-cell');mark(pb,'order-price-cell');break;
+         }
+       }
+     }
+
    }
    for(const [e,attrs] of marked)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);marked=wanted;
    for(const [input,rec] of labels)if(!wantedLabels.has(input)){rec.el.remove();if(!rec.old&&input.id===rec.assigned)input.removeAttribute('id');labels.delete(input);}
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-label']});window.addEventListener('pageshow',schedule);window.addEventListener('hashchange',schedule);window.addEventListener('popstate',schedule);window.addEventListener('resize',schedule);schedule();}
- window[key]={version:'account-v1.2',diagnostics:()=>({pages:document.querySelectorAll('['+prefix+']').length,left:document.querySelectorAll('['+prefix+'-left]').length,right:document.querySelectorAll('['+prefix+'-right]').length,labels:labels.size,fields:document.querySelectorAll('['+prefix+'-field]').length,orders:document.querySelectorAll('['+prefix+'-order]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);for(const event of ['pageshow','hashchange','popstate','resize'])window.removeEventListener(event,schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);for(const [input,rec] of labels){rec.el.remove();if(!rec.old&&input.id===rec.assigned)input.removeAttribute('id');}marked.clear();labels.clear();delete window[key];}};
+ window[key]={version:'account-v1.4',diagnostics:()=>({pages:document.querySelectorAll('['+prefix+']').length,left:document.querySelectorAll('['+prefix+'-left]').length,right:document.querySelectorAll('['+prefix+'-right]').length,labels:labels.size,fields:document.querySelectorAll('['+prefix+'-field]').length,orders:document.querySelectorAll('['+prefix+'-order]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);for(const event of ['pageshow','hashchange','popstate','resize'])window.removeEventListener(event,schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);for(const [input,rec] of labels){rec.el.remove();if(!rec.old&&input.id===rec.assigned)input.removeAttribute('id');}marked.clear();labels.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
