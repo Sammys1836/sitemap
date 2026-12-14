@@ -5098,7 +5098,7 @@ function productLink(candidate,id){
    for(const root of document.querySelectorAll('.ec-store')){
      if(root.matches(blocked))continue;
      const account=exact(root,/^(?:my )?account$/i);
-     const cart=exact(root,/^shopping cart$/i),fav=exact(root,/^favorites$/i),reviews=exact(root,/^reviews$/i);
+     const cart=exact(root,/^shopping cart$/i),fav=exact(root,/^favorites$/i),reviews=exact(root,/^reviews$/i)||root.querySelector('[data-magma-account17-guest-reviews] [data-magma-account63-section-heading], [data-magma-account17-guest-reviews] [data-magma-account17-icon]');
      const route=/(?:^|\/|~)account(?:\/(?:settings|login|signin|sign-in|orders))?\/?(?=$|[?#\s])/i.test(location.pathname+' '+location.hash);
      const recognized=root.hasAttribute('data-magma-account62')||root.matches(official)||root.closest(official)||!!root.querySelector('.ecwid-productBrowser-AccountSettingsPage')||route;
      if(!recognized&&!(account&&cart&&fav&&reviews))continue;
@@ -5444,7 +5444,7 @@ function productLink(candidate,id){
      }
     }
     if(profile){mark(profile,'profile');if(profileText)mark(profileText,'identity-text');}
-    if(guest){for(const sec of left.querySelectorAll('['+old+'-side-section]'))if(/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
+    if(guest){for(const sec of left.querySelectorAll('['+old+'-side-section],['+prefix+'-guest-reviews]'))if(sec.hasAttribute(prefix+'-guest-reviews')||/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
     else if(profile){
      let rec=proxies.get(left);
      // Preserve the actual Ecwid control. A proxy invokes it, without relocating framework-owned nodes.
