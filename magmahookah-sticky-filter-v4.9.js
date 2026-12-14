@@ -985,7 +985,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.2';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.2-account-v1.11';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -5106,7 +5106,8 @@ function productLink(candidate,id){
      const leftNodes=[account,cart,fav,reviews].filter(Boolean);
      const pass=[...root.querySelectorAll("input[type='password']")].find(visible);
      const orderTitle=exact(root,/^(?:orders|order history)$/i);
-     const signTitle=exact(root,/^sign in$/i);
+     const registerTitle=exact(root,/^create (?:an|new) account$/i);
+      const signTitle=registerTitle||exact(root,/^sign in$/i);
      const orderRef=exact(root,/^order\s*#\S+(?:\s.*)?$/i);
      const support=exact(root,/^(?:have questions\?\s*contact us|need help with your order\?|order support)$/i);
      const guest=!!pass||!!signTitle||!!exact(root,/^(?:guest account|welcome to magma)$/i);
@@ -5119,7 +5120,7 @@ function productLink(candidate,id){
      let email=[...root.querySelectorAll(emailSel)].find(visible);
      let form=null;
      if(pass){form=pass.closest('form')||ancestor([pass,email].filter(Boolean),root);if(!email&&form)email=[...form.querySelectorAll("input[type='text'],input:not([type])")].find(visible);}
-     const action=[...root.querySelectorAll('button,input[type="submit"],[role="button"]')].find(e=>visible(e)&&/^sign in$/i.test(norm(e.textContent||e.value))&&(!left||!left.contains(e)));
+     const action=[...root.querySelectorAll('button,input[type="submit"],[role="button"]')].find(e=>visible(e)&&/^(?:sign in|register|create (?:an|new) account)$/i.test(norm(e.textContent||e.value))&&(!left||!left.contains(e)));
      const rightNodes=guest?[signTitle,pass,email,action].filter(e=>e&&(!left||!left.contains(e))):[orderTitle,orderRef,support].filter(Boolean);
      let right=ancestor(rightNodes,root);
      if(right&&right.querySelector('.ec-footer'))right=null;
@@ -5143,6 +5144,15 @@ function productLink(candidate,id){
      if(guest){
        if(pass){mark(pass,'field');addLabel(pass,'Password');}
        if(email){mark(email,'field');addLabel(email,'Email Address');}
+        if(registerTitle&&right&&right.contains(registerTitle)){
+          mark(right,'registration');
+          const additional=[...right.querySelectorAll('input[type="text"],input:not([type])')].filter(e=>e!==email&&visible(e)&&!e.disabled&&!e.closest('[aria-hidden="true"],[hidden]')&&!/honeypot|captcha|trap|website/i.test([e.name,e.id,e.autocomplete].join(' ')));
+          for(const field of additional){
+            const hint=[field.name,field.id,field.autocomplete,field.getAttribute('aria-label'),field.placeholder,...[...(field.labels||[])].filter(l=>!l.hasAttribute(prefix+'-label')).map(l=>l.textContent)].join(' ');
+            const label=/given.?name|first.?name/i.test(hint)?'First Name':/family.?name|last.?name|surname/i.test(hint)?'Last Name':/full.?name|\bname\b|customer.?name/i.test(hint)?'Full Name':additional.length===1?'Full Name':null;
+            if(label){mark(field,'field');addLabel(field,label);}
+          }
+        }
        if(action)mark(action,'submit');
        for(const e of root.querySelectorAll('a,button,[role="button"]'))if(visible(e)&&/^(forgot your password\?|forgot password\?|create new account|create an account)$/i.test(norm(e.textContent)))mark(e,'auth-link');
      }else{
@@ -5560,7 +5570,7 @@ function productLink(candidate,id){
     }
     if(guest&&right){
      const status=leaf(left,/^(?:manage your orders and saved items in one place\.|sign in or create an account\.)$/i);
-     const createLeaf=leaf(right,/^create (?:an|new) account$/i);
+     const createLeaf=textNodes(right,/^create (?:an|new) account$/i).find(e=>visible(e)&&e.closest('a,button,[role="button"]')&&!e.closest('h1,h2,h3,h4,[role="heading"]')&&!right.hasAttribute('data-magma-account63-registration'));
      // Never select a generic focusable ancestor: it may be the sign-in form.
      const create=createLeaf?.closest('a,button,[role="button"]')||createLeaf;
      const registration=create&&right.contains(create)&&/^create (?:an|new) account$/i.test(norm(create.textContent))?create:null;
@@ -5612,19 +5622,28 @@ function productLink(candidate,id){
      const href='tel:'+number.replace(/[^\d+]/g,'');if(tel.getAttribute('href')!==href)tel.setAttribute('href',href);if(tel.textContent!==number)tel.textContent=number;
      if(mail.getAttribute('href')!=='mailto:'+address)mail.setAttribute('href','mailto:'+address);if(mail.textContent!==address)mail.textContent=address;
      mark(phone,'native-contact');mark(email,'native-contact');mark(heading,'support-title');mark(support,'support');
+     // Compact only the trailing order-support path, never other order content.
+     for(let node=support;node&&node!==right;node=node.parentElement){
+       const following=[];for(let sib=node.nextElementSibling;sib;sib=sib.nextElementSibling)following.push(sib);
+       if(following.some(s=>norm(s.textContent)||s.matches('button,a,input,select,textarea,[role="status"],[role="alert"]')||s.querySelector('button,a,input,select,textarea,img,svg,[role="status"],[role="alert"]')))break;
+       mark(node,'bottom-path');
+       for(const sib of following)if(sib.matches('div,span,p,section,hr'))mark(sib,'bottom-spacer');
+     }
     }
    }
    for(const e of right.querySelectorAll('[data-magma-account16-pickup],[data-magma-account17-pickup]'))mark(e,'pickup');
   }
   // Position the actual native popup, never recreate or intercept its menu actions.
   if(orderRoots.length){
-   const triggers=orderRoots.flatMap(r=>[...r.querySelectorAll('[data-magma-account17-action="more"]')]).filter(visible);
+   const rawTriggers=orderRoots.flatMap(r=>[...r.querySelectorAll('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]')]).filter(visible);
+   const triggers=rawTriggers.filter(t=>!rawTriggers.some(o=>o!==t&&o.contains(t)&&/^more actions(?:\s*print order)?$/i.test(norm(o.textContent))));
+   for(const t of triggers){mark(t,'trigger');for(const nested of rawTriggers)if(nested!==t&&t.contains(nested))mark(nested,'trigger-inner');}
    for(const trigger of triggers){
     const cell=trigger.closest('[data-magma-account17-action-cell]')||trigger.parentElement;
     if(!cell||!orderRoots.some(r=>r.contains(cell))||cell.querySelector('[data-magma-account17-action="buy"]'))continue;
     mark(cell,'more-cell');
     for(const icon of cell.querySelectorAll('svg,.svg-icon,[class*="arrow"],[class*="chevron"]')){
-     if(icon.closest('[data-magma-account16-menu],[data-magma-account19-popup]')||icon.contains(trigger)||!visible(icon))continue;
+     if(icon.closest('[data-magma-account16-menu],[data-magma-account19-popup]')||icon.contains(trigger)||(!visible(icon)&&!icon.hasAttribute(q+'more-arrow')&&!icon.closest('['+q+'more-arrow]')))continue;
      if(icon.closest('svg')&&icon.tagName.toLowerCase()!=='svg')continue;
      const wrapper=icon.closest('.svg-icon')||icon;
      if(!wrapper.closest('[data-magma-account16-menu]'))mark(wrapper,'more-arrow');
@@ -5642,8 +5661,7 @@ function productLink(candidate,id){
     if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
     // Fixed coordinates with measured correction for transformed containing blocks.
     const tr=trigger.getBoundingClientRect();
-    const mobile=matchMedia('(max-width:767.98px)').matches;
-    if(mobile){const width=Math.min(Math.max(tr.width,104),innerWidth-16);const value=width+'px';if(menu.style.getPropertyValue('--magma-popup-width')!==value)menu.style.setProperty('--magma-popup-width',value);}else menu.style.removeProperty('--magma-popup-width');
+    const width=Math.min(tr.width,innerWidth-16);const value=width+'px';if(menu.style.getPropertyValue('--magma-popup-width')!==value)menu.style.setProperty('--magma-popup-width',value);
     const mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
     const st=getComputedStyle(menu),cx=parseFloat(st.left),cy=parseFloat(st.top);
     const x=(Number.isFinite(cx)?cx:0)+left-mr.left,y=(Number.isFinite(cy)?cy:0)+top-mr.top;
@@ -5655,8 +5673,8 @@ function productLink(candidate,id){
   for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a)){e.removeAttribute(a);if(a===q+'popup'){e.style.removeProperty('--magma-popup-x');e.style.removeProperty('--magma-popup-y');e.style.removeProperty('--magma-popup-width');}}marks=wanted;
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
- function click(e){const t=e.target?.closest?.('[data-magma-account17-action="more"]');if(t)lastTrigger=t;schedule();}
+ function click(e){const t=e.target?.closest?.('[data-magma-account19-trigger]')||e.target?.closest?.('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]');if(t)lastTrigger=t;schedule();}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',v+'-profile','data-magma-account16-menu','data-magma-account16-menu-item']});document.addEventListener('click',click,true);window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);schedule();}
- window[key]={version:'account-v1.10',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
+ window[key]={version:'account-v1.11',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
