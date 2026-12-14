@@ -5323,7 +5323,7 @@ function productLink(candidate,id){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
  const controls='button,a,[role="button"],[role="menuitem"]';
  let marks=new Map(),observer,frame=0,disposed=false;
- function leaf(scope,rx){return [...scope.querySelectorAll('h1,h2,h3,h4,p,span,div,strong,b,small')].find(e=>visible(e)&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
+ function leaf(scope,rx){return [...scope.querySelectorAll('h1,h2,h3,h4,p,span,div,strong,b,small')].find(e=>(visible(e)||e.hasAttribute('data-magma-account17-redundant-pickup-label'))&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
  function common(nodes,stop){if(nodes.length<2)return null;let p=nodes[0].parentElement;while(p&&p!==stop&&!nodes.every(n=>p.contains(n)))p=p.parentElement;return p&&p!==stop?p:null;}
  function render(){
   frame=0;if(disposed)return;const wanted=new Map();
@@ -5411,14 +5411,14 @@ function productLink(candidate,id){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
  const interactive='a,button,[role="button"],[role="menuitem"],input[type="button"],input[type="submit"]';
  let marks=new Map(),proxies=new Map(),observer,frame=0,disposed=false;
- function exact(scope,rx){return [...scope.querySelectorAll('h1,h2,h3,h4,p,div,span,strong,b,a,button,label')].filter(e=>visible(e)&&!e.closest('.ec-footer,[data-magma-account17-proxy]')&&rx.test(norm(e.textContent))&&!Array.from(e.children).some(c=>rx.test(norm(c.textContent))));}
+ function exact(scope,rx){return [...scope.querySelectorAll('h1,h2,h3,h4,p,div,span,strong,b,a,button,label')].filter(e=>(visible(e)||e.hasAttribute(prefix+'-redundant-pickup-label'))&&!e.closest('.ec-footer,[data-magma-account17-proxy]')&&rx.test(norm(e.textContent))&&!Array.from(e.children).some(c=>rx.test(norm(c.textContent))));}
  function common(nodes,stop){if(nodes.length<2)return null;let p=nodes[0].parentElement;while(p&&p!==stop&&!nodes.every(n=>p.contains(n)))p=p.parentElement;return p&&p!==stop?p:null;}
  function action(node,scope,rx){
   const native=node.closest(interactive);
   if(native&&scope.contains(native)&&rx.test(norm(native.textContent||native.value)))return native;
   let chosen=node,p=node.parentElement;
   for(let i=0;p&&p!==scope&&i<4;i++,p=p.parentElement){
-   if(!rx.test(norm(p.textContent))||p.querySelector('input,textarea,select'))break;
+   if(!rx.test(norm(p.textContent))||p.querySelector('input,textarea,select,[data-magma-account16-menu],[role="menu"]'))break;
    if(p.querySelector(interactive)&&!p.contains(chosen))break;
    if(p.matches('[role="button"],[tabindex],.ec-link,[class*="dropdown"],[class*="action"],[class*="link"],[class*="button"]')||p.querySelector('svg,.svg-icon'))chosen=p;
   }
@@ -5443,8 +5443,16 @@ function productLink(candidate,id){
       if(guest?/not signed in/i.test(norm(p.textContent)):/\bedit\b/i.test(norm(p.textContent)))profile=p;
      }
     }
-    if(profile){mark(profile,'profile');if(profileText)mark(profileText,'identity-text');}
-    if(guest){for(const sec of left.querySelectorAll('['+old+'-side-section],['+prefix+'-guest-reviews]'))if(sec.hasAttribute(prefix+'-guest-reviews')||/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
+    if(profile){mark(profile,'profile');if(profileText)mark(profileText,'identity-text');
+     if(!guest){const email=profileText;for(const e of exact(profile,/^edit$/i))mark(action(e,profile,/^edit$/i),'edit');
+       if(email){let p=email.parentElement;while(p&&p!==profile&&norm(p.textContent).length<180&&!p.querySelector('[data-magma-account17-proxy]')){if(/\bedit\b/i.test(norm(p.textContent))){mark(p,'identity-line');break;}p=p.parentElement;}}
+     }
+     for(const svg of profile.querySelectorAll('svg'))if(!svg.closest('a,button,[role="button"]'))mark(svg,'avatar');
+    }
+    if(guest){
+     const title=exact(left,/^(?:guest account|welcome)$/i)[0];if(title)mark(title,'welcome');
+     if(profile){for(const e of exact(profile,/^not signed in$/i))mark(e,'guest-status');}
+     for(const sec of left.querySelectorAll('['+old+'-side-section],['+prefix+'-guest-reviews]'))if(sec.hasAttribute(prefix+'-guest-reviews')||/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
     else if(profile){
      let rec=proxies.get(left);
      // Preserve the actual Ecwid control. A proxy invokes it, without relocating framework-owned nodes.
@@ -5477,6 +5485,8 @@ function productLink(candidate,id){
    }
    const buyNodes=exact(right,/^buy again$/i),moreNodes=exact(right,/^more actions$/i),detailNodes=exact(right,/^view details$/i);
    const buys=[...new Set(buyNodes.map(e=>action(e,right,/^buy again$/i)))],mores=[...new Set(moreNodes.map(e=>action(e,right,/^more actions$/i)))];
+   // Keep a previously recognized native trigger during its open-menu state.
+   for(const e of right.querySelectorAll('[data-magma-account17-action="more"]'))if(visible(e)&&/^more actions(?:\s*print order)?$/i.test(norm(e.textContent))&&!mores.some(n=>e.contains(n)||n.contains(e)))mores.push(e);
    for(const e of buys)mark(e,'action','buy');
    for(const e of mores)mark(e,'action','more');
    for(const e of detailNodes)mark(action(e,right,/^view details$/i),'action','details');
@@ -5496,6 +5506,16 @@ function productLink(candidate,id){
     }
    }
    for(const e of right.querySelectorAll('['+prev+'-pickup],['+prev+'-support]'))mark(e,e.hasAttribute(prev+'-pickup')?'pickup':'support');
+   for(const e of right.querySelectorAll('['+prev+'-pickup]')){
+     for(const n of e.querySelectorAll('div,span,p'))if(!n.children.length&&visible(n)&&norm(n.textContent)&&!n.hasAttribute(prev+'-pickup-title')&&!n.hasAttribute(old+'-support-heading')&&!n.hasAttribute(old+'-detail-label')&&!n.hasAttribute(prev+'-detail-label'))mark(n,'pickup-copy');
+   }
+   for(const e of right.querySelectorAll('['+prev+'-support]')){
+     const heading=e.querySelector('['+prev+'-support-title],['+old+'-support-heading]');if(heading)mark(heading,'help-title');
+     for(const n of e.querySelectorAll('a[href^="tel:"],a[href^="mailto:"]'))mark(n,'contact-link');
+   }
+   for(const e of right.querySelectorAll('[data-magma-account16-menu]')){
+     const trigger=e.closest('[data-magma-account17-action="more"]');if(trigger)mark(e,'nested-menu');
+   }
    for(const e of exact(right,/^pickup location:?$/i))mark(e,'redundant-pickup-label');
    for(const e of right.querySelectorAll('['+old+'-order-meta]'))mark(e,'order-meta');
   }
@@ -5504,6 +5524,6 @@ function productLink(candidate,id){
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',prev+'-profile']});window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();}
- window[key]={version:'account-v1.7',diagnostics:()=>({layouts:document.querySelectorAll('['+prefix+'-layout]').length,icons:document.querySelectorAll('['+prefix+'-icon]').length,actions:document.querySelectorAll('['+prefix+'-action]').length,actionRows:document.querySelectorAll('['+prefix+'-actions]').length,signOut:proxies.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of proxies.values())rec.button.remove();marks.clear();proxies.clear();delete window[key];}};
+ window[key]={version:'account-v1.8',diagnostics:()=>({layouts:document.querySelectorAll('['+prefix+'-layout]').length,icons:document.querySelectorAll('['+prefix+'-icon]').length,actions:document.querySelectorAll('['+prefix+'-action]').length,actionRows:document.querySelectorAll('['+prefix+'-actions]').length,signOut:proxies.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of proxies.values())rec.button.remove();marks.clear();proxies.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
