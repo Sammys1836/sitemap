@@ -5548,7 +5548,7 @@ function productLink(candidate,id){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
  const controls='a,button,[role="button"],[tabindex]';
  const own='['+q+'owned]';
- let marks=new Map(),extras=new Map(),observer,frame=0,disposed=false,lastTrigger=null,anchorFrame=0,anchors=new Map();
+ let marks=new Map(),extras=new Map(),observer,frame=0,disposed=false,lastTrigger=null,anchorFrame=0,anchors=new Map(),stableTriggers=new Map(),forwarding=false;
  function textNodes(scope,rx){return [...scope.querySelectorAll('div,span,p,strong,b,a,button,label,h1,h2,h3,h4')].filter(e=>!e.closest(own)&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
  function leaf(scope,rx){return textNodes(scope,rx).find(e=>visible(e)||e.hasAttribute(q+'native-contact')||e.hasAttribute(q+'redundant')||e.closest('['+q+'redundant]'));}
  function control(e,scope){const c=e?.closest(controls);return c&&scope.contains(c)?c:e;}
@@ -5650,12 +5650,27 @@ function productLink(candidate,id){
   // Position the actual native popup, never recreate or intercept its menu actions.
   if(orderRoots.length){
    const rawTriggers=orderRoots.flatMap(r=>[...r.querySelectorAll('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]')]).filter(visible);
-   const triggers=rawTriggers.filter(t=>!rawTriggers.some(o=>o!==t&&o.contains(t)&&/^more actions(?:\s*print order)?$/i.test(norm(o.textContent))));
-   for(const t of triggers){mark(t,'trigger');for(const nested of rawTriggers)if(nested!==t&&t.contains(nested))mark(nested,'trigger-inner');}
+   const outerTriggers=rawTriggers.filter(t=>!rawTriggers.some(o=>o!==t&&o.contains(t)&&/^more actions(?:\s*print order)?$/i.test(norm(o.textContent))));
+   // Keep the same element identity and layout while the native menu is mounted.
+   for(const [t,rec] of stableTriggers)if(!t.isConnected||!rec.cell.isConnected||!orderRoots.some(r=>r.contains(t))||!visible(t))stableTriggers.delete(t);
+   for(const t of outerTriggers){
+    if([...stableTriggers.keys()].some(o=>o===t||o.contains(t)||t.contains(o)))continue;
+    const cell=t.closest('[data-magma-account17-action-cell],[data-magma-account16-action-cell]')||t.parentElement;
+    if(!cell||!orderRoots.some(r=>r.contains(cell))||cell.querySelector('[data-magma-account17-action="buy"],[data-magma-account16-action="buy-again"]'))continue;
+    const row=cell.closest('[data-magma-account17-actions],[data-magma-account16-actions]');
+    stableTriggers.set(t,{cell,row});
+   }
+   const triggers=[...stableTriggers.keys()];
    for(const trigger of triggers){
-    const cell=trigger.closest('[data-magma-account17-action-cell]')||trigger.parentElement;
-    if(!cell||!orderRoots.some(r=>r.contains(cell))||cell.querySelector('[data-magma-account17-action="buy"]'))continue;
-    mark(cell,'more-cell');
+    const rec=stableTriggers.get(trigger),cell=rec.cell;
+    mark(trigger,'trigger');mark(cell,'more-cell');mark(cell,'stable-cell');
+    if(rec.row?.isConnected)mark(rec.row,'stable-row');
+    for(const nested of rawTriggers)if(nested!==trigger&&trigger.contains(nested))mark(nested,'trigger-inner');
+    // The actual text/control is the native click target, never the popup or decorative chevron.
+    const leaf=[trigger,...trigger.querySelectorAll('button,a,[role="button"],span,div')].filter(e=>visible(e)&&/^more actions$/i.test(norm(e.textContent))&&![...e.children].some(ch=>/^more actions$/i.test(norm(ch.textContent))))[0];
+    if(leaf)rec.target=leaf;
+    else if(!rec.target?.isConnected)rec.target=trigger;
+    if(rec.target)mark(rec.target,'native-target');
     for(const icon of cell.querySelectorAll('svg,.svg-icon,[class*="arrow"],[class*="chevron"]')){
      if(icon.closest('[data-magma-account16-menu],[data-magma-account19-popup]')||icon.contains(trigger)||(!visible(icon)&&!icon.hasAttribute(q+'more-arrow')&&!icon.closest('['+q+'more-arrow]')))continue;
      if(icon.closest('svg')&&icon.tagName.toLowerCase()!=='svg')continue;
@@ -5680,7 +5695,7 @@ function productLink(candidate,id){
   }
   for(const [anchor,rec] of extras)if(!keep.has(anchor)){rec.el.remove();extras.delete(anchor);}
   for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a)){e.removeAttribute(a);if(a===q+'popup'){e.style.removeProperty('--magma-popup-x');e.style.removeProperty('--magma-popup-y');e.style.removeProperty('--magma-popup-width');}}marks=wanted;
-  anchors=nextAnchors;if(anchors.size&&!anchorFrame)anchorFrame=requestAnimationFrame(trackAnchors);
+  anchors=nextAnchors;if(!orderRoots.length)stableTriggers.clear();if(anchors.size&&!anchorFrame)anchorFrame=requestAnimationFrame(trackAnchors);
  }
  function alignMenu(menu,trigger){
   if(!menu.isConnected||!trigger.isConnected||!visible(menu)||!visible(trigger))return false;
@@ -5711,15 +5726,24 @@ function productLink(candidate,id){
  function trackAnchors(){anchorFrame=0;if(disposed)return;for(const [menu,trigger] of anchors){if(!alignMenu(menu,trigger))anchors.delete(menu);}if(anchors.size)anchorFrame=requestAnimationFrame(trackAnchors);}
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function click(e){
-  if(!e.target?.closest?.('['+q+'popup], [data-magma-account16-menu]')){
+  if(forwarding){schedule();return;}
+  if(!e.target?.closest?.('['+q+'popup], [data-magma-account16-menu], [data-magma-account16-menu-item]')){
    const path=e.composedPath?.()||[];
-   const outer=path.find(n=>n?.hasAttribute?.(q+'trigger'));
+   const outer=path.find(n=>stableTriggers.has(n));
    const fallback=path.filter(n=>n?.matches?.('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]')).pop();
    if(outer||fallback)lastTrigger=outer||fallback;
+   if(outer&&e.isTrusted){
+    const target=stableTriggers.get(outer)?.target;
+    if(target?.isConnected&&!target.matches(':disabled,[aria-disabled="true"]')&&!outer.matches(':disabled,[aria-disabled="true"]')&&!path.includes(target)){
+     // Redirect only clicks on unused padding/arrow to the same native label that opens the menu.
+     e.preventDefault();e.stopImmediatePropagation();forwarding=true;
+     try{target.click();}finally{forwarding=false;}
+    }
+   }
   }
   schedule();
  }
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',v+'-profile','data-magma-account16-menu','data-magma-account16-menu-item']});document.addEventListener('click',click,true);window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);schedule();}
- window[key]={version:'account-v1.13',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);if(anchorFrame)cancelAnimationFrame(anchorFrame);anchors.clear();document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
+ window[key]={version:'account-v1.14',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);if(anchorFrame)cancelAnimationFrame(anchorFrame);anchors.clear();stableTriggers.clear();document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
