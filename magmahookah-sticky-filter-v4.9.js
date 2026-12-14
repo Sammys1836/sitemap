@@ -5478,7 +5478,8 @@ function productLink(candidate,id){
         rec?.button.remove();const button=document.createElement('button');button.type='button';button.setAttribute(prefix+'-proxy','');button.textContent='Sign Out';button.addEventListener('click',()=>{if(original.isConnected&&!original.matches(':disabled,[aria-disabled="true"]'))original.click();});
         rec={button,original};proxies.set(left,rec);
        }
-       if(rec.button.parentElement!==profile.parentElement||rec.button.previousElementSibling!==profile)profile.after(rec.button);
+       // The existing proxy is placed at card level so its header position is not affected by nested profile wrappers.
+       if(rec.button.parentElement!==left)left.append(rec.button);
        mark(row,'old-signout');keep.add(left);
       }
      }
@@ -5617,7 +5618,7 @@ function productLink(candidate,id){
      }
      if(profile){
       const name=[...profile.querySelectorAll('strong,b,div,span')].find(e=>visible(e)&&!e.children.length&&norm(e.textContent).length>1&&norm(e.textContent).length<80&&!/@|^edit$|sign out/i.test(norm(e.textContent)));if(name)mark(name,'name');
-      const proxy=left.querySelector('['+v+'-proxy]');if(proxy){mark(proxy,'signout');mark(left,'auth-header');}
+      const proxy=left.querySelector('['+v+'-proxy]');if(proxy&&proxy.parentElement===left){mark(proxy,'signout');mark(left,'auth-header');}
      }
     }
    }
