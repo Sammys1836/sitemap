@@ -5539,7 +5539,7 @@ function productLink(candidate,id){
  const own='['+q+'owned]';
  let marks=new Map(),extras=new Map(),observer,frame=0,disposed=false,lastTrigger=null;
  function textNodes(scope,rx){return [...scope.querySelectorAll('div,span,p,strong,b,a,button,label,h1,h2,h3,h4')].filter(e=>!e.closest(own)&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
- function leaf(scope,rx){return textNodes(scope,rx).find(e=>visible(e)||e.hasAttribute(q+'native-contact')||e.hasAttribute(q+'redundant'));}
+ function leaf(scope,rx){return textNodes(scope,rx).find(e=>visible(e)||e.hasAttribute(q+'native-contact')||e.hasAttribute(q+'redundant')||e.closest('['+q+'redundant]'));}
  function control(e,scope){const c=e?.closest(controls);return c&&scope.contains(c)?c:e;}
  function render(){
   frame=0;if(disposed)return;const wanted=new Map(),keep=new Set();
@@ -5556,7 +5556,7 @@ function productLink(candidate,id){
      // The original icon may be a CSS-bordered wrapper, not an SVG stroke.
      const svgs=[...left.querySelectorAll('svg,.svg-icon')].filter(e=>!e.closest('['+old+'-side-section],.ec-breadcrumbs,.breadcrumbs,button,a,'+own)&&visible(e));
      const icon=svgs.find(e=>profile.contains(e))||svgs.find(e=>{const a=e.getBoundingClientRect(),b=title.getBoundingClientRect();return Math.abs(a.top-b.top)<100&&a.width>=15&&a.width<=80;});
-     if(icon){let wrap=icon;for(let p=icon.parentElement;p&&p!==profile&&p!==left;p=p.parentElement){if(norm(p.textContent)||p.querySelector('button,a,input')||p.getBoundingClientRect().width>80)break;wrap=p;}mark(wrap,'avatar');}
+     if(icon){let wrap=icon;for(let p=icon.parentElement;p&&p!==profile&&p!==left;p=p.parentElement){if(norm(p.textContent)||p.querySelector('button,a,input')||p.getBoundingClientRect().width>80)break;wrap=p;}mark(wrap,'avatar');if(wrap!==icon)mark(icon,'avatar-original');}
     }
     if(guest&&right){
      const status=leaf(left,/^(?:manage your orders and saved items in one place\.|sign in or create an account\.)$/i);
@@ -5617,7 +5617,7 @@ function productLink(candidate,id){
     const trigger=triggers.includes(lastTrigger)?lastTrigger:triggers.find(t=>t.getAttribute('aria-expanded')==='true')||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
     if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
     // Fixed coordinates with measured correction for transformed containing blocks.
-    const tr=trigger.getBoundingClientRect(),mr=menu.getBoundingClientRect(),top=tr.bottom+5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
+    const tr=trigger.getBoundingClientRect(),mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
     const st=getComputedStyle(menu),cx=parseFloat(st.left),cy=parseFloat(st.top);
     const x=(Number.isFinite(cx)?cx:0)+left-mr.left,y=(Number.isFinite(cy)?cy:0)+top-mr.top;
     if(Math.abs(mr.left-left)>0.5||!menu.style.getPropertyValue('--magma-popup-x'))menu.style.setProperty('--magma-popup-x',x+'px');
