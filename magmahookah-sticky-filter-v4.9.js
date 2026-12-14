@@ -5655,9 +5655,13 @@ function productLink(candidate,id){
    for(const [t,rec] of stableTriggers)if(!t.isConnected||!rec.cell.isConnected||!orderRoots.some(r=>r.contains(t))||!visible(t))stableTriggers.delete(t);
    for(const t of outerTriggers){
     if([...stableTriggers.keys()].some(o=>o===t||o.contains(t)||t.contains(o)))continue;
-    const cell=t.closest('[data-magma-account17-action-cell],[data-magma-account16-action-cell]')||t.parentElement;
-    if(!cell||!orderRoots.some(r=>r.contains(cell))||cell.querySelector('[data-magma-account17-action="buy"],[data-magma-account16-action="buy-again"]'))continue;
-    const row=cell.closest('[data-magma-account17-actions],[data-magma-account16-actions]');
+    const buySel='[data-magma-account17-action="buy"],[data-magma-account16-action="buy-again"]';
+    let row=t.closest('[data-magma-account17-actions],[data-magma-account16-actions]');
+    if(!row){for(let p=t.parentElement,n=0;p&&n<5;n++,p=p.parentElement){if(orderRoots.includes(p)||p.querySelector('img,input,textarea'))break;if(p.querySelector(buySel)&&/^(?:buy again\s*more actions|more actions\s*buy again)(?:\s*print order)?$/i.test(norm(p.textContent))){row=p;break;}}}
+    let cell=t.closest('[data-magma-account17-action-cell],[data-magma-account16-action-cell]');
+    if(!cell&&row){cell=t;while(cell.parentElement&&cell.parentElement!==row)cell=cell.parentElement;}
+    if(!cell)cell=t.parentElement;
+    if(!cell||!orderRoots.some(r=>r.contains(cell))||cell.querySelector(buySel))cell=t;
     stableTriggers.set(t,{cell,row});
    }
    const triggers=[...stableTriggers.keys()];
