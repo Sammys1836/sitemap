@@ -4868,7 +4868,7 @@ function productLink(candidate,id){
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA Stage 6.1 desktop Favorites. Scope by verified page heading.
+/* MAGMA Stage 6.1 desktop and mobile Favorites. Scope by verified page heading.
  * Preserve native saved state, links, product card layout and empty-state actions.
  */
 (function magmaFavorites61(){
@@ -4889,11 +4889,20 @@ function productLink(candidate,id){
      const a=prefix+(k?'-'+k:'');if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);
      if(e.getAttribute(a)!==v)e.setAttribute(a,v);
    }
-   if(desktop.matches)for(const root of document.querySelectorAll('.ec-store')){
+   for(const root of document.querySelectorAll('.ec-store')){
      if(root.matches('.ec-store__product-page,.ec-store__cart-page,.ec-store__checkout-page,.ec-store__category-page,.ec-store__search-page'))continue;
      const heading=[...root.querySelectorAll('h1,.ec-header-h1,[role="heading"][aria-level="1"]')].find(e=>visible(e)&&/^my favorites$/i.test(norm(e.textContent))&&!e.closest('.grid-product,.ec-footer'));
      if(!heading)continue;
      mark(root);
+     if(!desktop.matches){
+       mark(heading,'heading');
+       const parents=new Set([...root.querySelectorAll('.grid-product')].map(card=>card.parentElement));
+       for(const parent of parents){
+         if(!parent||parent===root||!root.contains(parent)||parent.closest('.grid-product,.ec-footer'))continue;
+         const children=[...parent.children].filter(e=>!e.matches('script,style,template')&&visible(e));
+         if(children.length&&children.every(e=>e.matches('.grid-product')))mark(parent,'grid');
+       }
+     }
      for(const card of root.querySelectorAll('.grid-product')){
        for(const control of card.querySelectorAll('button,a,[role="button"]')){
          const t=norm(control.textContent),label=norm(control.getAttribute('aria-label'));
@@ -4976,7 +4985,7 @@ function productLink(candidate,id){
    for(const [root,node] of counts)if(!wantedCounts.has(root)){node.remove();counts.delete(root);}
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
- function start(){if(disposed)return;observer=new MutationObserver(()=>{if(desktop.matches||marked.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label','aria-pressed','hidden']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
- window[key]={version:'favorites-desktop-v1.2',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-action]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
+ function start(){if(disposed)return;observer=new MutationObserver(()=>{if(desktop.matches||marked.size||document.querySelector('.ec-store'))schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label','aria-pressed','hidden']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'favorites-responsive-v1.0',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-action]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
