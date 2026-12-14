@@ -5401,3 +5401,109 @@ function productLink(candidate,id){
  window[key]={version:'account-v1.6',diagnostics:()=>({actions:document.querySelectorAll('['+prefix+'-action]').length,menus:document.querySelectorAll('['+prefix+'-menu]').length,sections:document.querySelectorAll('['+prefix+'-section]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA Account V1.7 — identity actions, native order controls, compact mobile groups. */
+(function magmaAccount17(){
+ 'use strict';
+ const key='__magmaAccount17';if(window[key])return;
+ const old='data-magma-account63',prev='data-magma-account16',prefix='data-magma-account17';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const interactive='a,button,[role="button"],[role="menuitem"],input[type="button"],input[type="submit"]';
+ let marks=new Map(),proxies=new Map(),observer,frame=0,disposed=false;
+ function exact(scope,rx){return [...scope.querySelectorAll('h1,h2,h3,h4,p,div,span,strong,b,a,button,label')].filter(e=>visible(e)&&!e.closest('.ec-footer,[data-magma-account17-proxy]')&&rx.test(norm(e.textContent))&&!Array.from(e.children).some(c=>rx.test(norm(c.textContent))));}
+ function common(nodes,stop){if(nodes.length<2)return null;let p=nodes[0].parentElement;while(p&&p!==stop&&!nodes.every(n=>p.contains(n)))p=p.parentElement;return p&&p!==stop?p:null;}
+ function action(node,scope,rx){
+  const native=node.closest(interactive);
+  if(native&&scope.contains(native)&&rx.test(norm(native.textContent||native.value)))return native;
+  let chosen=node,p=node.parentElement;
+  for(let i=0;p&&p!==scope&&i<4;i++,p=p.parentElement){
+   if(!rx.test(norm(p.textContent))||p.querySelector('input,textarea,select'))break;
+   if(p.querySelector(interactive)&&!p.contains(chosen))break;
+   if(p.matches('[role="button"],[tabindex],.ec-link,[class*="dropdown"],[class*="action"],[class*="link"],[class*="button"]')||p.querySelector('svg,.svg-icon'))chosen=p;
+  }
+  return chosen;
+ }
+ function render(){
+  frame=0;if(disposed)return;const wanted=new Map(),keep=new Set();
+  function mark(e,k,v=''){if(!e)return;const a=prefix+'-'+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==v)e.setAttribute(a,v);}
+  for(const root of document.querySelectorAll('.ec-store['+old+']')){
+   const left=root.querySelector('['+old+'-left]'),right=root.querySelector('['+old+'-right]'),guest=root.getAttribute(old)==='guest';
+   if(left&&right&&left.parentElement===right.parentElement)mark(left.parentElement,'layout');
+   if(left){
+    for(const h of left.querySelectorAll('['+old+'-section-heading]')){
+     const t=norm(h.textContent).toLowerCase();if(/^(shopping cart|favorites|saved items|reviews)$/.test(t))mark(h,'icon',t==='shopping cart'?'cart':t==='reviews'?'reviews':'favorites');
+    }
+    const profileText=guest?exact(left,/^guest account$/i)[0]:left.querySelector('['+old+'-profile-email]')||exact(left,/^[^\s@]+@[^\s@]+\.[^\s@]+$/)[0];
+    let profile=left.querySelector('['+prev+'-profile]');
+    if(profileText){
+     let p=profileText.parentElement;
+     for(let i=0;p&&p!==left&&i<5;i++,p=p.parentElement){
+      if(p.querySelector('['+old+'-heading],['+old+'-side-section]')||norm(p.textContent).length>200)break;
+      if(guest?/not signed in/i.test(norm(p.textContent)):/\bedit\b/i.test(norm(p.textContent)))profile=p;
+     }
+    }
+    if(profile){mark(profile,'profile');if(profileText)mark(profileText,'identity-text');}
+    if(guest){for(const sec of left.querySelectorAll('['+old+'-side-section]'))if(/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
+    else if(profile){
+     let rec=proxies.get(left);
+     // Preserve the actual Ecwid control. A proxy invokes it, without relocating framework-owned nodes.
+     const candidates=[...left.querySelectorAll(interactive)].filter(e=>!e.hasAttribute(prefix+'-proxy')&&/^sign out$/i.test(norm(e.textContent||e.value)));
+     const original=candidates.find(visible)||candidates.find(e=>rec?.original===e);
+     if(original){
+      let row=original;
+      for(let p=original.parentElement;p&&p!==left&&!p.contains(profile);p=p.parentElement){
+       if(!/^(?:(?:switch accounts\?|have another account\?)\s*)?sign out$/i.test(norm(p.textContent))||[...p.querySelectorAll(interactive)].some(e=>e!==original&&!original.contains(e)))break;row=p;
+      }
+      if(row!==original&&!row.contains(profile)){
+       if(!rec||rec.original!==original){
+        rec?.button.remove();const button=document.createElement('button');button.type='button';button.setAttribute(prefix+'-proxy','');button.textContent='Sign Out';button.addEventListener('click',()=>{if(original.isConnected&&!original.matches(':disabled,[aria-disabled="true"]'))original.click();});
+        rec={button,original};proxies.set(left,rec);
+       }
+       if(rec.button.parentElement!==profile.parentElement||rec.button.previousElementSibling!==profile)profile.after(rec.button);
+       mark(row,'old-signout');keep.add(left);
+      }
+     }
+    }
+   }
+   if(!right)continue;
+   if(guest){
+    const links=exact(right,/^(forgot (?:your )?password\?|create (?:new|an) account)$/i);
+    for(const e of links){let p=e.parentElement;for(let i=0;p&&p!==right&&i<5;i++,p=p.parentElement){
+     if(p.querySelector('input,textarea,select')||norm(p.textContent).length>100||p.querySelector('['+old+'-heading]'))break;
+     mark(p,'auth-tail');
+    }}
+    continue;
+   }
+   const buyNodes=exact(right,/^buy again$/i),moreNodes=exact(right,/^more actions$/i),detailNodes=exact(right,/^view details$/i);
+   const buys=[...new Set(buyNodes.map(e=>action(e,right,/^buy again$/i)))],mores=[...new Set(moreNodes.map(e=>action(e,right,/^more actions$/i)))];
+   for(const e of buys)mark(e,'action','buy');
+   for(const e of mores)mark(e,'action','more');
+   for(const e of detailNodes)mark(action(e,right,/^view details$/i),'action','details');
+   for(const buy of buys)for(const more of mores){
+    const row=common([buy,more],right);
+    if(!row||row.querySelector('img,input,textarea')||norm(row.textContent).length>160||!/^(?:buy again\s*more actions|more actions\s*buy again)(?:\s*print order)?$/i.test(norm(row.textContent)))continue;
+    const branch=e=>{while(e.parentElement&&e.parentElement!==row)e=e.parentElement;return e;};
+    const b=branch(buy),m=branch(more);if(b===m)continue;
+    mark(row,'actions');mark(b,'action-cell');mark(m,'action-cell');break;
+   }
+   for(const d of detailNodes){
+    let p=d.parentElement;
+    for(let i=0;p&&p!==right&&i<7;i++,p=p.parentElement){
+     if(/store pickup|pickup location|buy again|more actions/i.test(norm(p.textContent))||p.querySelector('['+old+'-order-heading]'))break;
+     const imgs=[...p.querySelectorAll('img')].filter(visible);
+     if(imgs.length===1){mark(p,'product');mark(imgs[0],'product-image');break;}
+    }
+   }
+   for(const e of right.querySelectorAll('['+prev+'-pickup],['+prev+'-support]'))mark(e,e.hasAttribute(prev+'-pickup')?'pickup':'support');
+   for(const e of exact(right,/^pickup location:?$/i))mark(e,'redundant-pickup-label');
+   for(const e of right.querySelectorAll('['+old+'-order-meta]'))mark(e,'order-meta');
+  }
+  for(const [e,rec] of proxies)if(!keep.has(e)){rec.button.remove();proxies.delete(e);}
+  for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',prev+'-profile']});window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();}
+ window[key]={version:'account-v1.7',diagnostics:()=>({layouts:document.querySelectorAll('['+prefix+'-layout]').length,icons:document.querySelectorAll('['+prefix+'-icon]').length,actions:document.querySelectorAll('['+prefix+'-action]').length,actionRows:document.querySelectorAll('['+prefix+'-actions]').length,signOut:proxies.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of proxies.values())rec.button.remove();marks.clear();proxies.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
