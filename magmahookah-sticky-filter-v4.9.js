@@ -4989,3 +4989,75 @@ function productLink(candidate,id){
  window[key]={version:'favorites-responsive-v1.0',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-action]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA Stage 6.2 — My Account page markers. Native auth, forms and navigation untouched. */
+(function magmaAccount62(){
+ 'use strict';
+ const key='__magmaAccount62';if(window[key])return;
+ const prefix='data-magma-account62';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const explicit='.ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage';
+ const blocked='.ec-store__cart-page,.ec-store__checkout-page,.ec-store__product-page,.ec-store__category-page,.ec-store__search-page,.ec-store__favorites-page,.ec-store__orders-page,.ecwid-productBrowser-OrdersPage';
+ const emailSelector="input[type='email'],input[autocomplete~='email']";
+ const loginCopy=/^(?:sign in|log in|login|continue|send (?:me )?(?:a )?(?:sign[- ]in |login |log[- ]in )?link|sign in with email|send (?:a )?code|get (?:a )?sign[- ]in link)$/i;
+ let marked=new Map(),observer,frame=0,disposed=false;
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map();
+   function mark(e,k='',v=''){
+     if(!e)return;
+     const a=prefix+(k?'-'+k:'');if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);
+     if(e.getAttribute(a)!==v)e.setAttribute(a,v);
+   }
+   const route=location.pathname+' '+location.hash;
+   const accountRoute=/(?:^|\/|~)account(?:\/(?:settings|login|signin|sign-in))?\/?(?=$|[?#\s])/i.test(route);
+   const otherAccountRoute=/(?:^|\/|~)account\/(?:orders?|favorites|wishlist|subscription|addresses)(?:\/|$|[?#\s])/i.test(route);
+   if(!otherAccountRoute)for(const root of document.querySelectorAll('.ec-store')){
+     if(root.matches(blocked)||root.closest('.ecwid-productBrowser-OrdersPage')||root.querySelector('.grid-product,.ec-cart,.ecwid-productBrowser-OrdersPage'))continue;
+     const heading=[...root.querySelectorAll('h1,.ec-header-h1,[role="heading"][aria-level="1"]')].find(e=>visible(e)&&!e.closest('.ec-footer'));
+     if(/^(?:my favorites|favorites|track orders|my orders|order history)$/i.test(norm(heading?.textContent)))continue;
+     const official=root.matches(explicit)||root.closest('.ecwid-productBrowser-AccountSettingsPage')||root.querySelector('.ecwid-productBrowser-AccountSettingsPage');
+     const knownHeading=/^(?:my account|account settings|your account|sign in(?: to your account)?|log in(?: to your account)?|login)$/i.test(norm(heading?.textContent));
+     if(!official&&!(accountRoute&&knownHeading))continue;
+     mark(root);
+     // Style only a simple sign-in form after verifying its single email field and native submit.
+     const emails=[...root.querySelectorAll(emailSelector)].filter(e=>visible(e)&&!e.closest('.ec-footer'));
+     if(emails.length===1){
+       const email=emails[0];
+       const candidates=[];
+       for(let e=email.parentElement;e&&e!==root;e=e.parentElement){
+         if(e.contains(heading)||e.querySelector('.ec-footer,.grid-product,iframe'))break;
+         const fields=[...e.querySelectorAll("input:not([type='hidden']),textarea,select")].filter(visible);
+         if(fields.some(f=>f!==email&&!f.matches("input[type='password'],input[type='checkbox']")))break;
+         const controls=[...e.querySelectorAll("button,input[type='submit'],[role='button']")].filter(c=>visible(c)&&(loginCopy.test(norm(c.textContent||c.value||c.getAttribute('aria-label')))||c.matches("button[type='submit'],input[type='submit']")));
+         if(controls.length!==1)continue;
+         if(e.matches('form,.ec-sign-in,.ec-login,.ec-account__sign-in,.ec-account__login')||e.querySelector('form'))candidates.push({panel:e,submit:controls[0]});
+       }
+       const found=candidates[0];
+       if(found&&(knownHeading||loginCopy.test(norm(found.submit.textContent||found.submit.value)))){mark(found.panel,'panel');mark(found.submit,'submit');}
+     }
+     // Only known account-specific native section containers; no DOM relocation.
+     for(const e of root.querySelectorAll('.ec-account__settings,.ec-account__profile,.ec-account__addresses,.ec-account__section,.ec-account-settings__section')){
+       if(visible(e)&&!e.contains(heading)&&!e.querySelector('.ec-footer,.grid-product,iframe')&&!e.closest('[data-magma-account62-panel]'))mark(e,'section');
+     }
+     for(const link of root.querySelectorAll('.ec-footer a:is(.footer__link--all-products,.footer__link--my-account,.footer__link--track-order,.footer__link--favorites,.footer__link--shopping-cart)')){
+       if(link.children.length===1&&link.firstElementChild.matches('.svg-icon')){
+         const label=norm([...link.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(' '));
+         if(label)mark(link,'label',label);
+       }
+     }
+   }
+   for(const [e,attrs] of marked)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
+   marked=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){
+   if(disposed)return;
+   observer=new MutationObserver(schedule);
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-label']});
+   window.addEventListener('hashchange',schedule);window.addEventListener('popstate',schedule);window.addEventListener('pageshow',schedule);schedule();
+ }
+ window[key]={version:'account-v1.0',diagnostics:()=>({pages:document.querySelectorAll('['+prefix+']').length,panels:document.querySelectorAll('['+prefix+'-panel]').length,sections:document.querySelectorAll('['+prefix+'-section]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('hashchange',schedule);window.removeEventListener('popstate',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
