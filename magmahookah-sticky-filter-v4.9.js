@@ -5162,7 +5162,7 @@ function productLink(candidate,id){
      const copyMap=new Map([
        ['account','My Account'],['orders','Order History'],
        ['sign in','Sign In'],['shopping cart','Shopping Cart'],
-       ['guest account','Welcome to MAGMA'],['you are not signed in','Sign in or create an account.'],['not signed in','Sign in or create an account.'],
+       ['guest account','Welcome to MAGMA'],['you are not signed in','Manage your orders and saved items in one place.'],['not signed in','Manage your orders and saved items in one place.'],['sign in or create an account.','Manage your orders and saved items in one place.'],
        ['your shopping cart is empty','Your cart is empty.'],
        ['you haven’t favorited anything yet','No saved items yet.'],
        ["you haven't favorited anything yet",'No saved items yet.'],
@@ -5176,7 +5176,7 @@ function productLink(candidate,id){
        ['view details','View Details'],['total','Order Total'],
        ['have questions? contact us','Order Support'],['need help with your order?','Order Support']
      ]);
-     const muted=new Set(['sign in or create an account.','not signed in','your cart is empty.','no saved items yet.','no products awaiting review.','sign in to view your orders and manage your account.','switch accounts?']);
+     const muted=new Set(['manage your orders and saved items in one place.','sign in or create an account.','not signed in','your cart is empty.','no saved items yet.','no products awaiting review.','sign in to view your orders and manage your account.','switch accounts?']);
      for(const panel of [left,right].filter(Boolean)){
        const walker=document.createTreeWalker(panel,NodeFilter.SHOW_TEXT);
        const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
@@ -5440,7 +5440,7 @@ function productLink(candidate,id){
      let p=profileText.parentElement;
      for(let i=0;p&&p!==left&&i<5;i++,p=p.parentElement){
       if(p.querySelector('['+old+'-heading],['+old+'-side-section]')||norm(p.textContent).length>200)break;
-      if(guest?/(?:not signed in|sign in or create an account)/i.test(norm(p.textContent)):/\bedit\b/i.test(norm(p.textContent)))profile=p;
+      if(guest?/(?:not signed in|sign in or create an account|manage your orders and saved items)/i.test(norm(p.textContent)):/\bedit\b/i.test(norm(p.textContent)))profile=p;
      }
     }
     if(profile){mark(profile,'profile');if(profileText)mark(profileText,'identity-text');
@@ -5451,7 +5451,7 @@ function productLink(candidate,id){
     }
     if(guest){
      const title=exact(left,/^(?:guest account|welcome|welcome to magma)$/i)[0];if(title)mark(title,'welcome');
-     if(profile){for(const e of exact(profile,/^(?:not signed in|sign in or create an account\.)$/i))mark(e,'guest-status');for(const e of exact(profile,/^sign in$/i))mark(action(e,profile,/^sign in$/i),'guest-link');}
+     if(profile){for(const e of exact(profile,/^(?:not signed in|sign in or create an account\.|manage your orders and saved items in one place\.)$/i))mark(e,'guest-status');for(const e of exact(profile,/^sign in$/i))mark(action(e,profile,/^sign in$/i),'guest-link');}
      for(const sec of left.querySelectorAll('['+old+'-side-section],['+prefix+'-guest-reviews]'))if(sec.hasAttribute(prefix+'-guest-reviews')||/^reviews$/i.test(norm(sec.querySelector('['+old+'-section-heading]')?.textContent)))mark(sec,'guest-reviews');}
     else if(profile){
      let rec=proxies.get(left);
@@ -5525,5 +5525,111 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',prev+'-profile']});window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();}
  window[key]={version:'account-v1.8',diagnostics:()=>({layouts:document.querySelectorAll('['+prefix+'-layout]').length,icons:document.querySelectorAll('['+prefix+'-icon]').length,actions:document.querySelectorAll('['+prefix+'-action]').length,actionRows:document.querySelectorAll('['+prefix+'-actions]').length,signOut:proxies.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of proxies.values())rec.button.remove();marks.clear();proxies.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA Account V1.9 — native identity, registration and support UI; anchored order menu. */
+(function magmaAccount19(){
+ 'use strict';
+ const key='__magmaAccount19';if(window[key])return;
+ const q='data-magma-account19-',old='data-magma-account63',v='data-magma-account17';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const controls='a,button,[role="button"],[tabindex]';
+ const own='['+q+'owned]';
+ let marks=new Map(),extras=new Map(),observer,frame=0,disposed=false,lastTrigger=null;
+ function textNodes(scope,rx){return [...scope.querySelectorAll('div,span,p,strong,b,a,button,label,h1,h2,h3,h4')].filter(e=>!e.closest(own)&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
+ function leaf(scope,rx){return textNodes(scope,rx).find(e=>visible(e)||e.hasAttribute(q+'native-contact')||e.hasAttribute(q+'redundant'));}
+ function control(e,scope){const c=e?.closest(controls);return c&&scope.contains(c)?c:e;}
+ function render(){
+  frame=0;if(disposed)return;const wanted=new Map(),keep=new Set();
+  function mark(e,k,val=''){if(!e)return;const a=q+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==val)e.setAttribute(a,val);}
+  function extra(anchor,k,create){let rec=extras.get(anchor);if(rec&&rec.k!==k){rec.el.remove();extras.delete(anchor);rec=null;}if(!rec){const el=create();el.setAttribute(q+'owned','');rec={el,k};extras.set(anchor,rec);}keep.add(anchor);if(rec.el.parentElement!==anchor.parentElement||rec.el.previousElementSibling!==anchor)anchor.after(rec.el);return rec.el;}
+  const orderRoots=[];
+  for(const root of document.querySelectorAll('.ec-store['+old+']')){
+   const guest=root.getAttribute(old)==='guest',left=root.querySelector('['+old+'-left]'),right=root.querySelector('['+old+'-right]');
+   if(left){
+    const title=guest?leaf(left,/^welcome to magma$/i):leaf(left,/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    const profile=left.querySelector('['+v+'-profile]')||left.querySelector('[data-magma-account16-profile]');
+    if(profile)mark(profile,'profile');
+    if(title&&profile){
+     // The original icon may be a CSS-bordered wrapper, not an SVG stroke.
+     const svgs=[...left.querySelectorAll('svg,.svg-icon')].filter(e=>!e.closest('['+old+'-side-section],.ec-breadcrumbs,.breadcrumbs,button,a,'+own)&&visible(e));
+     const icon=svgs.find(e=>profile.contains(e))||svgs.find(e=>{const a=e.getBoundingClientRect(),b=title.getBoundingClientRect();return Math.abs(a.top-b.top)<100&&a.width>=15&&a.width<=80;});
+     if(icon){let wrap=icon;for(let p=icon.parentElement;p&&p!==profile&&p!==left;p=p.parentElement){if(norm(p.textContent)||p.querySelector('button,a,input')||p.getBoundingClientRect().width>80)break;wrap=p;}mark(wrap,'avatar');}
+    }
+    if(guest&&right){
+     const status=leaf(left,/^(?:manage your orders and saved items in one place\.|sign in or create an account\.)$/i);
+     const create=control(leaf(right,/^create (?:an|new) account$/i),right);
+     const redundant=leaf(left,/^sign in$/i);
+     if(create&&create.isConnected&&status){
+      if(redundant){const c=control(redundant,left);if(c&&c!==status)mark(c,'redundant');}
+      const el=extra(status,'register',()=>{const box=document.createElement('div');box.setAttribute(q+'register','');const txt=document.createElement('span');txt.textContent='New to MAGMA? ';const btn=document.createElement('button');btn.type='button';btn.textContent='Create an account';box.append(txt,btn);return box;});
+      const btn=el.querySelector('button');btn.onclick=()=>{if(create.isConnected&&!create.matches(':disabled,[aria-disabled="true"]'))create.click();};
+      mark(status,'welcome-copy');
+     }
+     if(title)mark(title,'welcome-title');
+     if(profile){let e=profile.parentElement;for(let n=0;e&&e!==left&&n<3;n++,e=e.parentElement){if(e.querySelector('['+old+'-heading],['+old+'-side-section]'))break;mark(e,'guest-wrap');}}
+    }
+    if(!guest){
+     const section=[...left.querySelectorAll('['+old+'-side-section]')].find(e=>/^favorites$/i.test(norm(e.querySelector('['+old+'-section-heading]')?.textContent)));
+     if(section){
+      mark(section,'favorites');
+      const imgs=[...section.querySelectorAll('img')].filter(visible);
+      for(const img of imgs){mark(img,'thumb');let p=img.parentElement;for(let n=0;p&&p!==section&&n<4;n++,p=p.parentElement){if(p.querySelectorAll('img').length!==1||norm(p.textContent).length>5)break;mark(p,'thumb-wrap');}}
+      const count=leaf(section,/^\d+\s+items?$/i),link=leaf(section,/^view favorites$/i);if(count)mark(count,'fav-count');if(link)mark(control(link,section),'fav-link');
+     }
+     if(profile){
+      const name=[...profile.querySelectorAll('strong,b,div,span')].find(e=>visible(e)&&!e.children.length&&norm(e.textContent).length>1&&norm(e.textContent).length<80&&!/@|^edit$|sign out/i.test(norm(e.textContent)));if(name)mark(name,'name');
+      const proxy=left.querySelector('['+v+'-proxy]');if(proxy)mark(proxy,'signout');
+     }
+    }
+   }
+   if(!right||guest)continue;orderRoots.push(right);
+   const support=right.querySelector('[data-magma-account16-support],[data-magma-account17-support]');
+   const heading=support?.querySelector('[data-magma-account16-support-title],[data-magma-account17-help-title]')||leaf(right,/^order support$/i);
+   if(heading&&support){
+    // Read native contact values; leave native rows in place as a fallback.
+    const phoneRx=/^Phone:\s*(\+?[\d\s().-]{7,30})$/i,emailRx=/^Email:\s*([^\s@]+@[^\s@]+\.[^\s@]+)$/i;
+    const phone=leaf(support,phoneRx),email=leaf(support,emailRx);
+    if(phone&&email&&phone!==email&&!phone.contains(email)&&!email.contains(phone)){
+     const number=norm(phone.textContent).match(phoneRx)[1],address=norm(email.textContent).match(emailRx)[1];
+     const el=extra(heading,'support',()=>{const box=document.createElement('div');box.setAttribute(q+'contacts','');const intro=document.createElement('p');intro.textContent='Our team is here to help with your order.';const tel=document.createElement('a');tel.setAttribute(q+'contact','phone');const mail=document.createElement('a');mail.setAttribute(q+'contact','email');box.append(intro,tel,mail);return box;});
+     const tel=el.querySelector('['+q+'contact="phone"]'),mail=el.querySelector('['+q+'contact="email"]');
+     const href='tel:'+number.replace(/[^\d+]/g,'');if(tel.getAttribute('href')!==href)tel.setAttribute('href',href);if(tel.textContent!==number)tel.textContent=number;
+     if(mail.getAttribute('href')!=='mailto:'+address)mail.setAttribute('href','mailto:'+address);if(mail.textContent!==address)mail.textContent=address;
+     mark(phone,'native-contact');mark(email,'native-contact');mark(heading,'support-title');mark(support,'support');
+    }
+   }
+   for(const e of right.querySelectorAll('[data-magma-account16-pickup],[data-magma-account17-pickup]'))mark(e,'pickup');
+  }
+  // Position the actual native popup, never recreate or intercept its menu actions.
+  if(orderRoots.length){
+   const triggers=orderRoots.flatMap(r=>[...r.querySelectorAll('[data-magma-account17-action="more"]')]).filter(visible);
+   for(const item of document.querySelectorAll('[data-magma-account16-menu-item]')){
+    if(!visible(item)||!/^print order$/i.test(norm(item.textContent)))continue;
+    let menu=item.closest('[data-magma-account16-menu]');
+    if(!menu||triggers.some(t=>menu.contains(t))) {
+     menu=null;for(let p=item.parentElement,n=0;p&&p!==document.body&&n<5;n++,p=p.parentElement){if(triggers.some(t=>p.contains(t)))break;if(/absolute|fixed/.test(getComputedStyle(p).position)||p.matches('[role="menu"],[class*="dropdown__menu"],[class*="dropdown__content"],[class*="popover__content"]')){menu=p;break;}}
+    }
+    if(!menu)continue;
+    const rect=menu.getBoundingClientRect();
+    const trigger=triggers.includes(lastTrigger)?lastTrigger:triggers.find(t=>t.getAttribute('aria-expanded')==='true')||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
+    if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
+    // Fixed coordinates with measured correction for transformed containing blocks.
+    const tr=trigger.getBoundingClientRect(),mr=menu.getBoundingClientRect(),top=tr.bottom+5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
+    const st=getComputedStyle(menu),cx=parseFloat(st.left),cy=parseFloat(st.top);
+    const x=(Number.isFinite(cx)?cx:0)+left-mr.left,y=(Number.isFinite(cy)?cy:0)+top-mr.top;
+    if(Math.abs(mr.left-left)>0.5||!menu.style.getPropertyValue('--magma-popup-x'))menu.style.setProperty('--magma-popup-x',x+'px');
+    if(Math.abs(mr.top-top)>0.5||!menu.style.getPropertyValue('--magma-popup-y'))menu.style.setProperty('--magma-popup-y',y+'px');
+   }
+  }
+  for(const [anchor,rec] of extras)if(!keep.has(anchor)){rec.el.remove();extras.delete(anchor);}
+  for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a)){e.removeAttribute(a);if(a===q+'popup'){e.style.removeProperty('--magma-popup-x');e.style.removeProperty('--magma-popup-y');}}marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function click(e){const t=e.target?.closest?.('[data-magma-account17-action="more"]');if(t)lastTrigger=t;schedule();}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',v+'-profile','data-magma-account16-menu','data-magma-account16-menu-item']});document.addEventListener('click',click,true);window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);schedule();}
+ window[key]={version:'account-v1.9',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
