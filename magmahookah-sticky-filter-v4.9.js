@@ -5313,3 +5313,92 @@ function productLink(candidate,id){
  window[key]={version:'mobile-account-utility-v1.5',diagnostics:()=>({mobile:mobile.matches,shortcuts:document.querySelectorAll('['+prefix+'-shortcut]').length,accountPanels:document.querySelectorAll('[data-magma-account63-left],[data-magma-account63-right]').length,emailCopy:document.querySelectorAll('['+prefix+'-email-copy]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA Account V1.6 — verified native groups, actions and popup presentation only. */
+(function magmaAccount16(){
+ 'use strict';
+ const key='__magmaAccount16';if(window[key])return;
+ const prefix='data-magma-account16',old='data-magma-account63';
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const controls='button,a,[role="button"],[role="menuitem"]';
+ let marks=new Map(),observer,frame=0,disposed=false;
+ function leaf(scope,rx){return [...scope.querySelectorAll('h1,h2,h3,h4,p,span,div,strong,b,small')].find(e=>visible(e)&&rx.test(norm(e.textContent))&&![...e.children].some(c=>rx.test(norm(c.textContent))));}
+ function common(nodes,stop){if(nodes.length<2)return null;let p=nodes[0].parentElement;while(p&&p!==stop&&!nodes.every(n=>p.contains(n)))p=p.parentElement;return p&&p!==stop?p:null;}
+ function render(){
+  frame=0;if(disposed)return;const wanted=new Map();
+  function mark(e,k,v=''){if(!e)return;const a=prefix+'-'+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==v)e.setAttribute(a,v);}
+  function textChange(scope,from,to){const w=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,e=n.parentElement;if(e&&!e.closest('script,style,input,textarea,select,option,[contenteditable],.ec-footer,.ec-breadcrumbs,.breadcrumbs')&&norm(n.nodeValue)===from)n.nodeValue=n.nodeValue.replace(n.nodeValue.trim(),to);}}
+  let hasOrders=false;
+  for(const root of document.querySelectorAll('.ec-store['+old+']')){
+   const left=root.querySelector('['+old+'-left]'),right=root.querySelector('['+old+'-right]');
+   if(left){
+    const profile=leaf(left,/^guest account$/i)||left.querySelector('['+old+'-profile-email]');
+    if(profile){let p=profile.parentElement;while(p&&p!==left&&!p.querySelector(controls)&&!p.querySelector('svg'))p=p.parentElement;if(p&&p!==left&&!p.querySelector('['+old+'-side-section],['+old+'-heading]')&&norm(p.textContent).length<220)mark(p,'profile');}
+    const sections=[...left.querySelectorAll('['+old+'-side-section]')];
+    for(const section of sections){
+     if(!visible(section))continue;const h=section.querySelector('['+old+'-section-heading]');
+     if(h)mark(section,'section',norm(h.textContent).toLowerCase());
+    }
+    textChange(left,'Your cart is empty.','Your cart is currently empty.');
+    textChange(left,'No saved items yet.','No saved items yet.');
+    textChange(left,'No products awaiting review.','No reviews pending.');
+    for(const e of left.querySelectorAll('a,span,div')){
+     if(e.children.length||!visible(e))continue;
+     const m=norm(e.textContent).match(/^Published\s*\((\d+)\)$/i);
+     if(m&&e.childNodes.length===1&&e.firstChild.nodeType===3)e.firstChild.nodeValue=m[1]+' published review'+(m[1]==='1'?'':'s');
+    }
+   }
+   if(!right)continue;
+   const guest=root.getAttribute(old)==='guest';
+   if(guest){
+    textChange(right,'Sign in to view your orders and manage your account.','Access your orders and manage your account.');
+    for(const e of right.querySelectorAll('p,div,span'))if(!e.children.length&&norm(e.textContent)==='Access your orders and manage your account.')mark(e,'intro');
+    const auth=[...right.querySelectorAll(controls)].filter(e=>visible(e)&&/^(forgot (?:your )?password\?|create (?:new|an) account)$/i.test(norm(e.textContent)));
+    const row=common(auth,right);
+    if(row&&!row.querySelector('input,select,textarea')&&[...row.querySelectorAll(controls)].filter(visible).every(e=>auth.includes(e)))mark(row,'auth-row');
+    continue;
+   }
+   hasOrders=true;
+   const buttons=[...right.querySelectorAll(controls)].filter(e=>visible(e)&&/^(buy again|more actions|view details)$/i.test(norm(e.textContent)));
+   for(const b of buttons)mark(b,'action',norm(b.textContent).toLowerCase().replace(/\s+/g,'-'));
+   const buys=buttons.filter(e=>/^buy again$/i.test(norm(e.textContent))),mores=buttons.filter(e=>/^more actions$/i.test(norm(e.textContent)));
+   for(const buy of buys){
+    for(const more of mores){
+     const row=common([buy,more],right);
+     if(!row||row.querySelector('img,input,textarea')||norm(row.textContent).length>130||[...row.querySelectorAll(controls)].filter(visible).some(e=>!([buy,more].includes(e)||buy.contains(e)||more.contains(e)||/print order/i.test(norm(e.textContent)))))continue;
+     const branch=e=>{while(e.parentElement&&e.parentElement!==row)e=e.parentElement;return e;};
+     const a=branch(buy),b=branch(more);if(a!==b){mark(row,'actions');mark(a,'action-cell');mark(b,'action-cell');break;}
+    }
+   }
+   const pickup=leaf(right,/^store pickup$/i),loc=leaf(right,/^pickup location$/i),hours=leaf(right,/^store hours:?$/i),support=leaf(right,/^need help with your order\?$/i);
+   if(pickup)mark(pickup,'pickup-title');
+   if(loc)mark(loc,'detail-label');if(hours)mark(hours,'detail-label');
+   const details=common([pickup,loc,hours].filter(Boolean),right);
+   if(details&&!details.querySelector('img,input,button')&&!details.contains(support)&&!details.querySelector('['+old+'-order-heading]')&&norm(details.textContent).length<550)mark(details,'pickup');
+   if(support){mark(support,'support-title');let p=support.parentElement;while(p&&p!==right&&!/phone:|email:/i.test(norm(p.textContent)))p=p.parentElement;if(p&&p!==right&&!p.querySelector('img,['+old+'-order-heading]')&&!p.contains(pickup))mark(p,'support');}
+   for(const e of right.querySelectorAll('p,div,span')){
+    if(!visible(e)||e.children.length||e.closest(controls))continue;
+    if(/^(?:daily from )?\d{1,2}(?::\d{2})?\s*(?:AM|PM)\s*(?:to|–|-)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)$/i.test(norm(e.textContent)))mark(e,'hours');
+    if(/^(?:phone|email):\s*.+/i.test(norm(e.textContent)))mark(e,'contact');
+   }
+   for(const meta of right.querySelectorAll('['+old+'-order-meta]'))mark(meta,'order-meta');
+   for(const card of right.querySelectorAll('['+old+'-order]'))mark(card,'order-card');
+  }
+  if(hasOrders){
+   // Ecwid may portal its order action popup outside the store. Identify only the Print order menu.
+   for(const el of document.querySelectorAll('a,button,[role="menuitem"],li,div,span')){
+    if(!visible(el)||!/^print order$/i.test(norm(el.textContent))||[...el.children].some(c=>/^print order$/i.test(norm(c.textContent))))continue;
+    const item=el.closest('a,button,[role="menuitem"],li')||el;mark(item,'menu-item');
+    let menu=item.closest('[role="menu"],[class*="dropdown__menu"],[class*="dropdown__content"],[class*="popover__content"],[class*="popup__content"],[class*="context-menu"]');
+    if(!menu){let p=item.parentElement;for(let n=0;p&&n<4;n++,p=p.parentElement){if(p.matches('body,.ec-store')||p.hasAttribute(old+'-right')||p.querySelector('input,img')||norm(p.textContent).length>180)break;const st=getComputedStyle(p);if(/absolute|fixed/.test(st.position)||/dropdown|popover|popup|menu/i.test(String(p.className))){menu=p;break;}}}
+    if(menu&&!menu.matches('.ec-store,body')&&!menu.hasAttribute(old+'-right'))mark(menu,'menu');
+   }
+  }
+  for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);marks=wanted;
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right']});window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();}
+ window[key]={version:'account-v1.6',diagnostics:()=>({actions:document.querySelectorAll('['+prefix+'-action]').length,menus:document.querySelectorAll('['+prefix+'-menu]').length,sections:document.querySelectorAll('['+prefix+'-section]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);window.removeEventListener('resize',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);marks.clear();delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
