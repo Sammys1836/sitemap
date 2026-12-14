@@ -5560,15 +5560,28 @@ function productLink(candidate,id){
     }
     if(guest&&right){
      const status=leaf(left,/^(?:manage your orders and saved items in one place\.|sign in or create an account\.)$/i);
-     const create=control(leaf(right,/^create (?:an|new) account$/i),right);
+     const createLeaf=leaf(right,/^create (?:an|new) account$/i);
+     // Never select a generic focusable ancestor: it may be the sign-in form.
+     const create=createLeaf?.closest('a,button,[role="button"]')||createLeaf;
+     const registration=create&&right.contains(create)&&/^create (?:an|new) account$/i.test(norm(create.textContent))?create:null;
      const redundant=leaf(left,/^sign in$/i);
-     if(create&&create.isConnected&&status){
+     if(registration&&registration.isConnected&&status){
       if(redundant){const c=control(redundant,left);if(c&&c!==status)mark(c,'redundant');}
       const el=extra(status,'register',()=>{const box=document.createElement('div');box.setAttribute(q+'register','');const txt=document.createElement('span');txt.textContent='New to MAGMA? ';const btn=document.createElement('button');btn.type='button';btn.textContent='Create an account';box.append(txt,btn);return box;});
-      const btn=el.querySelector('button');btn.onclick=()=>{if(create.isConnected&&!create.matches(':disabled,[aria-disabled="true"]'))create.click();};
+      const btn=el.querySelector('button');
+      // The welcome block is inside a native clickable account/sign-in wrapper.
+      // Stop the original event before it bubbles into that wrapper.
+      btn.onclick=event=>{event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+       if(!registration.isConnected||registration.matches(':disabled,[aria-disabled="true"]'))return;
+       const target=createLeaf?.isConnected&&registration.contains(createLeaf)?createLeaf:registration;
+       target.click();
+      };
       mark(status,'welcome-copy');
      }
      if(title)mark(title,'welcome-title');
+     if(title){for(let e=title.parentElement;e&&e!==left;e=e.parentElement){if(e.querySelector('['+old+'-heading],['+old+'-side-section]'))break;mark(e,'welcome-path');}}
+     const accountHeading=left.querySelector('['+old+'-heading]');if(accountHeading){for(let e=accountHeading.parentElement;e&&e!==left;e=e.parentElement){if(e.contains(title)||e.querySelector('['+old+'-side-section]'))break;mark(e,'heading-path');}}
+     if(title){for(let e=title;e&&e!==left;e=e.parentElement){for(let sib=e.previousElementSibling;sib;sib=sib.previousElementSibling){if(norm(sib.textContent)||sib.querySelector('img,svg,input,button,a')||sib.matches('img,svg,input,button,a'))break;mark(sib,'guest-spacer');}}}
      if(profile){let e=profile.parentElement;for(let n=0;e&&e!==left&&n<3;n++,e=e.parentElement){if(e.querySelector('['+old+'-heading],['+old+'-side-section]'))break;mark(e,'guest-wrap');}}
     }
     if(!guest){
@@ -5606,6 +5619,17 @@ function productLink(candidate,id){
   // Position the actual native popup, never recreate or intercept its menu actions.
   if(orderRoots.length){
    const triggers=orderRoots.flatMap(r=>[...r.querySelectorAll('[data-magma-account17-action="more"]')]).filter(visible);
+   for(const trigger of triggers){
+    const cell=trigger.closest('[data-magma-account17-action-cell]')||trigger.parentElement;
+    if(!cell||!orderRoots.some(r=>r.contains(cell))||cell.querySelector('[data-magma-account17-action="buy"]'))continue;
+    mark(cell,'more-cell');
+    for(const icon of cell.querySelectorAll('svg,.svg-icon,[class*="arrow"],[class*="chevron"]')){
+     if(icon.closest('[data-magma-account16-menu],[data-magma-account19-popup]')||icon.contains(trigger)||!visible(icon))continue;
+     if(icon.closest('svg')&&icon.tagName.toLowerCase()!=='svg')continue;
+     const wrapper=icon.closest('.svg-icon')||icon;
+     if(!wrapper.closest('[data-magma-account16-menu]'))mark(wrapper,'more-arrow');
+    }
+   }
    for(const item of document.querySelectorAll('[data-magma-account16-menu-item]')){
     if(!visible(item)||!/^print order$/i.test(norm(item.textContent)))continue;
     let menu=item.closest('[data-magma-account16-menu]');
@@ -5617,7 +5641,10 @@ function productLink(candidate,id){
     const trigger=triggers.includes(lastTrigger)?lastTrigger:triggers.find(t=>t.getAttribute('aria-expanded')==='true')||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
     if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
     // Fixed coordinates with measured correction for transformed containing blocks.
-    const tr=trigger.getBoundingClientRect(),mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
+    const tr=trigger.getBoundingClientRect();
+    const mobile=matchMedia('(max-width:767.98px)').matches;
+    if(mobile){const width=Math.min(Math.max(tr.width,104),innerWidth-16);const value=width+'px';if(menu.style.getPropertyValue('--magma-popup-width')!==value)menu.style.setProperty('--magma-popup-width',value);}else menu.style.removeProperty('--magma-popup-width');
+    const mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
     const st=getComputedStyle(menu),cx=parseFloat(st.left),cy=parseFloat(st.top);
     const x=(Number.isFinite(cx)?cx:0)+left-mr.left,y=(Number.isFinite(cy)?cy:0)+top-mr.top;
     if(Math.abs(mr.left-left)>0.5||!menu.style.getPropertyValue('--magma-popup-x'))menu.style.setProperty('--magma-popup-x',x+'px');
@@ -5625,11 +5652,11 @@ function productLink(candidate,id){
    }
   }
   for(const [anchor,rec] of extras)if(!keep.has(anchor)){rec.el.remove();extras.delete(anchor);}
-  for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a)){e.removeAttribute(a);if(a===q+'popup'){e.style.removeProperty('--magma-popup-x');e.style.removeProperty('--magma-popup-y');}}marks=wanted;
+  for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a)){e.removeAttribute(a);if(a===q+'popup'){e.style.removeProperty('--magma-popup-x');e.style.removeProperty('--magma-popup-y');e.style.removeProperty('--magma-popup-width');}}marks=wanted;
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function click(e){const t=e.target?.closest?.('[data-magma-account17-action="more"]');if(t)lastTrigger=t;schedule();}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',v+'-profile','data-magma-account16-menu','data-magma-account16-menu-item']});document.addEventListener('click',click,true);window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);schedule();}
- window[key]={version:'account-v1.9',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
+ window[key]={version:'account-v1.10',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
