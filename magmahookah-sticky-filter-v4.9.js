@@ -5341,7 +5341,6 @@ function productLink(candidate,id){
      if(h)mark(section,'section',norm(h.textContent).toLowerCase());
     }
     textChange(left,'Your cart is empty.','Your cart is currently empty.');
-    textChange(left,'No saved items yet.','No saved items yet.');
     textChange(left,'No products awaiting review.','No reviews pending.');
     for(const e of left.querySelectorAll('a,span,div')){
      if(e.children.length||!visible(e))continue;
