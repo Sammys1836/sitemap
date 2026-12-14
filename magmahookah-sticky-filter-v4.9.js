@@ -985,7 +985,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.0';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -4865,5 +4865,88 @@ function productLink(candidate,id){
    desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
  window[key]={version:'full-order-v2.4-mobile-independent',diagnostics:()=>({desktop:desktop.matches,rows:document.querySelectorAll('[data-magma-desktop-order-row]').length,expanded:document.querySelectorAll('[data-magma-desktop-order-expanded]').length,removeControls:document.querySelectorAll('[data-magma-desktop-remove-control]').length,expansionAttempts:clicks,fallbacks:fallbacks.size,mobilePanels:mobileHidden.size,cssVersion:getComputedStyle(document.documentElement).getPropertyValue('--magma-mobile-review-version').trim()}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const header of headers.values())header.remove();headers.clear();for(const saved of fallbacks.values())saved.panel.remove();fallbacks.clear();for(const list of mobileHidden.keys())restoreMobileHidden(list);if(retry)clearTimeout(retry);delete window[key];}};
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA Stage 6.1 desktop Favorites. Scope by verified page heading.
+ * Preserve native saved state, links, product card layout and empty-state actions.
+ */
+(function magmaFavorites61(){
+ 'use strict';
+ const key='__magmaFavorites61';if(window[key])return;
+ const desktop=matchMedia('(min-width:768px)');
+ const prefix='data-magma-favorites61';
+ const classes=['footer__link--all-products','footer__link--my-account','footer__link--track-order','footer__link--favorites','footer__link--shopping-cart'];
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+ const emptyRx=/^(?:your favorites(?: list)? (?:is|are) empty|you (?:have|haven't got) no (?:favorite|saved) (?:products|items)(?: yet)?|you (?:have not|haven't) (?:added|saved) any (?:products|items)(?: to (?:your )?favorites)?(?: yet)?|no (?:favorite|saved) (?:products|items)(?: yet)?|there are no (?:favorite|saved) (?:products|items)(?: yet)?|you don't have any (?:favorite|saved) (?:products|items)(?: yet)?)[.!]?$/i;
+ let marked=new Map(),counts=new Map(),frame=0,observer,disposed=false;
+ function render(){
+   frame=0;if(disposed)return;
+   const wanted=new Map(),wantedCounts=new Set();
+   function mark(e,k='',v=''){
+     if(!e)return;
+     const a=prefix+(k?'-'+k:'');if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);
+     if(e.getAttribute(a)!==v)e.setAttribute(a,v);
+   }
+   if(desktop.matches)for(const root of document.querySelectorAll('.ec-store')){
+     if(root.matches('.ec-store__product-page,.ec-store__cart-page,.ec-store__checkout-page,.ec-store__category-page,.ec-store__search-page'))continue;
+     const heading=[...root.querySelectorAll('h1,.ec-header-h1,[role="heading"][aria-level="1"]')].find(e=>visible(e)&&/^my favorites$/i.test(norm(e.textContent))&&!e.closest('.grid-product,.ec-footer'));
+     if(!heading)continue;
+     mark(root);
+     for(const card of root.querySelectorAll('.grid-product')){
+       for(const control of card.querySelectorAll('button,a,[role="button"]')){
+         const t=norm(control.textContent),label=norm(control.getAttribute('aria-label'));
+         if(visible(control)&&(/^(favorited|saved|remove from favorites?)$/i.test(t)||(!t&&/^remove from favorites?$/i.test(label))))mark(control,'saved');
+       }
+     }
+     let count=null;
+     for(const footer of root.querySelectorAll('.ec-footer')){
+       const links=classes.map(c=>[...footer.querySelectorAll('a.'+c)].filter(visible));
+       const fav=links[3][0],match=norm(fav?.textContent).match(/^favorites\s*\((\d+)\)$/i);
+       if(match)count=Number(match[1]);
+       // Only style the known five-link native layout, preserving link targets.
+       if(links.some(l=>l.length!==1)||!footer.querySelector(':scope > .ec-footer__row')||!links.every(l=>l[0].closest('.ec-footer__cell')?.parentElement?.matches('.ec-footer__row')))continue;
+       const cells=[...footer.querySelectorAll(':scope > .ec-footer__row > .ec-footer__cell')].filter(visible);
+       if(cells.length!==5||new Set(links.map(l=>l[0].closest('.ec-footer__cell'))).size!==5)continue;
+       mark(footer,'nav');
+       for(const [link] of links){
+         mark(link,'link');
+         if(link.children.length===1&&link.firstElementChild.matches('.svg-icon')){
+           const raw=norm([...link.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(' '));
+           if(raw)mark(link,'text',raw);
+         }
+       }
+     }
+     if(!root.querySelector('.grid-product')){
+       const copy=[...root.querySelectorAll('p,h2,h3,div,span')].find(e=>!e.children.length&&visible(e)&&!e.closest('.ec-footer,button,a')&&emptyRx.test(norm(e.textContent)));
+       if(copy){
+         count=0;
+         let panel=copy.closest('.ec-empty,.ec-empty-page,.ec-empty-state,[class*="empty-state"],[class*="empty-page"]');
+         if(!panel||!root.contains(panel)||panel.contains(heading)||panel.querySelector('.ec-footer,.grid-product,form,input,iframe'))panel=copy.parentElement;
+         if(panel&&panel!==root&&!panel.contains(heading)&&!panel.querySelector('.ec-footer,.grid-product,form,input,iframe')&&norm(panel.textContent).length<400){
+           mark(panel,'empty');mark(copy,'empty-copy');
+           const svg=panel.querySelector('svg');if(svg&&!svg.closest('a,button,[role="button"]'))mark(svg,'empty-icon');
+         }
+       }
+     }
+     // Use the native Favorites count, never guess the number from a partial grid.
+     if(Number.isSafeInteger(count)&&count>=0){
+       wantedCounts.add(root);
+       let node=counts.get(root);
+       if(!node||node.parentElement!==heading.parentElement||node.previousElementSibling!==heading){
+         node?.remove();node=document.createElement('div');node.setAttribute(prefix+'-count','');node.setAttribute('aria-live','polite');heading.after(node);counts.set(root,node);
+       }
+       const label=count+' saved product'+(count===1?'':'s');
+       if(node.textContent!==label)node.textContent=label;
+     }
+   }
+   for(const [e,attrs] of marked)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);
+   marked=wanted;
+   for(const [root,node] of counts)if(!wantedCounts.has(root)){node.remove();counts.delete(root);}
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){if(disposed)return;observer=new MutationObserver(()=>{if(desktop.matches||marked.size)schedule();});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label','hidden']});desktop.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ window[key]={version:'favorites-desktop-v1.0',diagnostics:()=>({desktop:desktop.matches,pages:document.querySelectorAll('['+prefix+']').length,buttons:document.querySelectorAll('['+prefix+'-saved]').length,nav:document.querySelectorAll('['+prefix+'-nav]').length,counts:counts.size}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);desktop.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marked)for(const a of attrs)e.removeAttribute(a);marked.clear();for(const node of counts.values())node.remove();counts.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
