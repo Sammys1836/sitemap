@@ -985,7 +985,7 @@
 (function () {
   'use strict';
   var id = 'magma-external-css-diagnostic-v1';
-  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.2-account-v1.11';
+  var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.2-account-v1.12';
   function load() {
     if (!document.head || document.getElementById(id)) return;
     var link = document.createElement('link');
@@ -5659,14 +5659,26 @@ function productLink(candidate,id){
     const rect=menu.getBoundingClientRect();
     const trigger=triggers.includes(lastTrigger)?lastTrigger:triggers.find(t=>t.getAttribute('aria-expanded')==='true')||triggers.find(t=>t.contains(menu))||triggers.slice().sort((a,b)=>Math.abs(a.getBoundingClientRect().bottom-rect.top)-Math.abs(b.getBoundingClientRect().bottom-rect.top))[0];
     if(!trigger)continue;mark(menu,'popup');mark(item,'popup-item');
-    // Fixed coordinates with measured correction for transformed containing blocks.
+    // Align the actual rendered border boxes, including scaled or translated containing blocks.
     const tr=trigger.getBoundingClientRect();
     const width=Math.min(tr.width,innerWidth-16);const value=width+'px';if(menu.style.getPropertyValue('--magma-popup-width')!==value)menu.style.setProperty('--magma-popup-width',value);
-    const mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5,left=Math.max(8,Math.min(tr.left,innerWidth-mr.width-8));
-    const st=getComputedStyle(menu),cx=parseFloat(st.left),cy=parseFloat(st.top);
-    const x=(Number.isFinite(cx)?cx:0)+left-mr.left,y=(Number.isFinite(cy)?cy:0)+top-mr.top;
-    if(Math.abs(mr.left-left)>0.5||!menu.style.getPropertyValue('--magma-popup-x'))menu.style.setProperty('--magma-popup-x',x+'px');
-    if(Math.abs(mr.top-top)>0.5||!menu.style.getPropertyValue('--magma-popup-y'))menu.style.setProperty('--magma-popup-y',y+'px');
+    const mr=menu.getBoundingClientRect(),top=tr.bottom+mr.height+5<=innerHeight-8||tr.top-mr.height-5<8?tr.bottom+5:tr.top-mr.height-5;
+    const left=tr.left>=0&&tr.left+mr.width<=innerWidth?tr.left:Math.max(0,Math.min(tr.left,innerWidth-mr.width));
+    const setPosition=(x,y)=>{menu.style.setProperty('--magma-popup-x',x+'px');menu.style.setProperty('--magma-popup-y',y+'px');};
+    if(Math.abs(mr.left-left)>0.35||Math.abs(mr.top-top)>0.35||!menu.style.getPropertyValue('--magma-popup-x')||!menu.style.getPropertyValue('--magma-popup-y')){
+      const st=getComputedStyle(menu),x=parseFloat(st.left)||0,y=parseFloat(st.top)||0;
+      setPosition(x,y);const p=menu.getBoundingClientRect();
+      const step=32;setPosition(x+step,y);const px=menu.getBoundingClientRect();
+      setPosition(x,y+step);const py=menu.getBoundingClientRect();
+      const a=(px.left-p.left)/step,b=(py.left-p.left)/step,c=(px.top-p.top)/step,d=(py.top-p.top)/step,det=a*d-b*c;
+      const dx=left-p.left,dy=top-p.top;
+      let nx=x+(Math.abs(det)>0.0001?(d*dx-b*dy)/det:dx),ny=y+(Math.abs(det)>0.0001?(a*dy-c*dx)/det:dy);
+      setPosition(nx,ny);
+      const actual=menu.getBoundingClientRect(),ex=left-actual.left,ey=top-actual.top;
+      if(Math.abs(det)>0.0001&&(Math.abs(ex)>0.35||Math.abs(ey)>0.35)){
+        nx+=(d*ex-b*ey)/det;ny+=(a*ey-c*ex)/det;setPosition(nx,ny);
+      }
+    }
    }
   }
   for(const [anchor,rec] of extras)if(!keep.has(anchor)){rec.el.remove();extras.delete(anchor);}
@@ -5675,6 +5687,6 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function click(e){const t=e.target?.closest?.('[data-magma-account19-trigger]')||e.target?.closest?.('[data-magma-account17-action="more"],[data-magma-account16-action="more-actions"]');if(t)lastTrigger=t;schedule();}
  function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-expanded',old,old+'-left',old+'-right',v+'-profile','data-magma-account16-menu','data-magma-account16-menu-item']});document.addEventListener('click',click,true);window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);schedule();}
- window[key]={version:'account-v1.11',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
+ window[key]={version:'account-v1.12',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
