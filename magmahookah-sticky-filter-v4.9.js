@@ -6162,3 +6162,79 @@ function productLink(candidate,id){
  window[key]={version:'1.1',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA payment choice V1.2 — compact Debit / Credit Card, red selection indicator.
+ * Native selection, labels, focus and payment submission are retained.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaDebitChoiceV12',id='magma-debit-choice-v12';
+ if(window[key])return;
+ const scope='.ec-store.ec-store__checkout-page .ec-cart';
+ const q='data-magma-debit-v12-';
+ const clean=e=>(e?.textContent||'').replace(/\s+/g,' ').trim();
+ let marks=new Map(),frame=0;
+ function render(){
+  frame=0;const next=new Map();
+  function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
+  for(const row of document.querySelectorAll(scope+' [data-magma-pay-theme-option]')){
+   if(!/^debit\s*\/\s*credit card$/i.test(clean(row)))continue;
+   const input=row.querySelector('input[type="radio"]');
+   const role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
+   if(!input&&!role)continue;
+   mark(row,'card');
+   for(const e of row.querySelectorAll('[data-magma-finish-inner-choice]')){
+    if(e.matches('input,svg,[class*="radio-view"],[class*="radio-icon"]'))continue;
+    if(e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))continue;
+    if(/^debit\s*\/\s*credit card$/i.test(clean(e)))mark(e,'inner');
+   }
+   const label=Array.from(row.querySelectorAll('span,div,label,strong,b,p')).find(e=>/^debit\s*\/\s*credit card$/i.test(clean(e))&&!Array.from(e.children).some(c=>/^debit\s*\/\s*credit card$/i.test(clean(c)))&&!e.querySelector('input,[role="radio"],svg'));
+   if(label)mark(label,'label');
+   // Repaint only a recognizable, small native indicator, not its label or hit area.
+   const views=Array.from(row.querySelectorAll('.form-control__radio-view,.form-control__radio-icon,[class*="radio__icon"],[class*="radio__view"]')).filter(e=>{
+    const rect=e.getBoundingClientRect();
+    return !clean(e)&&!e.querySelector('input,button,a')&&!e.matches('input,svg')&&rect.width>=10&&rect.width<=40&&rect.height>=10&&rect.height<=40;
+   });
+   const view=views.find(e=>!views.some(p=>p!==e&&p.contains(e)));
+   if(view)mark(view,'indicator');
+   else if(input){
+    const st=getComputedStyle(input),rect=input.getBoundingClientRect();
+    if(Number(st.opacity)>.5&&st.visibility==='visible'&&st.clipPath==='none'&&rect.width>=10&&rect.width<=36&&rect.height>=10&&rect.height<=36)mark(input,'native-indicator');
+   }
+  }
+  for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  marks=next;
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+ function start(){
+  if(!document.getElementById(id)){
+   const style=document.createElement('style');style.id=id;
+   const base='html'+'#ecwid_html'.repeat(70)+' body#ecwid_body '+scope+' ';
+   const card=base+'['+q+'card]',inner=card+' ['+q+'inner]',label=card+' ['+q+'label]';
+   const view=card+' ['+q+'indicator]',native=card+' input['+q+'native-indicator]';
+   const selected=[card+':has(input[type="radio"]:checked)',card+'[aria-checked="true"]',card+':has([role="radio"][aria-checked="true"])'];
+   const circle='box-sizing:border-box!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;flex:0 0 18px!important;border:1.5px solid #857d89!important;border-radius:50%!important;background:#17161b!important;box-shadow:none!important;';
+   const chosen='border-color:#ff1044!important;background:radial-gradient(circle at center,#ff1044 0 4px,transparent 4.5px),#251a22!important;';
+   style.textContent=
+    card+'{box-sizing:border-box!important;width:100%!important;min-height:54px!important;height:auto!important;padding:11px 14px!important;margin-block:0 10px!important;border-radius:9px!important;background:#17161b!important;}'
+    +selected.join(',')+'{background:#251a22!important;border:1px solid #ff1044!important;}'
+    +inner+'{box-sizing:border-box!important;min-height:0!important;height:auto!important;padding-block:0!important;padding-inline:0!important;margin-block:0!important;line-height:1.4!important;}'
+    +label+'{font:600 14px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;white-space:normal!important;overflow-wrap:normal!important;}'
+    +view+':not(svg){'+circle+'}'
+    +view+':not(svg)::before,'+view+':not(svg)::after{content:none!important;display:none!important;}'
+    +view+':not(svg) svg{visibility:hidden!important;}'
+    +selected.map(x=>x+' ['+q+'indicator]:not(svg)').join(',')+'{'+chosen+'}'
+    +selected.map(x=>x+' ['+q+'indicator]').join(',')+'{color:#ff1044!important;}'
+    +native+'{appearance:none!important;-webkit-appearance:none!important;'+circle+'}'
+    +native+':checked{'+chosen+'}'
+    +card+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +'@media(max-width:767px){'+card+'{min-height:50px!important;padding:10px 12px!important;}'+label+'{font-size:14px!important;}}'
+    +'@media(forced-colors:active){'+native+'{appearance:auto!important;-webkit-appearance:auto!important;}}';
+   document.head.appendChild(style);
+  }
+  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-pay-theme-option','data-magma-finish-inner-choice','aria-checked']});
+  window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
+ }
+ window[key]={version:'1.2',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
