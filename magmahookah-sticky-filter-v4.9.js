@@ -7293,7 +7293,7 @@ function productLink(candidate,id){
 })();
 
 
-/* MAGMA checkout refinement V2.1 — shared desktop/mobile presentation.
+/* MAGMA checkout refinement V2.2 — shared desktop/mobile presentation.
  * One visual surface per completed step; native fields, values, payment
  * selection, billing controls and checkout event handlers are unchanged.
  */
@@ -7334,6 +7334,13 @@ function productLink(candidate,id){
  const input=current+' .form-control:not(.form-control--select) > input.form-control__text:not([type="hidden"]):not([type="radio"]):not([type="checkbox"])';
  const select=current+' .form-control--select';
  const selectFace=select+' > input.form-control__text';
+ const floating=current+' .form-control--label:has(> input.form-control__text:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]))';
+ const floatingInput=input.replace('.form-control:not(','.form-control.form-control--label:not(');
+ const floatingSelectFace=select+'.form-control--label > input.form-control__text';
+ const placeholder=':is('+fieldParent+','+select+':has(> input.form-control__text:not([type="hidden"]))) :is(.form-control__placeholder,.form-control__placeholder-inner)';
+ const couponInput='.ec-cart__credits-and-coupons input.form-control__text';
+ const couponParent='.ec-cart__credits-and-coupons .form-control:has(> input.form-control__text)';
+ const couponApply='.ec-cart-coupon__button--apply > button.form-control__button';
  const textarea=current+' textarea.form-control__textarea';
  const next=current+' .ec-form__row--continue';
  const button=next+' .form-control--button > button.form-control__button';
@@ -7400,11 +7407,20 @@ function productLink(candidate,id){
    +rule(current+' [data-magma-v15-unit][data-magma-v15-invalid]','border-color:#ff738f!important;')
    +rule(current+' [data-magma-v15-unit-heading]','font:600 13px/1.5 Sora,Arial,sans-serif!important;color:#e1dce6!important;')
    +rule(current+' [data-magma-v15-unit-label]','font:400 12px/1.6 Sora,Arial,sans-serif!important;color:#b4aebc!important;')
-   // The actual select overlay keeps its native opacity, dimensions and events.
-   +rule(fieldParent,'background:transparent!important;border:0!important;box-shadow:none!important;')
-   +rule(input,fieldSurface+'height:48px!important;min-height:48px!important;max-height:none!important;padding-inline:13px!important;'+copy+'transition:border-color 160ms ease,box-shadow 160ms ease!important;')
-   +rule(select,fieldSurface+'height:48px!important;min-height:48px!important;margin-inline:0!important;transition:border-color 160ms ease,box-shadow 160ms ease!important;')
-   +rule(selectFace,'box-sizing:border-box!important;width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;padding-inline:13px 38px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;'+copy)
+   // Reserve separate label/value lines; native visibility and animation states remain intact.
+   // Only the native select overlay height changes to match its presentation face.
+   +rule(fieldParent,'height:auto!important;min-height:56px!important;background:transparent!important;border:0!important;box-shadow:none!important;')
+   +rule(input,fieldSurface+'height:56px!important;min-height:56px!important;max-height:none!important;padding-block:16px!important;padding-inline:13px!important;'+copy+'line-height:22px!important;'+'transition:border-color 160ms ease,box-shadow 160ms ease!important;')
+   +rule(select,fieldSurface+'height:56px!important;min-height:56px!important;margin-inline:0!important;transition:border-color 160ms ease,box-shadow 160ms ease!important;')
+   +rule(selectFace,'box-sizing:border-box!important;width:100%!important;height:54px!important;min-height:54px!important;max-height:54px!important;padding-block:16px!important;padding-inline:13px 38px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;'+copy+'line-height:22px!important;')
+   +rule(select+' > select.form-control__select','height:54px!important;min-height:54px!important;max-height:54px!important;')
+   +rule(floatingInput,'padding-block:24px 8px!important;')
+   +rule(floatingSelectFace,'padding-block:24px 8px!important;')
+   +rule(floating+' .form-control__label','top:7px!important;left:14px!important;bottom:auto!important;height:14px!important;min-height:0!important;max-height:14px!important;margin:0!important;padding:0!important;max-width:calc(100% - 28px)!important;font:500 12px/14px Sora,Arial,sans-serif!important;color:#b4aebc!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;')
+   +rule(floating+'.form-control--select .form-control__label','top:6px!important;left:13px!important;max-width:calc(100% - 52px)!important;')
+   +rule(fieldParent+' .form-control__placeholder','padding-inline:14px!important;')
+   +rule(select+' .form-control__placeholder','padding-inline:13px 38px!important;')
+   +rule(placeholder,'font-size:14px!important;line-height:22px!important;')
    +rule(current+' .form-control--textarea','box-sizing:border-box!important;width:100%!important;min-height:0!important;height:auto!important;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;')
    +rule(textarea,fieldSurface+'min-height:108px!important;padding:12px 13px!important;resize:vertical!important;'+copy+'transition:border-color 160ms ease,box-shadow 160ms ease!important;')
    +rule(input+'::placeholder','color:#b4aebc!important;opacity:1!important;')
@@ -7438,6 +7454,22 @@ function productLink(candidate,id){
    +cartRule(cartEnabled,'background:#ff1044!important;border:1px solid #ff1044!important;color:#fff!important;box-shadow:none!important;transition:background-color 160ms ease,border-color 160ms ease!important;')
    +cartRule(cartEnabled+':focus-visible','outline:2px solid #ff7796!important;outline-offset:3px!important;')
    +cartRule(cartEmail+' .ec-cart__cert','order:1!important;box-sizing:border-box!important;display:block!important;float:none!important;width:100%!important;max-width:100%!important;margin:10px 0 0!important;padding:0!important;text-align:center!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;color:#b4aebc!important;')
+   // Cart products and promo controls use the same surface and field rhythm.
+   +cartRule('.ec-cart__products','background:#15141b!important;border-color:#332f3b!important;border-radius:14px 14px 0 0!important;')
+   +cartRule('.ec-cart-summary','background:#15141b!important;border-color:#332f3b!important;border-radius:0 0 14px 14px!important;')
+   +cartRule('.ec-cart-summary :is(td,th)','background:#15141b!important;border-color:#332f3b!important;')
+   +cartRule('.ec-cart-summary tr:last-child > :is(td,th):first-child','border-bottom-left-radius:13px!important;')
+   +cartRule('.ec-cart-summary tr:last-child > :is(td,th):last-child','border-bottom-right-radius:13px!important;')
+   +cartRule(couponParent,'height:auto!important;min-height:56px!important;background:transparent!important;border:0!important;box-shadow:none!important;')
+   +cartRule(couponInput,fieldSurface+'height:56px!important;min-height:56px!important;max-height:none!important;padding:16px 13px!important;'+copy+'line-height:22px!important;')
+   +cartRule(couponParent+' :is(.form-control__placeholder,.form-control__placeholder-inner)','font:400 14px/22px Sora,Arial,sans-serif!important;')
+   +cartRule(couponParent+' .form-control__placeholder','padding-inline:14px!important;')
+   +cartRule('.ec-cart-coupon__buttons','height:auto!important;min-height:56px!important;')
+   +cartRule('.ec-cart-coupon__button--apply','height:auto!important;min-height:56px!important;')
+   +cartRule(couponApply,'box-sizing:border-box!important;min-height:56px!important;height:56px!important;padding:12px 14px!important;border-radius:10px!important;font:600 14px/22px Sora,Arial,sans-serif!important;')
+   +cartRule(couponInput+':focus','border-color:#ff1044!important;outline:2px solid #ff7796!important;outline-offset:2px!important;')
+   +cartRule(couponInput+':is([aria-invalid="true"],[data-magma-v15-invalid-input])','border-color:#ff738f!important;')
+   +cartRule('.ec-cart__credits-and-coupons .form-control--error input.form-control__text','border-color:#ff738f!important;')
    // Preserve the generated What Happens Next wording and the native row order.
    +rule(futureHeader,'margin:28px 0 12px!important;padding:0 0 10px!important;border-bottom:1px solid #2b2730!important;')
    +rule(':is([data-magma-desktop-checkout-next],[data-magma-checkout-next],[data-magma-cart15-next][data-magma-desktop-cart-label])::after','font:600 17px/1.45 Sora,Arial,sans-serif!important;letter-spacing:-.015em!important;color:#f6f4f1!important;')
@@ -7491,6 +7523,8 @@ function productLink(candidate,id){
    +rule(current+' .ec-form__row:has(> .ec-form__cell--phone)','flex-wrap:wrap!important;')
    +rule(current+' .ec-form__cell--phone','margin-block-start:14px!important;')
    +cartRule(cartEmailPanel,'padding:16px!important;border-radius:14px!important;')
+   +cartRule(couponInput,'font-size:16px!important;')
+   +cartRule(couponParent+' :is(.form-control__placeholder,.form-control__placeholder-inner)','font-size:16px!important;line-height:22px!important;')
    +emptyRule('','margin-block:22px 32px!important;padding:24px 20px!important;')
    +emptyRule(' > .ec-cart__message','font-size:18px!important;')
    +rule(futureHeader,'margin-block-start:24px!important;')
@@ -7502,6 +7536,7 @@ function productLink(candidate,id){
    +rule(heading,'font-size:20px!important;')
    +rule(input,'font-size:16px!important;')
    +rule(selectFace,'font-size:16px!important;')
+   +rule(placeholder,'font-size:16px!important;line-height:22px!important;')
    +rule(textarea,'font-size:16px!important;min-height:100px!important;')
    +rule(button,'min-height:50px!important;font-size:15px!important;')
    +'}'
@@ -7517,8 +7552,163 @@ function productLink(candidate,id){
    +'}';
   document.head.appendChild(style);
  }
- window[key]={version:'2.1',dispose(){document.getElementById(id)?.remove();delete window[key];}};
+ window[key]={version:'2.2',dispose(){document.getElementById(id)?.remove();delete window[key];}};
  if(document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA cart/checkout column alignment V1.0 — desktop presentation only.
+ * Keep native columns and their children in place. Equalize the natural
+ * page-header tracks, then let each column's first card follow normally.
+ * Native controls, values, checkout events and mobile ordering are untouched.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaCheckoutAlignmentV1',id='magma-checkout-alignment-v1';
+ if(window[key])return;
+ const desktop=matchMedia('(min-width:768px)');
+ const scope='.ec-store:is(.ec-store__cart-page,.ec-store__checkout-page) .ec-cart:not(.ec-cart--empty)';
+ const attr='data-magma-columns-aligned',firstAttr='data-magma-column-first-step';
+ const heightVar='--magma-column-title-height';
+ const states=new Map(),observed=new Set(),rootWidths=new WeakMap();
+ let roots=new Set(),frame=0,observer,resizeObserver,disposed=false;
+ const direct=(parent,selector)=>Array.from(parent?.children||[]).find(e=>e.matches(selector))||null;
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]')&&getComputedStyle(e).visibility!=='hidden';
+ function context(root){
+  if(!visible(root))return null;
+  const cs=getComputedStyle(root),flex=/^(?:inline-)?flex$/.test(cs.display);
+  if(!flex&&!/^(?:inline-)?grid$/.test(cs.display))return null;
+  if(flex&&!/^row(?:-reverse)?$/.test(cs.flexDirection))return null;
+  const sidebar=direct(root,'.ec-cart__sidebar'),body=direct(root,'.ec-cart__body');
+  if(!visible(sidebar)||!visible(body))return null;
+  const a=sidebar.getBoundingClientRect(),b=body.getBoundingClientRect();
+  const separate=a.right<=b.left+1||b.right<=a.left+1;
+  if(a.width<=0||b.width<=0||!separate||Math.abs(a.top-b.top)>2)return null;
+  const sideInner=direct(sidebar,'.ec-cart__sidebar-inner'),bodyInner=direct(body,'.ec-cart__body-inner');
+  const sideTitle=direct(sideInner,'.ec-page-title'),bodyTitle=direct(bodyInner,'.ec-page-title');
+  if(!visible(sideTitle)||!visible(bodyTitle)||!direct(sideTitle,'h1,h2')||!direct(bodyTitle,'h1,h2'))return null;
+  const steps=direct(bodyInner,'.ec-cart__steps');
+  const first=Array.from(steps?.children||[]).find(e=>e.matches('.ec-cart-step')&&visible(e))||null;
+  return {root,sideTitle,bodyTitle,first};
+ }
+ function naturalHeight(header){
+  const top=header.getBoundingClientRect().top;
+  let bottom=top,hasContent=false;
+  for(const child of header.children){
+   if(!visible(child))continue;
+   const cs=getComputedStyle(child);
+   if(cs.position==='absolute'||cs.position==='fixed')continue;
+   const r=child.getBoundingClientRect();
+   if(r.height<=0)continue;
+   hasContent=true;
+   bottom=Math.max(bottom,r.bottom+(parseFloat(cs.marginBottom)||0));
+  }
+  return hasContent?Math.max(0,bottom-top):0;
+ }
+ function restoreFirst(state){
+  const saved=state.first;
+  if(saved&&saved.node.getAttribute(firstAttr)==='first'){
+   if(saved.old===null)saved.node.removeAttribute(firstAttr);else saved.node.setAttribute(firstAttr,saved.old);
+  }
+  state.first=null;
+ }
+ function markFirst(state,node){
+  if(state.first?.node===node)return;
+  restoreFirst(state);
+  if(node){state.first={node,old:node.getAttribute(firstAttr)};node.setAttribute(firstAttr,'first');}
+ }
+ function clear(root){
+  const state=states.get(root);if(!state)return;
+  restoreFirst(state);
+  if(root.getAttribute(attr)==='desktop'){
+   if(state.oldAttr===null)root.removeAttribute(attr);else root.setAttribute(attr,state.oldAttr);
+  }
+  if(state.applied!==null&&root.style.getPropertyValue(heightVar)===state.applied){
+   if(state.oldHeight)root.style.setProperty(heightVar,state.oldHeight,state.oldPriority);else root.style.removeProperty(heightVar);
+  }
+  states.delete(root);
+ }
+ function syncResize(wanted){
+  if(!resizeObserver)return;
+  for(const node of observed)if(!wanted.has(node)){resizeObserver.unobserve(node);observed.delete(node);}
+  for(const node of wanted)if(!observed.has(node)){resizeObserver.observe(node);observed.add(node);}
+ }
+ function render(){
+  frame=0;if(disposed)return;
+  const wantedRoots=new Set(),wantedResize=new Set();
+  roots=new Set();
+  if(desktop.matches)for(const root of document.querySelectorAll(scope)){
+   if(!visible(root))continue;
+   roots.add(root);wantedResize.add(root);
+   const ctx=context(root);if(!ctx)continue;
+   let state=states.get(root);
+   if(!state){
+    state={oldAttr:root.getAttribute(attr),oldHeight:root.style.getPropertyValue(heightVar),oldPriority:root.style.getPropertyPriority(heightVar),applied:null,first:null,height:0};
+    states.set(root,state);
+   }
+   if(root.getAttribute(attr)!=='desktop')root.setAttribute(attr,'desktop');
+   markFirst(state,ctx.first);
+   // Read the children after typography/spacing is normalized. Do not use
+   // wrapper height/scrollHeight: both include the min-height we apply.
+   const sideHeight=naturalHeight(ctx.sideTitle),bodyHeight=naturalHeight(ctx.bodyTitle);
+   const height=Math.ceil(Math.max(sideHeight,bodyHeight));
+   if(!sideHeight||!bodyHeight||!Number.isFinite(height)){clear(root);continue;}
+   const value=height+'px';
+   if(root.style.getPropertyValue(heightVar)!==value)root.style.setProperty(heightVar,value);
+   state.applied=value;state.height=height;state.sideHeight=sideHeight;state.bodyHeight=bodyHeight;
+   wantedRoots.add(root);
+   for(const title of [ctx.sideTitle,ctx.bodyTitle])for(const child of title.children)wantedResize.add(child);
+  }
+  for(const root of states.keys())if(!wantedRoots.has(root))clear(root);
+  syncResize(wantedResize);
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function start(){
+  if(disposed)return;
+  if(!document.getElementById(id)){
+   const style=document.createElement('style');style.id=id;
+   const base='html'+'#ecwid_html'.repeat(112)+' body#ecwid_body '+scope+'['+attr+'="desktop"]';
+   const side=base+' > .ec-cart__sidebar > .ec-cart__sidebar-inner';
+   const body=base+' > .ec-cart__body > .ec-cart__body-inner';
+   const headers=[side+' > .ec-page-title',body+' > .ec-page-title'];
+   const rule=(selectors,css)=>selectors.join(',')+'{'+css+'}';
+   style.textContent='@media(min-width:768px){'
+    +rule([side],'position:static!important;top:auto!important;inset-block-start:auto!important;transform:none!important;')
+    +rule(headers,'box-sizing:border-box!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:8px!important;width:100%!important;min-width:0!important;min-height:var('+heightVar+',0px)!important;height:auto!important;max-height:none!important;padding:0!important;margin:0 0 20px!important;border:0!important;')
+    +rule(headers.map(x=>x+' > :is(h1,h2)'),'font:700 30px/1.25 Sora,Arial,sans-serif!important;letter-spacing:-.025em!important;color:#f6f4f1!important;margin:0!important;padding:0!important;')
+    +rule(headers.map(x=>x+' > .ec-breadcrumbs'),'font:400 12px/18px Sora,Arial,sans-serif!important;margin:0!important;padding:0!important;')
+    +rule([body+' > .ec-cart__steps'],'margin-block-start:0!important;')
+    +rule([body+' > .ec-cart__steps > .ec-cart-step['+firstAttr+'="first"]'],'margin-block-start:0!important;')
+    +'}';
+   document.head.appendChild(style);
+  }
+  if(typeof ResizeObserver==='function')resizeObserver=new ResizeObserver(entries=>{
+   let changed=false;
+   for(const entry of entries){
+    if(roots.has(entry.target)){
+     const width=Math.round(entry.contentRect.width*100)/100;
+     if(rootWidths.get(entry.target)!==width){rootWidths.set(entry.target,width);changed=true;}
+    }else changed=true;
+   }
+   if(changed)schedule();
+  });
+  observer=new MutationObserver(()=>{
+   if(!desktop.matches&&!states.size)return;
+   if(states.size||document.querySelector(scope))schedule();
+  });
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden']});
+  if(desktop.addEventListener)desktop.addEventListener('change',schedule);else desktop.addListener(schedule);
+  window.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);
+  document.fonts?.ready?.then(schedule);
+  schedule();
+ }
+ window[key]={version:'1.0',diagnostics:()=>({desktop:desktop.matches,aligned:states.size,headers:Array.from(states.values(),state=>({height:state.height,sidebarNatural:state.sideHeight,bodyNatural:state.bodyHeight}))}),dispose(){
+  disposed=true;observer?.disconnect();resizeObserver?.disconnect();if(frame)cancelAnimationFrame(frame);
+  if(desktop.removeEventListener)desktop.removeEventListener('change',schedule);else desktop.removeListener(schedule);
+  window.removeEventListener('resize',schedule);window.removeEventListener('pageshow',schedule);document.removeEventListener('DOMContentLoaded',start);
+  for(const root of states.keys())clear(root);observed.clear();roots.clear();
+  document.getElementById(id)?.remove();delete window[key];
+ }};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
 /* MAGMA cart thumbnail separation — V1.7, independent of optional detail markers. */
