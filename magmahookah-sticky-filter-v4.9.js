@@ -6861,3 +6861,59 @@ function productLink(candidate,id){
  document.head.appendChild(style);
  };if(document.head)run();else document.addEventListener('DOMContentLoaded',run,{once:true});
 })();
+
+
+/* MAGMA desktop search preview v24. Only this store's draft search iframe. */
+;(() => {
+  'use strict';
+  try {
+    const {origin,pathname,search}=window.location;
+    if(origin!=='https://wix.ecwid.com'||pathname!=='/wix/app/search')return;
+    const args=new URLSearchParams(search);
+    const expected={compId:'comp-mi6mning',deviceType:'desktop',viewMode:'editor',siteRevision:'-1'};
+    if(!Object.entries(expected).every(([k,v])=>args.getAll(k).length===1&&args.get(k)===v))return;
+    const apply=()=>{
+      if(document.body?.id!=='search_panel'||document.getElementById('magma-search-preview-24'))return;
+      const style=document.createElement('style');
+      style.id='magma-search-preview-24';
+      style.textContent=`
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{
+  display:flex!important;align-items:center!important;box-sizing:border-box!important;
+  width:100%!important;height:34px!important;border:1px solid #45454a!important;border-radius:24px!important;
+  background:linear-gradient(180deg,#19191c,#101013)!important;overflow:hidden!important;
+  box-shadow:inset 0 1px #ffffff08!important;transition:border-color .16s ease!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:hover{border-color:#77777d!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-within{
+  border-color:#ff174d!important;box-shadow:inset 0 0 0 1px #ff174d55!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 input.ecwid-search-widget__input{
+  min-width:0!important;flex:1 1 0%!important;box-sizing:border-box!important;
+  padding:0 10px 0 1px!important;color:#fff!important;line-height:normal!important;
+  font-size:12px!important;height:32px!important;background:transparent!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 input::placeholder{color:#d6d5da!important;opacity:1!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.ecwid-search-widget__btn{
+  order:-1!important;flex:0 0 35px!important;display:grid!important;place-items:center!important;
+  height:32px!important;margin:0!important;padding:0!important;background:transparent!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button:focus-visible{outline:2px solid white!important;outline-offset:-4px!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg{width:15px!important;height:15px!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg path{fill:#dedde1!important}
+@media(prefers-reduced-motion:reduce){html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{transition:none!important}}`;
+      document.head.append(style);
+      const update=()=>{
+        const input=document.querySelector('.ecwid-search-widget input.ecwid-search-widget__input');
+        if(!input)return;
+        if(input.placeholder==='Search products, brands, and more...')input.placeholder='Search products and brands...';
+        if(!input.hasAttribute('aria-label')&&!input.hasAttribute('aria-labelledby'))input.setAttribute('aria-label','Search products and brands');
+        const button=input.parentElement.querySelector('button.ecwid-search-widget__btn');
+        if(button&&!button.hasAttribute('aria-label'))button.setAttribute('aria-label','Search');
+      };
+      update();
+      new MutationObserver(update).observe(document.body,{subtree:true,childList:true});
+    };
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});
+    else apply();
+  }catch(error){console.warn('Search preview unavailable',error);}
+})();
