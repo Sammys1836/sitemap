@@ -5753,3 +5753,52 @@ function productLink(candidate,id){
  window[key]={version:'account-v1.15',diagnostics:()=>({profiles:document.querySelectorAll('['+q+'profile]').length,avatars:document.querySelectorAll('['+q+'avatar]').length,contacts:document.querySelectorAll('['+q+'contacts]').length,popups:document.querySelectorAll('['+q+'popup]').length,thumbs:document.querySelectorAll('['+q+'thumb]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);if(anchorFrame)cancelAnimationFrame(anchorFrame);anchors.clear();stableTriggers.clear();document.removeEventListener('click',click,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);for(const rec of extras.values())rec.el.remove();marks.clear();extras.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA empty shopping cart — desktop Browse Store hover v1.0. */
+(function () {
+  'use strict';
+  const id='magma-empty-cart-browse-hover-v1';
+  if(window.__magmaEmptyCartBrowseHoverV1)return;
+  window.__magmaEmptyCartBrowseHoverV1=true;
+  const scope='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
+  const attr='data-magma-empty-cart-browse';
+  const desktop=matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)');
+  let frame=0;
+  const marked=new Set();
+  function render(){
+    frame=0;
+    const next=new Set();
+    if(desktop.matches){
+      for(const root of document.querySelectorAll(scope)){
+        for(const el of root.querySelectorAll('button,a,[role="button"],.form-control__button')){
+          if(el.closest('.ec-footer')||el.matches(':disabled,[aria-disabled="true"]'))continue;
+          const label=(el.textContent||'').replace(/\s+/g,' ').trim();
+          if(!/^browse store$/i.test(label))continue;
+          if(el.querySelector('button,a,[role="button"],.form-control__button'))continue;
+          next.add(el);
+          if(!el.hasAttribute(attr))el.setAttribute(attr,'');
+        }
+      }
+    }
+    for(const el of marked)if(!next.has(el))el.removeAttribute(attr);
+    marked.clear();for(const el of next)marked.add(el);
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+  function start(){
+    if(!document.getElementById(id)){
+      const style=document.createElement('style');style.id=id;
+      const target='html'+'#ecwid_html'.repeat(64)+' body#ecwid_body '+scope+' ['+attr+']';
+      const hover=target+':hover:not(:disabled):not([aria-disabled="true"])';
+      style.textContent='@media(min-width:768px) and (hover:hover) and (pointer:fine){'
+        +target+'{transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease!important;}'
+        +hover+'{background-color:#ff1044!important;border-color:#ff1044!important;color:#fff!important;cursor:pointer;}'
+        +hover+' .form-control__button-text{color:#fff!important;}'
+        +'@media(prefers-reduced-motion:reduce){'+target+'{transition:none!important;}}}';
+      document.head.appendChild(style);
+    }
+    new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-disabled','disabled']});
+    if(desktop.addEventListener)desktop.addEventListener('change',schedule);else desktop.addListener(schedule);
+    window.addEventListener('pageshow',schedule);schedule();
+  }
+  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
