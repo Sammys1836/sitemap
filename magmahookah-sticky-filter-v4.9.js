@@ -7008,6 +7008,11 @@ function productLink(candidate,id){
       const style=document.createElement('style');
       style.id='magma-search-preview-26';
       style.textContent=`
+html#ecwid_html body#search_panel{background:transparent!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.ecwid-search-widget__btn > span{
+  display:grid!important;place-items:center!important;position:static!important;
+  width:17px!important;height:17px!important;margin:0!important;padding:0!important;pointer-events:none!important
+}
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{
   display:flex!important;align-items:center!important;box-sizing:border-box!important;
   width:100%!important;height:34px!important;border:1px solid #45454a!important;border-radius:24px!important;
@@ -7029,9 +7034,14 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.e
   height:32px!important;margin:0!important;padding:0!important;background:transparent!important
 }
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button:focus-visible{outline:2px solid white!important;outline-offset:-4px!important}
-html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg{width:15px!important;height:15px!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.ecwid-search-widget__btn > span > svg{display:block!important;width:16px!important;height:17px!important;margin:0!important}
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg path{fill:#dedde1!important}
-@media(prefers-reduced-motion:reduce){html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{transition:none!important}}`;
+@media(prefers-reduced-motion:reduce){html#ecwid_html body#search_panel{background:transparent!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.ecwid-search-widget__btn > span{
+  display:grid!important;place-items:center!important;position:static!important;
+  width:17px!important;height:17px!important;margin:0!important;padding:0!important;pointer-events:none!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{transition:none!important}}`;
       style.textContent+=`
 html#ecwid_html body#search_panel button[data-mh-clear]{display:grid!important;place-items:center!important;box-sizing:border-box!important;flex:0 0 26px!important;color:#eee!important;border:0!important;background:none!important;padding:0 5px 1px 0!important;font:18px/30px Arial!important;cursor:pointer!important}
 html#ecwid_html body#search_panel button[data-mh-clear][hidden]{display:none!important}
