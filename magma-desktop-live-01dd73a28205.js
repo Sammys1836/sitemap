@@ -672,12 +672,40 @@ function resetCardLinks(shadow){
   }
 }
 
+function homepageModel(name,brand){
+  const label=brand.trim().replace(/\s+/g,' ');
+  if(!label)return name;
+  const prefixes=[label];
+  if(/^agni hookah$/i.test(label))prefixes.push('AGNI');
+  for(const prefix of prefixes){
+    if(name.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase())continue;
+    const suffix=name.slice(prefix.length);
+    if(!/^(?:\s|[-–—])/.test(suffix))continue;
+    const model=suffix.replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+    if(model && !/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(model))return model;
+  }
+  return name;
+}
 function wireCards(shadow){
   // The Ecwid Favorite action lives on the detail page, never simulate a saved item.
   for(const card of shadow.querySelectorAll('.product-card,.hookah-card')){
-    if(card.querySelector('.mh-save'))continue;
     const dest=card.querySelector('.product-name a[href]');
     if(!dest)continue;
+    const label=card.querySelector('.product-brand');
+    const fullName=dest.textContent.trim();
+    if(label && dest.childNodes.length===1 && dest.firstChild.nodeType===3 && label.getClientRects().length && getComputedStyle(label).visibility==='visible'){
+      const model=homepageModel(fullName,label.textContent);
+      if(model!==fullName){
+        if(!dest.hasAttribute('aria-label'))dest.setAttribute('aria-label',fullName);
+        const original=dest.firstChild;
+        const prefix=document.createElement('span');
+        prefix.className='mh-repeated-brand';
+        const rest=original.splitText(original.data.lastIndexOf(model));
+        prefix.append(original);
+        dest.insertBefore(prefix,rest);
+      }
+    }
+    if(card.querySelector('.mh-save'))continue;
     const a=dest.cloneNode(false);
     a.className='mh-save';
     a.title='Open '+dest.textContent+' to save to Favorites';
@@ -703,7 +731,8 @@ function homepage(w,preparing=false){
   value(section,'--mh-market',width+'px');
   if(!shadow.getElementById('mh35-premium')){
     const css=document.createElement('style');css.id='mh35-premium';
-    css.textContent='.site-shell .mh-save{display:none}'+productSkin;
+    css.textContent='.site-shell .mh-save{display:none}'+productSkin+
+      '.site-shell :is(.product-card,.hookah-card):has(.product-brand:not(:empty)) .product-name a > .mh-repeated-brand{display:none!important}';
     css.textContent+='.site-shell :is(.product-card,.hookah-card,div.category){cursor:pointer}.site-shell .category .category-photo img[data-mh-original-charcoal][src*=Crown-25mm]{object-fit:cover!important}';
     shadow.append(css);wireCards(shadow);
     shadow.addEventListener('click',openHomeCard);
