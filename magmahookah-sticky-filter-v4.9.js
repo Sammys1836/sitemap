@@ -6563,7 +6563,7 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.5 — native shipping selection, refined checkbox, payment simplification.
+/* MAGMA checkout V1.9.6 — native shipping selection, refined checkbox, payment simplification.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -6572,6 +6572,7 @@ function productLink(candidate,id){
  const key='__magmaCheckoutV193',id='magma-checkout-v193';
  if(window[key])return;
  const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
+ const paymentDesktop=matchMedia('(min-width:768px)');
  const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
  const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"],.ec-form__cell--autofill-hidden')&&getComputedStyle(e).visibility!=='hidden';
  const radio='input[type="radio"],[role="radio"]';
@@ -6587,7 +6588,7 @@ function productLink(candidate,id){
  function leaves(root,rx){return Array.from(root.querySelectorAll('div,span,p,label,legend,strong,b,h2,h3,h4,h5,h6')).filter(e=>visible(e)&&rx.test(clean(e))&&!Array.from(e.children).some(c=>rx.test(clean(c))));}
  function neutral(e){return e.matches('div,section')&&!e.hasAttribute('role')&&!e.hasAttribute('aria-label')&&!e.hasAttribute('aria-labelledby')&&!e.matches('.ec-cart-step,.ec-cart-step__wrap')&&!e.querySelector('iframe');}
  function decoration(e){return !clean(e)&&!e.querySelector(controls+',svg,img')&&!e.matches(controls+',svg,img');}
- let marks=new Map(),styles=new Map(),frame=0,report={},unitStates=new Map(),summaries=new Map();
+ let marks=new Map(),styles=new Map(),frame=0,report={},unitStates=new Map(),summaries=new Map(),paymentProofs=new Map();
  const errors=new Map();
  let errorSequence=0;
  function fieldName(input){
@@ -6674,8 +6675,18 @@ function productLink(candidate,id){
   }
   return null;
  }
+ function paymentAction(step,prior){
+  return Array.from(step.querySelectorAll('button,a,[role="button"]')).find(e=>visible(e)&&(e.hasAttribute('data-magma-pay-theme-submit')||/^go to payment$/i.test(clean(e))))||(prior?.action&&step.contains(prior.action)?prior.action:null);
+ }
+ function paymentBusy(step,action){
+  if(step.getAttribute('aria-busy')==='true')return true;
+  if(!action||!step.contains(action))return false;
+  if(action.matches(':disabled,[aria-disabled="true"]'))return true;
+  const loading=action.closest('.form-control--loading,[aria-busy="true"]');
+  return !!loading&&step.contains(loading);
+ }
  function render(){
-  frame=0;const next=new Map(),nextStyles=new Map(),nextUnits=new Map(),liveSummaries=new Set();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0,unitMode:'unavailable',radioViews:0};
+  frame=0;const next=new Map(),nextStyles=new Map(),nextUnits=new Map(),nextPaymentProofs=new Map(),liveSummaries=new Set();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0,unitMode:'unavailable',radioViews:0};
   function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
   function prop(e,k,v,priority=''){if(!nextStyles.has(e))nextStyles.set(e,new Map());nextStyles.get(e).set(k,v);if(!styles.has(e))styles.set(e,new Map());if(!styles.get(e).has(k))styles.get(e).set(k,[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)]);if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!==priority)e.style.setProperty(k,v,priority);}
   for(const cart of document.querySelectorAll(scope)){
@@ -6692,10 +6703,19 @@ function productLink(candidate,id){
     const title=row?.querySelector('.ec-radiogroup__title');
     const hasOtherControls=group&&Array.from(group.querySelectorAll('input,textarea,select,iframe,button,a,[role="button"],[role="link"],[contenteditable="true"]')).some(e=>e!==input&&!e.matches('input[type="hidden"]'));
     const hasOtherRole=group&&Array.from(group.querySelectorAll('[role="radio"]')).some(e=>!e.contains(input));
-    if(input?.checked&&!input.disabled&&row&&group&&paymentStep.contains(group)&&debit.test(clean(title))&&!hasOtherControls&&!hasOtherRole){
+    const prior=paymentDesktop.matches?paymentProofs.get(group):null;
+    const action=paymentDesktop.matches?paymentAction(paymentStep,prior):null;
+    const disabled=input&&(input.disabled||(paymentDesktop.matches&&input.matches(':disabled')));
+    // Native submission may disable its already-selected method. On desktop,
+    // retain only the exact previously proven group/input/value during busy;
+    // a disabled initial or replacement method never inherits this proof.
+    const retainBusy=paymentDesktop.matches&&disabled&&prior?.input===input&&prior?.step===paymentStep&&prior?.value===input.value&&paymentBusy(paymentStep,action);
+    if(input?.checked&&(!disabled||retainBusy)&&row&&group&&paymentStep.contains(group)&&debit.test(clean(title))&&!hasOtherControls&&!hasOtherRole){
      mark(paymentStep,'single-payment-hidden');mark(group,'payment-method-hidden');
      prop(group,'display','none','important');
      report.paymentCardHidden=true;
+     if(paymentDesktop.matches)nextPaymentProofs.set(group,{input,step:paymentStep,value:input.value,action});
+     if(retainBusy)report.paymentBusyRetained=true;
     }
    }
    // Compact the actual active step, retaining a 14px heading inset.
@@ -6945,9 +6965,12 @@ function productLink(candidate,id){
   for(const [e,old] of styles)for(const [k,[v,p]] of old)if(!nextStyles.get(e)?.has(k)){if(v)e.style.setProperty(k,v,p);else e.style.removeProperty(k);old.delete(k);}
   for(const [e,old] of styles)if(!old.size)styles.delete(e);
   for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  // A native remount can copy presentation attributes. Do not treat copied
+  // markers as proof or let the desktop prepaint rule conceal an unproven node.
+  if(paymentDesktop.matches)for(const e of document.querySelectorAll(scope+' :is(['+q+'single-payment-hidden],['+q+'payment-method-hidden])'))for(const k of ['single-payment-hidden','payment-method-hidden'])if(e.hasAttribute(q+k)&&!next.get(e)?.has(q+k))e.removeAttribute(q+k);
   for(const [row,summary] of summaries)if(!liveSummaries.has(row)){summary.remove();summaries.delete(row);}
   for(const input of errors.keys())if(!input.isConnected||!errors.get(input).anchor.isConnected)clearError(input);
-  marks=next;unitStates=nextUnits;
+  marks=next;unitStates=nextUnits;paymentProofs=nextPaymentProofs;
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(render);}
  function start(){
@@ -7051,10 +7074,13 @@ function productLink(candidate,id){
     +base+'[data-magma-pay-theme-option] :is(.form-control,.form-control--radio,.ec-radiogroup__item,.ec-radio-group__item,label):has(input[type="radio"]){min-height:0!important;height:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;background-image:none!important;border:0!important;}'
     +base+'[data-magma-pay-theme-option]::before,'+base+'[data-magma-pay-theme-option]::after{box-shadow:none!important;background-image:none!important;filter:none!important;}'
     +sel('single-payment-hidden')+' ['+q+'payment-summary]{display:none!important;}'
+    +'@media(min-width:768px){'+sel('single-payment-hidden')+'.ec-cart-step--payment.ec-cart-step--current ['+q+'payment-method-hidden]{display:none!important;}}'
     +'@media(max-width:767px){'+rule('rate','padding:8px 9px!important;')+rule('rate-name','font-size:12px!important;')+rule('long-rate','font-size:clamp(10px,2.8vw,12px)!important;') +rule('payment','padding:0 12px!important;')+'}';
    document.head.appendChild(style);
   }
-  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
+  new MutationObserver(records=>{
+   if(records.some(r=>!['disabled','aria-disabled','aria-busy'].includes(r.attributeName)||(paymentDesktop.matches&&r.target.closest?.('.ec-cart-step--payment.ec-cart-step--current'))))schedule();
+  }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','disabled','aria-disabled','aria-busy','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
   // Preserve native validation; augment its messages and the active
   // address step only. Never intercept carrier or payment selection.
   function onEdit(event){
@@ -7089,9 +7115,10 @@ function productLink(candidate,id){
    }
   },true);
   // Native form submission is intentionally not intercepted.
+  if(paymentDesktop.addEventListener)paymentDesktop.addEventListener('change',schedule);else paymentDesktop.addListener(schedule);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.5',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.6',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
@@ -7293,7 +7320,7 @@ function productLink(candidate,id){
 })();
 
 
-/* MAGMA checkout refinement V2.2 — shared desktop/mobile presentation.
+/* MAGMA checkout refinement V2.3 — shared desktop/mobile presentation.
  * One visual surface per completed step; native fields, values, payment
  * selection, billing controls and checkout event handlers are unchanged.
  */
@@ -7341,6 +7368,11 @@ function productLink(candidate,id){
  const couponInput='.ec-cart__credits-and-coupons input.form-control__text';
  const couponParent='.ec-cart__credits-and-coupons .form-control:has(> input.form-control__text)';
  const couponApply='.ec-cart-coupon__button--apply > button.form-control__button';
+ const mobileCouponInput=':is('+couponInput+','+input.replace(current,current+' .ec-cart__credits-and-coupons')+')';
+ const mobileCouponParent=':is('+couponParent+','+fieldParent.replace(current,current+' .ec-cart__credits-and-coupons')+')';
+ const mobileAddress=current+'.ec-cart-step--address';
+ const mobileAddressForm=mobileAddress+' form.ec-form:has(.ec-form__cell--street)';
+ const mobileAddressContinue=mobileAddress+' .ec-form:has(> .ec-form__row--continue)';
  const textarea=current+' textarea.form-control__textarea';
  const next=current+' .ec-form__row--continue';
  const button=next+' .form-control--button > button.form-control__button';
@@ -7539,6 +7571,34 @@ function productLink(candidate,id){
    +rule(placeholder,'font-size:16px!important;line-height:22px!important;')
    +rule(textarea,'font-size:16px!important;min-height:100px!important;')
    +rule(button,'min-height:50px!important;font-size:15px!important;')
+   // Mobile-only rhythm: one gap owner for native address rows and flattened unit branches.
+   +rule(mobileAddressForm,'display:flex!important;flex-direction:column!important;row-gap:16px!important;margin-block:0!important;')
+   +rule(mobileAddressForm+' :is(.ec-form__row,[data-magma-v15-unit-branch],[data-magma-v15-unit])','margin-block:0!important;')
+   +rule(mobileAddressForm+' .ec-form__row','row-gap:16px!important;')
+   +rule(mobileAddressForm+' .ec-form__cell','margin-block:0!important;')
+   +rule(mobileAddressForm+' .ec-form__cell:not([data-magma-v15-unit])','padding-block:0!important;')
+   +rule(mobileAddressContinue,'margin-block:20px 0!important;padding-block:0!important;')
+   +rule(mobileAddressContinue+' > .ec-form__row--continue','margin-block:0!important;')
+   +rule(mobileAddressContinue+' > .ec-form__row--continue > .ec-form__cell','margin-block:0!important;')
+   // Place the cart entry panel below totals, then keep its native content compact.
+   +cartRule('.ec-cart__body:has('+cartEmail+')','margin-block-start:22px!important;padding-block-start:0!important;')
+   +cartRule(':is(.ec-cart__body-inner:has('+cartEmail+'),'+cartEmail+')','margin-block-start:0!important;padding-block-start:0!important;')
+   +cartRule(cartEmail+' .ec-cart__credits-and-coupons','margin:0 0 20px!important;padding:0!important;')
+   +cartRule(cartEmail+' .ec-cart__credits-and-coupons > :first-child:has(> b)','margin:0 0 10px!important;padding:0!important;')
+   +cartRule(cartEmail+' .ec-cart__email','margin-block:0 12px!important;')
+   +cartRule(cartEmail+' [data-magma-cart15-email]','margin-block:0 8px!important;')
+   +cartRule(cartEmail+' .ec-cart__checkout','row-gap:0!important;')
+   +cartRule(cartEmail+' .ec-cart__checkout > .ec-cart__agreement','margin-block:0 16px!important;')
+   +cartRule(cartEmail+' .ec-cart__agreement .form-control:has(input[type="checkbox"])','margin-block:0!important;')
+   +cartRule(cartEmail+' .ec-cart__checkout > .ec-form.ec-form--mb2:empty','margin:0!important;padding:0!important;min-height:0!important;')
+   +cartRule(cartEmail+' .ec-cart__cert','margin-block:8px 0!important;min-height:0!important;height:auto!important;')
+   // Compact promo controls override the current-step field selector on mobile only.
+   +cartRule('[data-magma-cart24-group]','padding:0!important;min-height:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;column-gap:8px!important;row-gap:8px!important;')
+   +cartRule('[data-magma-cart24-group] > :is([data-magma-cart24-field-branch],[data-magma-cart24-button-branch])','padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;')
+   +cartRule(mobileCouponParent,'height:auto!important;min-height:44px!important;max-height:none!important;')
+   +cartRule(mobileCouponInput,'height:44px!important;min-height:44px!important;max-height:44px!important;padding:10px 13px!important;font-size:16px!important;line-height:22px!important;border-radius:8px!important;')
+   +cartRule(':is(.ec-cart-coupon__buttons,.ec-cart-coupon__button--apply)','height:auto!important;min-height:44px!important;')
+   +cartRule(couponApply,'height:44px!important;min-height:44px!important;max-height:44px!important;padding:10px 12px!important;border-radius:8px!important;line-height:22px!important;')
    +'}'
    +'@media(hover:hover) and (pointer:fine){'
    +rule(edit+':hover','color:#ff1044!important;text-decoration:underline!important;text-underline-offset:3px!important;')
@@ -7552,8 +7612,75 @@ function productLink(candidate,id){
    +'}';
   document.head.appendChild(style);
  }
- window[key]={version:'2.2',dispose(){document.getElementById(id)?.remove();delete window[key];}};
+ window[key]={version:'2.3',dispose(){document.getElementById(id)?.remove();delete window[key];}};
  if(document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA desktop delivery details V1.0.
+ * The completed address card includes recipient and delivery address.
+ * Keep native text nodes used by existing checkout detectors and handlers;
+ * provide matching desktop presentation and accessible names instead.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaDeliveryDetailsV1',id='magma-delivery-details-v1';
+ if(window[key])return;
+ const desktop=matchMedia('(min-width:768px)');
+ const scope='.ec-store.ec-store__checkout-page .ec-cart ';
+ const done='.ec-cart-step--address.ec-cart-step--done:not(.ec-cart-step--current)';
+ const inner=done+' > .ec-cart-step__wrap > .ec-cart-step__block > .ec-cart-step__wrap';
+ const title=inner+' > .ec-cart-step__title';
+ const edit=inner+' > .ec-cart-step__body > .ec-cart-step__section > .ec-cart-step__change';
+ const base='html'+'#ecwid_html'.repeat(110)+' body#ecwid_body '+scope;
+ let owned=new Map(),observer=null,frame=0,stopped=false;
+ function restore(node,attrs){
+  for(const [name,state] of attrs){
+   if(node.getAttribute(name)!==state.value)continue;
+   if(state.before===null)node.removeAttribute(name);else node.setAttribute(name,state.before);
+  }
+ }
+ function sync(){
+  frame=0;if(stopped)return;
+  const next=new Map();
+  function label(node,name,value){
+   if(!next.has(node))next.set(node,new Map());
+   const prior=owned.get(node)?.get(name);
+   next.get(node).set(name,prior||{before:node.getAttribute(name),value});
+   if(node.getAttribute(name)!==value)node.setAttribute(name,value);
+  }
+  if(desktop.matches){
+   for(const node of document.querySelectorAll(scope+title)){
+    label(node,'role','heading');label(node,'aria-level','3');label(node,'aria-label','Delivery Details');
+   }
+   for(const node of document.querySelectorAll(scope+edit))label(node,'aria-label','Edit Delivery Details');
+  }
+  for(const [node,attrs] of owned)if(!next.has(node))restore(node,attrs);
+  owned=next;
+ }
+ function schedule(){if(!stopped&&!frame)frame=requestAnimationFrame(sync);}
+ function start(){
+  if(stopped)return;
+  const style=document.createElement('style');style.id=id;
+  style.textContent='@media(min-width:768px){'
+   +base+title+'{font-size:0!important;line-height:0!important;gap:0!important;}'
+   +base+title+'::after{content:"Delivery Details"!important;display:block!important;position:static!important;inset:auto!important;margin:0 0 0 9px!important;padding:0!important;border:0!important;background:none!important;font:600 15px/1.4 Sora,Arial,sans-serif!important;}'
+   +base+edit+'{font-size:0!important;line-height:0!important;}'
+   +base+edit+'::after{content:"Edit Delivery Details"!important;display:block!important;position:static!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;font:500 13px/1.4 Sora,Arial,sans-serif!important;}'
+   +'}';
+  document.head.appendChild(style);
+  observer=new MutationObserver(schedule);
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+  if(desktop.addEventListener)desktop.addEventListener('change',sync);else desktop.addListener(sync);
+  sync();
+ }
+ window[key]={version:'1.0',dispose(){
+  stopped=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);
+  if(desktop.removeEventListener)desktop.removeEventListener('change',sync);else desktop.removeListener(sync);
+  document.removeEventListener('DOMContentLoaded',start);
+  for(const [node,attrs] of owned)restore(node,attrs);owned.clear();
+  document.getElementById(id)?.remove();delete window[key];
+ }};
+ if(document.head&&document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
 /* MAGMA cart/checkout column alignment V1.0 — desktop presentation only.
