@@ -618,15 +618,39 @@ function applyHero(host){
     host.closest('#comp-mw3uy104')?.setAttribute('data-art-failed','');
   }).finally(()=>{if(heroTarget===host)heroTarget=null});
 }
+function homepageModel(name,brand){
+  const label=brand.trim().replace(/\s+/g,' ');
+  if(!label)return name;
+  const prefixes=[label];
+  if(/^agni hookah$/i.test(label))prefixes.push('AGNI');
+  for(const prefix of prefixes){
+    if(name.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase())continue;
+    const suffix=name.slice(prefix.length);
+    if(!/^(?:\s|[-–—])/.test(suffix))continue;
+    const model=suffix.replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+    if(model && !/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(model))return model;
+  }
+  return name;
+}
 function wireCards(shadow){
   // The Ecwid Favorite action lives on the detail page, never simulate a saved item.
   for(const card of shadow.querySelectorAll('.product-card,.hookah-card')){
-    if(card.querySelector('.mh-save'))continue;
     const dest=card.querySelector('.product-name a[href]');
     if(!dest)continue;
+    const label=card.querySelector('.product-brand');
+    const fullName=dest.textContent.trim();
+    if(label && dest.dataset.mhModel!==fullName && !dest.children.length && label.getClientRects().length && getComputedStyle(label).visibility==='visible'){
+      const model=homepageModel(fullName,label.textContent);
+      if(model!==fullName){
+        if(!dest.hasAttribute('aria-label'))dest.setAttribute('aria-label',fullName);
+        dest.dataset.mhModel=model;
+        dest.textContent=model;
+      }
+    }
+    if(card.querySelector('.mh-save'))continue;
     const a=dest.cloneNode(false);
     a.className='mh-save';
-    a.title='Open '+dest.textContent+' to save to Favorites';
+    a.title='Open '+fullName+' to save to Favorites';
     a.setAttribute('aria-label',a.title);
     a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 5.7a5.5 5.5 0 0 0-7.9-.2L12 6l-.5-.5a5.5 5.5 0 0 0-7.9 7.7L12 21l8.4-7.8a5.4 5.4 0 0 0 0-7.5Z"/></svg>';
     card.append(a);
