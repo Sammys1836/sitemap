@@ -103,6 +103,62 @@
   var SELECTOR = '.ec-filters.ec-filters--inline.ec-filters--left';
   var TOP = 12, BOTTOM = 22;
 
+  // Test and Feedback only. The Wix parent knows the visible viewport.
+  // The Ecwid iframe alone can be as tall as the entire catalog.
+  var view = null, viewStyle = null, disconnectView = null;
+  function listenForHeader() {
+    if (parent === window || location.origin !== 'https://wix.ecwid.com' ||
+        !/^\/wix\/app\/store(?:\/|$)/.test(location.pathname)) return;
+    const q = new URLSearchParams(location.search);
+    const exact = (key, val) => q.getAll(key).length === 1 && q.get(key) === val;
+    if (!exact('deviceType','desktop') || !exact('viewMode','site') ||
+        !exact('compId','TPASection_mhdutxbi')) return;
+    const direct = parent === window.top;
+    if (!exact('siteRevision','1205') && !(direct && exact('siteRevision','1202'))) return;
+    const origin = 'https://www.magmahookah.com';
+    function receive(e) {
+      if (e.source !== parent || e.origin !== origin || e.data?.type !== 'mh28:catalog' ||
+          e.data.mode !== (direct ? 'test' : 'feedback')) return;
+      const {top, header, height, enabled} = e.data;
+      if (enabled === false) {
+        if (!view) return;
+        view = null;
+        active?.followHeader(true);
+        viewStyle?.remove();
+        viewStyle = null;
+        return;
+      }
+      if (enabled !== true || ![top, header, height].every(Number.isFinite) ||
+          header < 0 || header > 320 || height <= header + TOP + BOTTOM || height > 20000) return;
+      const resized = !view || view.height !== height || view.header !== header;
+      view = {top, header, height};
+      if (!viewStyle) {
+        viewStyle = document.createElement('style');
+        viewStyle.id = 'mh28-filter-layout';
+        viewStyle.textContent = `
+          html#ecwid_html body#ecwid_body .ec-filters--inline[data-mh28-panel] > .ec-filters__wrap {
+            box-sizing:border-box!important; max-height:var(--mh28-room)!important;
+            overflow-y:auto!important; overflow-x:hidden!important;
+            scrollbar-width:thin; scrollbar-color:#b61a40 #1d1d20;
+          }
+          html#ecwid_html body#ecwid_body .ec-filters--inline[data-mh28-panel] .ec-filter--attribute-Brand .ec-filter__items-inner {
+            max-height:var(--mh28-list,200px)!important;
+          }
+          html#ecwid_html body#ecwid_body .ec-filters--inline[data-mh28-panel] .ec-filter--price .ec-filter__items-inner {
+            overflow-x:hidden!important;
+          }`;
+        document.head.appendChild(viewStyle);
+      }
+      active?.followHeader(resized);
+    }
+    window.addEventListener('message',receive);
+    disconnectView = () => {
+      window.removeEventListener('message',receive);
+      viewStyle?.remove();
+    };
+  }
+  listenForHeader();
+
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
   function number(v) { return v == null ? NaN : Number(v); }
   function viewportHeight() {
@@ -140,6 +196,44 @@
     var direction = 1, debt = 0, lastWheel = 0;
     var lastFrame = 0, raf = 0, alive = true;
     var measuring = false;
+
+    function clearHeader() {
+      filter.removeAttribute('data-mh28-panel');
+      filter.style.removeProperty('--mh28-room');
+      filter.style.removeProperty('--mh28-list');
+    }
+    function followHeader(resized) {
+      if (!alive || !filter.isConnected) return;
+      cancelAnimationFrame(raf);
+      raf = lastFrame = debt = 0;
+      if (!view) {
+        clearHeader();
+        measure(); retarget(); schedule();
+        return;
+      }
+      if (resized) {
+        const room = Math.floor(view.height - view.header - TOP - BOTTOM);
+        if (!filter.hasAttribute('data-mh28-panel')) filter.setAttribute('data-mh28-panel','');
+        if (filter.style.getPropertyValue('--mh28-room') !== room + 'px') set('--mh28-room',room+'px');
+        const wrap = filter.querySelector('.ec-filters__wrap');
+        const brands = wrap?.querySelector('.ec-filter--attribute-Brand .ec-filter__items-inner');
+        // Short windows use fewer visible choices in the existing scrolling list.
+        if (brands && brands.offsetHeight) {
+          const fixed = wrap.scrollHeight + wrap.offsetHeight - wrap.clientHeight - brands.offsetHeight;
+          const list = clamp(room - fixed - 2, 96, 200) + 'px';
+          if (filter.style.getPropertyValue('--mh28-list') !== list) set('--mh28-list',list);
+        }
+      }
+      iframeTop = view.top;
+      const rect = filter.getBoundingClientRect();
+      base = rect.top - current;
+      panelHeight = rect.height;
+      travelLimit = Math.max(0, grid.getBoundingClientRect().bottom - base - panelHeight - 16);
+      target = clamp(view.header + TOP - iframeTop - base, 0, travelLimit);
+      const next = Math.round(target * 100) / 100;
+      if (current !== next) set('transform','translate3d(0,' + next + 'px,0)');
+      current = next;
+    }
 
     function measure() {
       base = filter.getBoundingClientRect().top - current;
@@ -199,6 +293,7 @@
     function schedule() { if (alive && !raf) raf = requestAnimationFrame(paint); }
 
     function onWheel(e) {
+      if (view) return;
       if (e.ctrlKey || filter.contains(e.target) ||
           Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 ||
           !Number.isFinite(iframeTop)) return;
@@ -214,6 +309,7 @@
     }
 
     function onScroll(e) {
+      if (view) return;
       var top = number(e?.top), scroll = number(e?.scrollTop), y = number(e?.y);
       var incomingTop = Number.isFinite(top) ? top : y - scroll;
       if (!Number.isFinite(incomingTop)) return;
@@ -250,6 +346,7 @@
       requestAnimationFrame(function () {
         measuring = false;
         if (!alive) return;
+        if (view) { followHeader(true); return; }
         measure(); retarget(); schedule();
       });
     }
@@ -257,15 +354,18 @@
     var observer = typeof ResizeObserver === 'function'
       ? new ResizeObserver(resize) : null;
     observer?.observe(filter); observer?.observe(grid);
+    if (view) followHeader(true);
 
     console.info('[MAGMA] Approved V4.9 sticky filter enabled.');
     return {
       filter: filter,
+      followHeader: followHeader,
       undo: function () {
         if (!alive) return;
         alive = false;
         cancelAnimationFrame(raf);
         observer?.disconnect();
+        if (filter.hasAttribute('data-mh28-panel')) clearHeader();
         document.removeEventListener('wheel', onWheel, true);
         window.removeEventListener('resize', resize);
         try { wix.removeEventListener?.(evt, listenerId ?? onScroll); } catch (_) {}
@@ -288,6 +388,7 @@
 
   function dispose() {
     disposed = true;
+    disconnectView?.();
     if (interval) clearInterval(interval);
     window.removeEventListener('pagehide', dispose);
     window.removeEventListener('resize', refresh);
