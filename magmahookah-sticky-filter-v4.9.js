@@ -10,7 +10,7 @@
  window.ec.order.extraFields=window.ec.order.extraFields||{};
  window.ec.order.extraFields.magma_address_unit_confirmation={
   title:'Apt / Suite / Unit Confirmation',
-  type:'checkbox',required:false,checkoutDisplaySection:'shipping_address',
+  type:'checkbox',value:'',required:false,checkoutDisplaySection:'shipping_address',
   orderDetailsDisplaySection:'shipping_info',
   options:[{title:'I confirm that my address has no apartment, suite, or unit number.'}]
  };
@@ -6462,13 +6462,13 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.1 — native shipping selection, refined checkbox, single-method payment summary.
+/* MAGMA checkout V1.9.2 — native shipping selection, refined checkbox, single-method payment summary.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
 (function(){
  'use strict';
- const key='__magmaCheckoutV191',id='magma-checkout-v191';
+ const key='__magmaCheckoutV192',id='magma-checkout-v192';
  if(window[key])return;
  const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
  const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
@@ -6487,6 +6487,76 @@ function productLink(candidate,id){
  function neutral(e){return e.matches('div,section')&&!e.hasAttribute('role')&&!e.hasAttribute('aria-label')&&!e.hasAttribute('aria-labelledby')&&!e.matches('.ec-cart-step,.ec-cart-step__wrap')&&!e.querySelector('iframe');}
  function decoration(e){return !clean(e)&&!e.querySelector(controls+',svg,img')&&!e.matches(controls+',svg,img');}
  let marks=new Map(),styles=new Map(),frame=0,report={},unitStates=new Map(),summaries=new Map();
+ const resetAttempts=new WeakSet(),errors=new Map();
+ let errorSequence=0;
+ function fieldName(input){
+  const ac=(input.getAttribute('autocomplete')||'').toLowerCase().trim().split(/\s+/).pop();
+  const names={'name':'Full Name','given-name':'First Name','family-name':'Last Name','tel':'Phone Number','tel-national':'Phone Number','email':'Email Address','street-address':'Street Address','address-line1':'Street Address','address-line2':'Apartment, Suite, Unit #','address-level2':'City','address-level1':'State / Province','postal-code':'ZIP / Postal Code','country':'Country','country-name':'Country'};
+  if(names[ac])return names[ac];
+  if(input.type==='email')return 'Email Address';if(input.type==='tel')return 'Phone Number';
+  const cell=input.closest('.ec-form__cell,.form-control')||input.parentElement;
+  const labels=[input.getAttribute('aria-label'),input.getAttribute('placeholder'),...Array.from(input.labels||[]).map(clean),...Array.from(cell?.querySelectorAll('.form-control__placeholder,.form-control__label,.ec-form__label,label')||[]).map(clean)].filter(Boolean);
+  const rules=[[/^(?:first and last name|full name|name)\b/i,'Full Name'],[/^first name\b/i,'First Name'],[/^last name\b/i,'Last Name'],[/^phone\b/i,'Phone Number'],[/^email\b/i,'Email Address'],[/^(?:street address|address line 1|address$)/i,'Street Address'],[/^(?:apartment|apt\b|suite|unit|address line 2)/i,'Apartment, Suite, Unit #'],[/^city\b/i,'City'],[/^(?:state|province|region)\b/i,'State / Province'],[/^(?:zip|postal code)\b/i,'ZIP / Postal Code'],[/^country\b/i,'Country']];
+  for(const label of labels)for(const [rx,name] of rules)if(rx.test(label.trim()))return name;
+  const n=(input.name||input.id||'').toLowerCase();
+  if(/(?:first.?name|given.?name)/.test(n))return 'First Name';
+  if(/last.?name|family.?name/.test(n))return 'Last Name';
+  if(/full.?name|customer.?name/.test(n))return 'Full Name';
+  if(/zip|postal.?code/.test(n))return 'ZIP / Postal Code';
+  if(/city/.test(n))return 'City';
+  return '';
+ }
+ function fieldError(input,unitState){
+  if(input.disabled||input.readOnly||!visible(input)||input===unitState?.apt)return '';
+  const label=fieldName(input);
+  const cell=input.closest('.ec-form__cell,.form-control')||input.parentElement;
+  const hints=[input.getAttribute('aria-label'),input.getAttribute('placeholder'),...Array.from(cell?.querySelectorAll('label,.form-control__label,.form-control__placeholder,.ec-form__label')||[]).map(clean)].filter(Boolean).join(' ');
+  const optional=/\boptional\b/i.test(hints)||cell?.matches('.form-control--optional,[data-optional="true"]');
+  const knownRequired=['Full Name','First Name','Last Name','Phone Number','Street Address','City','State / Province','ZIP / Postal Code','Country','Email Address'].includes(label);
+  const required=input.required||input.getAttribute('aria-required')==='true'||(unitState&&knownRequired&&!optional);
+  if(required&&!String(input.value||'').trim()){
+   const verb=input.tagName==='SELECT'?'select':'enter';
+   return label?'Please '+verb+' your '+label.toLowerCase()+'.':'Please complete this required field.';
+  }
+  if(input.validity&&!input.validity.valid)return input.validationMessage||('Please check '+(label?'your '+label.toLowerCase():'this field')+'.');
+  return '';
+ }
+ function clearError(input){
+  const old=errors.get(input);if(!old)return;
+  old.el.remove();old.anchor.removeAttribute(q+'invalid');input.removeAttribute(q+'invalid-input');
+  if(input.getAttribute('aria-describedby')===old.applied){if(old.before===null)input.removeAttribute('aria-describedby');else input.setAttribute('aria-describedby',old.before);}
+  errors.delete(input);
+ }
+ function showError(input,message,unit){
+  if(!input?.isConnected)return;
+  let rec=errors.get(input);
+  const anchor=unit||input.closest('.form-control')||input;
+  if(rec&&rec.anchor!==anchor){clearError(input);rec=null;}
+  if(!rec){
+   const el=document.createElement('p');el.id='magma-validation-'+(++errorSequence);el.setAttribute(q+'error','');el.setAttribute('role','alert');
+   if(unit)unit.append(el);else anchor.after(el);
+   const before=input.getAttribute('aria-describedby'),applied=[before,el.id].filter(Boolean).join(' ');
+   input.setAttribute('aria-describedby',applied);anchor.setAttribute(q+'invalid','');input.setAttribute(q+'invalid-input','');
+   rec={el,anchor,before,applied};errors.set(input,rec);
+  }
+  if(rec.el.textContent!==message)rec.el.textContent=message;
+ }
+ function validateAddress(cart,state){
+  if(!state?.apt?.isConnected||!visible(state.apt))return true;
+  const step=state.apt.closest('.ec-cart-step:not(.ec-cart-step--empty)')||state.apt.closest('form')||cart;
+  const fields=Array.from(step.querySelectorAll('input:not([type]),input[type="text"],input[type="tel"],input[type="email"],input[type="number"],select,textarea')).filter(e=>visible(e)&&!e.disabled&&!e.readOnly&&e!==state.apt);
+  const invalid=[];
+  for(const input of fields){
+   const msg=fieldError(input,state);
+   if(msg){showError(input,msg);invalid.push(input);}else clearError(input);
+  }
+  if(!state.apt.value.trim()&&(!state.confirmed||!state.checkbox.checked)){
+   showError(state.checkbox,'Please check this box to confirm that your address has no apartment, suite, or unit number.',state.unit);invalid.push(state.checkbox);
+  }else clearError(state.checkbox);
+  invalid.sort((x,y)=>x===y?0:(x.compareDocumentPosition(y)&4)?-1:1);
+  if(invalid.length){const first=invalid[0];(errors.get(first)?.anchor||first).scrollIntoView({block:'center'});first.focus({preventScroll:true});return false;}
+  return true;
+ }
  const checkboxSelector='input[type="checkbox"]';
 
  const visualRadio='.form-control__radio-view,.form-control__radio-icon,[class*="radio__view"],[class*="radio__icon"],[class*="radio-indicator"],[class*="radio__indicator"]';
@@ -6556,9 +6626,16 @@ function productLink(candidate,id){
      const checkLabel=Array.from(unit.querySelectorAll('label,span,div,p')).find(e=>/^i confirm that my address has no apartment, suite, or unit number\.?$/i.test(clean(e))&&!Array.from(e.children).some(c=>/^i confirm that my address has no apartment/i.test(clean(c))));
      if(checkLabel)mark(checkLabel,'unit-label');
      if(apt&&field){
-      nextUnits.set(cart,{apt,unit,checkbox});
-      const filled=!!apt.value.trim();
-      if(filled&&checkbox.checked&&!checkbox.disabled)checkbox.click();
+      const prior=unitStates.get(cart),filled=!!apt.value.trim();
+      const state={apt,unit,checkbox,confirmed:!filled&&!!prior?.confirmed&&checkbox.checked};
+      nextUnits.set(cart,state);
+      // Clear a stored/default checked value on fresh address entry via
+      // Ecwid's native action. Preserve a deliberate customer check.
+      if(!state.confirmed&&checkbox.checked&&!checkbox.disabled&&!resetAttempts.has(checkbox)){
+       resetAttempts.add(checkbox);checkbox.click();schedule();
+      }
+      if(filled){state.confirmed=false;clearError(checkbox);}
+      if(!checkbox.checked)resetAttempts.delete(checkbox);
       if(filled){mark(unit,'unit-hidden');report.unitMode='entered';}else report.unitMode='confirmation';
       // Keep the native checkbox below the actual second address field.
       const host=common([field,unit],cart);
@@ -6738,6 +6815,7 @@ function productLink(candidate,id){
   for(const [e,old] of styles)if(!old.size)styles.delete(e);
   for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
   for(const [row,summary] of summaries)if(!liveSummaries.has(row)){summary.remove();summaries.delete(row);}
+  for(const input of errors.keys())if(!input.isConnected||!errors.get(input).anchor.isConnected)clearError(input);
   marks=next;unitStates=nextUnits;
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(render);}
@@ -6754,6 +6832,11 @@ function productLink(candidate,id){
    style.textContent=
     rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:12px 13px!important;margin:0 0 10px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;box-shadow:none!important;outline:0!important;')
     +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 8px!important;')
+    +rule('error','display:block!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#ff8aa4!important;margin:5px 0 8px!important;padding:0!important;text-transform:none!important;white-space:normal!important;overflow-wrap:anywhere!important;')
+    +rule('invalid','border-color:#ff1044!important;')
+    +sel('invalid')+' :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea),'+sel('invalid-input')+':not([type="checkbox"]):not([type="radio"]){border-color:#ff1044!important;}'
+    +sel('unit')+' ['+q+'error]{margin:7px 0 0!important;}'
+
     +rule('unit-help','display:none!important;')
     +rule('unit-hidden','display:none!important;')
     +rule('unit-provided','display:none!important;')
@@ -6840,24 +6923,51 @@ function productLink(candidate,id){
    document.head.appendChild(style);
   }
   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
-  document.addEventListener('input',schedule,true);
-  document.addEventListener('change',schedule,true);
-  // Validate only the address confirmation. Shipping rate clicks and Continue
-  // on the shipping step are never intercepted or gated by custom state.
+  // Preserve native validation; augment its messages and the active
+  // address step only. Never intercept carrier or payment selection.
+  function onEdit(event){
+   const input=event.target;
+   for(const state of unitStates.values()){
+    if(input===state.checkbox&&event.isTrusted&&event.type==='change'){
+     state.confirmed=!!input.checked&&!state.apt.value.trim();
+     if(state.confirmed)clearError(input);
+    }
+    if(input===state.apt&&input.value.trim()){state.confirmed=false;clearError(state.checkbox);}
+   }
+   if(errors.has(input)&&input.matches?.('input:not([type="checkbox"]):not([type="radio"]),select,textarea')){
+    const state=Array.from(unitStates.values()).find(x=>x.apt.closest('.ec-cart')?.contains(input));
+    const msg=fieldError(input,state);if(msg)showError(input,msg);else clearError(input);
+   }
+   schedule();
+  }
+  document.addEventListener('input',onEdit,true);
+  document.addEventListener('change',onEdit,true);
+  document.addEventListener('invalid',event=>{
+   const input=event.target;
+   if(!input.closest?.('.ec-store:is(.ec-store__cart-page,.ec-store__checkout-page)')||!visible(input)||input.matches('input[type="radio"],input[type="checkbox"]'))return;
+   const msg=fieldError(input,null);if(msg)showError(input,msg);
+   // Do not prevent native validation messages or focus behavior.
+  },true);
   document.addEventListener('click',event=>{
    if(!event.isTrusted)return;
    const target=event.target?.closest?.('button,a,[role="button"]');
    if(!target||!/^continue$/i.test(clean(target)))return;
    for(const [cart,state] of unitStates){
     if(!cart.contains(target)||!state.apt.isConnected||!visible(state.apt))continue;
-    if(!state.apt.value.trim()&&!state.checkbox.checked){
-     event.preventDefault();event.stopImmediatePropagation();state.unit.scrollIntoView({block:'nearest'});state.checkbox.focus();return;
-    }
+    const step=state.apt.closest('.ec-cart-step:not(.ec-cart-step--empty)');
+    if(step&&!step.contains(target))continue;
+    if(!validateAddress(cart,state)){event.preventDefault();event.stopImmediatePropagation();return;}
+   }
+  },true);
+  document.addEventListener('submit',event=>{
+   for(const [cart,state] of unitStates){
+    if(!event.target.contains?.(state.apt)||!visible(state.apt))continue;
+    if(!validateAddress(cart,state)){event.preventDefault();event.stopImmediatePropagation();return;}
    }
   },true);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.1',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.2',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
