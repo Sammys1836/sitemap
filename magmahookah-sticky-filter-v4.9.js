@@ -5803,3 +5803,119 @@ function productLink(candidate,id){
   }
   if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA checkout shipping method — desktop/mobile signature theme v1.0.
+ * Native rates, radio inputs, address editing and checkout navigation remain untouched.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaShippingThemeV1',id='magma-shipping-theme-v1';
+ if(window[key])return;
+ const scope='.ec-store.ec-store__checkout-page',prefix='data-magma-ship-theme-';
+ const radios='input[type="radio"],[role="radio"]';
+ const clean=e=>(e?.textContent||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]');
+ const leaves=(root,rx)=>Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6,div,span,p,label,legend')).filter(e=>visible(e)&&rx.test(clean(e))&&!Array.from(e.children).some(c=>rx.test(clean(c))));
+ const controls=root=>Array.from(root.querySelectorAll(radios)).filter(e=>!e.matches('[role="radio"]')||!e.querySelector('input[type="radio"]')).filter(e=>!e.closest('[hidden],[aria-hidden="true"]'));
+ let marks=new Map(),frame=0,observer;
+ function render(){
+  frame=0;const next=new Map();
+  function mark(e,k){
+   if(!e)return;
+   const a=prefix+k;
+   if(!next.has(e))next.set(e,new Set());
+   next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');
+  }
+  for(const root of document.querySelectorAll(scope)){
+   const cart=root.querySelector('.ec-cart')||root;
+   const heading=leaves(cart,/^shipping\s+method$/i).find(e=>!e.closest('button,a,[role="button"],[role="radio"]'));
+   if(!heading)continue;
+   let section=null;
+   for(let e=heading.parentElement,n=0;e&&e!==cart&&n<9;e=e.parentElement,n++){
+    if(!controls(e).length)continue;
+    if(leaves(e,/^(payment method|payment information|payment options)$/i).length)break;
+    section=e;break;
+   }
+   if(!section)continue;
+   // Prefer a single native step when it contains the recognized heading and shipping choices only.
+   const native=heading.closest('.ec-cart-step:not(.ec-cart-step--empty)');
+   if(native&&native.contains(section)&&controls(native).length>=controls(section).length&&!leaves(native,/^(payment method|payment information|payment options)$/i).length)section=native;
+   mark(heading,'heading');
+   const choices=controls(section);
+   const parents=choices.map(c=>c.parentElement).filter(Boolean);
+   let group=parents[0];
+   while(group&&group!==section&&!choices.every(c=>group.contains(c)))group=group.parentElement;
+   if(group&&choices.length>1&&group!==section&&!group.contains(heading)&&!group.querySelector('button,a,[role="button"]'))mark(group,'group');
+   for(const radio of choices){
+    let row=radio.closest('.ec-radiogroup__item,.ec-radio-group__item,.ec-radiogroup__option,.ec-radio-group__option,.ec-shipping-method,.form-control--radio,label,[role="radio"]')||radio.parentElement;
+    if(!row||!section.contains(row)||controls(row).length!==1||row.contains(heading))row=radio.parentElement;
+    if(!row||!section.contains(row))continue;
+    // Outer native row includes price and delivery estimate; stop before any other controls or heading.
+    for(let p=row.parentElement,n=0;p&&p!==section&&p!==group&&n<5;p=p.parentElement,n++){
+     if(p.contains(heading)||controls(p).length!==1||p.querySelector('button,a,[role="button"],iframe,select,textarea,input:not([type="radio"]):not([type="hidden"])'))break;
+     if(/please choose a shipping method|fedex service marks|what happens next/i.test(clean(p)))break;
+     row=p;
+    }
+    if(!row||!clean(row)||row===section||row.contains(heading))continue;
+    mark(row,'row');mark(radio,'radio');
+    for(const e of leaves(row,/^(?:estimated arrival on:?.*|estimated delivery:?.*)$/i))mark(e,'estimate');
+    for(const e of leaves(row,/^\$\s*\d[\d,.]*$/))mark(e,'price');
+   }
+   for(const e of leaves(section,/^please choose a shipping method:?\s*$/i))mark(e,'hint');
+   for(const e of leaves(cart,/^FedEx service marks are owned by Federal Express Corporation and are used by permission\.?$/i))mark(e,'disclaimer');
+   for(const link of cart.querySelectorAll('a,button,[role="button"],[role="link"]')){
+    if(!visible(link))continue;
+    if(/^change address$/i.test(clean(link))){
+     mark(link,'address-edit');
+     for(let e=link.parentElement,n=0;e&&e!==cart&&n<6;e=e.parentElement,n++){
+      const t=clean(e).replace(/change address/i,'').trim();
+      if(e.contains(heading)||e.querySelector('input,select,textarea,iframe')||t.length>420||Array.from(e.querySelectorAll('a,button,[role="button"],[role="link"]')).some(a=>a!==link&&!a.contains(link)&&!link.contains(a)))break;
+      if(t.length>8){mark(e,'address');break;}
+     }
+    }
+    if(section.contains(link)&&/^continue$/i.test(clean(link))&&link.matches('button,[role="button"],.form-control__button'))mark(link,'continue');
+   }
+  }
+  for(const [e,attrs] of marks)for(const a of attrs)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  marks=next;
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+ function start(){
+  if(!document.getElementById(id)){
+   const style=document.createElement('style');style.id=id;
+   const base='html'+'#ecwid_html'.repeat(65)+' body#ecwid_body '+scope+' ';
+   const sel=k=>base+'['+prefix+k+']';
+   const rule=(k,body)=>sel(k)+'{'+body+'}';
+   const row=sel('row'),radio=sel('radio'),cont=sel('continue'),edit=sel('address-edit');
+   const checked=row+':has(input[type="radio"]:checked),'+row+'[aria-checked="true"],'+row+':has([role="radio"][aria-checked="true"])';
+   const enabled=':not(:disabled):not([aria-disabled="true"])';
+   style.textContent=
+    rule('heading','font:700 19px/1.35 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 7px!important;')
+    +rule('hint','font:400 13px/1.5 Sora,Arial,sans-serif!important;color:#bfb9c4!important;margin:0 0 12px!important;')
+    +rule('group','background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;')
+    +rule('row','box-sizing:border-box!important;min-width:0!important;max-width:100%!important;background:#17161b!important;border:1px solid #403943!important;border-radius:9px!important;margin:0 0 7px!important;padding:12px 14px!important;color:#f6f4f1!important;font-family:Sora,Arial,sans-serif!important;box-shadow:none!important;transition:background-color 200ms ease,border-color 200ms ease!important;')
+    +checked+'{background:#251a22!important;border-color:#ff1044!important;box-shadow:none!important;}'
+    +row+':has(input[type="radio"]:focus-visible),'+row+':has([role="radio"]:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +radio+'{accent-color:#ff1044!important;}'
+    +row+' :is(.form-control__radio-view,.form-control__radio-icon){border-color:#857d89!important;color:#857d89!important;}'
+    +row+':has(input[type="radio"]:checked) :is(.form-control__radio-view,.form-control__radio-icon),'+row+'[aria-checked="true"] :is(.form-control__radio-view,.form-control__radio-icon),'+row+':has([role="radio"][aria-checked="true"]) :is(.form-control__radio-view,.form-control__radio-icon){border-color:#ff1044!important;color:#ff1044!important;}'
+    +row+':has(input[type="radio"]:checked) .form-control__radio-view::after,'+row+':has(input[type="radio"]:checked) .form-control__radio-view::before{border-color:#ff1044!important;}'
+    +rule('estimate','font:400 11px/1.45 Sora,Arial,sans-serif!important;color:#bfb9c4!important;')
+    +rule('price','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;white-space:nowrap!important;')
+    +rule('address','box-sizing:border-box!important;min-width:0!important;background:#17161b!important;border:1px solid #403943!important;border-radius:10px!important;padding:13px 15px!important;margin:0 0 14px!important;font:400 13px/1.55 Sora,Arial,sans-serif!important;color:#f6f4f1!important;overflow-wrap:anywhere!important;')
+    +rule('address-edit','color:#ff7796!important;font:500 12px/1.4 Sora,Arial,sans-serif!important;text-decoration:none!important;')
+    +rule('disclaimer','font:400 11px/1.5 Sora,Arial,sans-serif!important;color:#a9a3ae!important;margin:8px 0 12px!important;')
+    +cont+enabled+'{background:#ff1044!important;border-color:#ff1044!important;color:#fff!important;transition:background-color 200ms ease,border-color 200ms ease!important;}'
+    +cont+enabled+' .form-control__button-text{color:#fff!important;}'
+    +'@media(hover:hover) and (pointer:fine){'+row+':hover{border-color:#ad4561!important;}'+checked.split(',').map(x=>x+':hover').join(',')+'{border-color:#ff1044!important;}'+edit+':hover{color:#ff1044!important;}'+cont+enabled+':hover{background:#e50e3d!important;border-color:#e50e3d!important;}}'
+    +cont+enabled+':active{background:#cf0b36!important;border-color:#cf0b36!important;}'
+    +'@media(max-width:767px){'+rule('heading','font-size:16px!important;')+rule('row','padding:10px 11px!important;margin-bottom:6px!important;')+rule('address','padding:11px 12px!important;margin-bottom:12px!important;')+rule('price','font-size:12px!important;')+'}'
+    +'@media(prefers-reduced-motion:reduce){'+row+','+cont+'{transition:none!important;}}';
+   document.head.appendChild(style);
+  }
+  observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-checked','aria-hidden','hidden']});
+  window.addEventListener('pageshow',schedule);schedule();
+ }
+ window[key]={version:'1.0',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
