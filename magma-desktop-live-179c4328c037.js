@@ -15,6 +15,13 @@ function modelOnly(name,brand){
  }
  return name;
 }
+function mhModelFirst(brand,model,shisha=false,card=null){
+ const full=brand+' '+model;
+ if(shisha)return true;
+ if(/\b(?:charcoals?|coals?|coconut|burners?|bowls?|hmds?|heat management|tongs?|bases?|vases?|hoses?|mouthpieces?|grommets?|adapters?|trays?|foil|screens?|brushes?|bags?|cases?|accessories|replacement|diffusers?|valves?|connectors?|springs?|cleaners?|mats?|wind covers?|caps?|lids?|stands?|parts?|filters?|handles?|tips?)\b/i.test(full))return false;
+ if(card?.matches?.('.hookah-card,[data-category="Hookahs" i],[data-category="Shisha" i]'))return true;
+ return /\bhookahs?\b/i.test(full)||/^(?:AGNI|Alpha|AEON|El ?Bomber|Union|MattPear|Conceptic Design|Misha|Don|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|MIG|Hoob|Zahrah|Khalil Mamoon|DSH|VZ|Geometry|Ocean|Blade|Regal|Mexanika Smoke|B2|Japona|Aladin|Shi Carver|Na Grani|Totem|Hooligan|Bodo|Koress|Tortuga|Avion|Karma|Shishabucks)$/i.test(brand.trim());
+}
 const seen=new WeakSet();
 function attach(){
  for(const host of document.querySelectorAll('magma-shopping')){
@@ -23,13 +30,18 @@ function attach(){
  const style=document.createElement('style');
  style.textContent=`
  .site-shell :is(.product-card,.hookah-card) .product-name .mh-repeated-brand{display:none!important}
- .site-shell :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
- .site-shell :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
+ .site-shell [data-mh-model-first] :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
+ .site-shell [data-mh-model-first] :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
  `;
  function render(){
  if(!style.isConnected)root.append(style);
  for(const card of root.querySelectorAll('.product-card,.hookah-card')){
  const label=card.querySelector('.product-brand'),dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
+ if(dest&&label){
+ const brand=label.textContent.trim(),name=dest.textContent.trim();
+ const shisha=/\b\d+\s*g\b/i.test(name)&&/shisha|tobacco|sarma|tangiers|darkside|al fakher|adalya|starway|musthave|element|fumari/i.test(brand);
+ card.toggleAttribute('data-mh-model-first',mhModelFirst(brand,modelOnly(name,brand),shisha,card));
+ }
  if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
  const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
  if(model===full)continue;
