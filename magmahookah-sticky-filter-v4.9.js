@@ -6181,13 +6181,13 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout polish V1.3 — cart through Go to Payment, desktop and mobile.
+/* MAGMA checkout polish V1.3.2 — cart through Go to Payment, desktop and mobile.
  * Replaces payment V1.2. All changes are presentation-only; no input values,
  * payment providers, order amounts, consent state or checkout events are altered.
  */
 (function(){
  'use strict';
- const key='__magmaCheckoutPolishV13',id='magma-checkout-polish-v13';
+ const key='__magmaCheckoutPolishV13',id='magma-checkout-polish-v132';
  if(window[key])return;
  const scope='.ec-store:is(.ec-store__cart-page,.ec-store__checkout-page) .ec-cart';
  const q='data-magma-polish13-';
@@ -6251,6 +6251,17 @@ function productLink(candidate,id){
     const role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
     if(!input&&!role)continue;
     mark(row,'debit');
+    // Include the radio's actual ancestor chain even if an inner wrapper
+    // has no text of its own. Preserve the actual input and radio artwork.
+    for(let e=(input||role)?.parentElement;e&&e!==row&&row.contains(e);e=e.parentElement){
+     if(!e.matches('input,svg,svg *,[class*="radio-view"],[class*="radio-icon"],[class*="radio__view"],[class*="radio__icon"]')&&!e.querySelector(otherInput))mark(e,'choice-shell');
+    }
+    // Native groups containing only this one choice may have their own
+    // frame and spacing. Never reach the heading, other methods or billing.
+    for(let e=row.parentElement,n=0;e&&e!==cart&&n<4;e=e.parentElement,n++){
+     if(!debit.test(clean(e))||e.querySelector(otherInput)||e.querySelectorAll('[data-magma-pay-theme-option]').length!==1)break;
+     mark(e,'choice-parent');
+    }
     const candidates=Array.from(row.querySelectorAll('*')).filter(e=>!e.matches('input,svg,svg *,[class*="radio-view"],[class*="radio-icon"],[class*="radio__view"],[class*="radio__icon"]')&&debit.test(clean(e))&&!e.querySelector(otherInput));
     for(const e of candidates){
      if(Array.from(e.children).some(c=>debit.test(clean(c)))||e.contains(input)||e.contains(role)||e.matches('label,.form-control,[role="radio"]'))mark(e,'choice-shell');
@@ -6280,7 +6291,7 @@ function productLink(candidate,id){
    const row=sel('debit'),shell=row+' ['+q+'choice-shell]',label=row+' ['+q+'choice-label]';
    const view=row+' ['+q+'indicator]',native=row+' input['+q+'native-indicator]';
    const selected=[row+':has(input[type="radio"]:checked)',row+'[aria-checked="true"]',row+':has([role="radio"][aria-checked="true"])'];
-   const flat='background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;';
+   const flat='background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;backdrop-filter:none!important;';
    const circle='box-sizing:border-box!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;flex:0 0 18px!important;border:1.5px solid #857d89!important;border-radius:50%!important;background:#17161b!important;box-shadow:none!important;';
    const checked='border-color:#ff1044!important;background:radial-gradient(circle at center,#ff1044 0 4px,transparent 4.5px),#251a22!important;';
    style.textContent=
@@ -6290,16 +6301,18 @@ function productLink(candidate,id){
     +rule('proper-value','text-transform:capitalize!important;')
     +sel('placeholder')+'::placeholder{text-transform:capitalize!important;}'
     +rule('address','text-transform:capitalize!important;')
-    +rule('payment-heading','text-transform:capitalize!important;margin-block:0 10px!important;padding-block:0!important;')
+    +rule('payment-heading','text-transform:capitalize!important;margin-block:0 10px!important;padding-block:14px 0!important;')
     +rule('payment-top','margin-block-start:0!important;padding-block-start:0!important;min-height:0!important;')
     +rule('before-payment','margin-block-end:10px!important;padding-block-end:10px!important;')
-    +row+'{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:48px!important;padding:0!important;margin-block:0 12px!important;border-radius:9px!important;border:1px solid #403943!important;background:#17161b!important;'+flat+'}'
+    +row+'{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:50px!important;max-height:none!important;padding:10px 12px!important;margin-block:0 10px!important;border-radius:9px!important;border:1px solid #403943!important;background:#17161b!important;position:relative!important;isolation:isolate!important;'+flat+'}'
     +selected.join(',')+'{background:#251a22!important;border:1px solid #ff1044!important;'+flat+'}'
     +shell+'{box-sizing:border-box!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;'+flat+'}'
-    +row+' > ['+q+'choice-shell]{padding:12px 14px!important;min-height:48px!important;}'
-    +row+':not(:has(> ['+q+'choice-shell])){padding:12px 14px!important;}'
-    +row+'::before,'+row+'::after,'+shell+'::before,'+shell+'::after{box-shadow:none!important;filter:none!important;}'
-    +label+'{font:600 14px/1.45 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin-block:0!important;padding-block:0!important;white-space:normal!important;}'
+    +sel('choice-parent')+'{box-sizing:border-box!important;height:auto!important;min-height:0!important;max-height:none!important;margin-block:0!important;padding:0!important;border:0!important;background:transparent!important;'+flat+'}'
+    +row+' > ['+q+'choice-shell]{min-height:28px!important;padding:0!important;}'
+    +row+'::before,'+row+'::after,'+shell+'::before,'+shell+'::after,'+sel('choice-parent')+'::before,'+sel('choice-parent')+'::after{background-image:none!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;}'
+    +row+':not(label,[role="radio"])::before,'+row+':not(label,[role="radio"])::after{content:none!important;display:none!important;}'
+    +sel('choice-parent')+':not(label,[role="radio"])::before,'+sel('choice-parent')+':not(label,[role="radio"])::after{content:none!important;display:none!important;}'
+    +label+'{font:600 14px/1.45 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;white-space:normal!important;'+flat+'}'
     +view+'{'+circle+'}'
     +view+'::before,'+view+'::after{content:none!important;display:none!important;}'
     +view+' svg{visibility:hidden!important;}'
@@ -6310,14 +6323,14 @@ function productLink(candidate,id){
     +row+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
     +base+'[data-magma-pay-theme-note]{resize:vertical!important;min-height:84px!important;}'
     +base+'[data-magma-pay-theme-note]::placeholder{color:#a9a3ae!important;opacity:1!important;}'
-    +'@media(max-width:767px){'+rule('before-payment','margin-block-end:8px!important;padding-block-end:8px!important;')+row+' > ['+q+'choice-shell],'+row+':not(:has(> ['+q+'choice-shell])){padding:10px 12px!important;}'+base+'[data-magma-pay-theme-note]{font-size:16px!important;}}'
+    +'@media(max-width:767px){'+rule('before-payment','margin-block-end:8px!important;padding-block-end:8px!important;')+row+'{padding:9px 12px!important;min-height:48px!important;}'+base+'[data-magma-pay-theme-note]{font-size:16px!important;}}'
     +'@media(forced-colors:active){'+native+'{appearance:auto!important;-webkit-appearance:auto!important;}}';
    document.head.appendChild(style);
   }
   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-ship-theme-address','data-magma-pay-theme-delivery','data-magma-pay-theme-billing','placeholder','aria-checked']});
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.3',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
+ window[key]={version:'1.3.2',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
