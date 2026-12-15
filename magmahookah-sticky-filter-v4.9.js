@@ -6462,7 +6462,7 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.3 — native shipping selection, refined checkbox, single-method payment summary.
+/* MAGMA checkout V1.9.4 — native shipping selection, refined checkbox, payment simplification.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -6579,6 +6579,24 @@ function productLink(candidate,id){
   function prop(e,k,v,priority=''){if(!nextStyles.has(e))nextStyles.set(e,new Map());nextStyles.get(e).set(k,v);if(!styles.has(e))styles.set(e,new Map());if(!styles.get(e).has(k))styles.get(e).set(k,[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)]);if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!==priority)e.style.setProperty(k,v,priority);}
   for(const cart of document.querySelectorAll(scope)){
    if(!visible(cart))continue;
+   // Native payment labels include hidden order-summary text. Identify the
+   // sole card method by its native group/name and visible title instead.
+   // Keep the selected input in place; only conceal its redundant selector UI.
+   const paymentStep=cart.querySelector('.ec-cart-step--payment.ec-cart-step--current');
+   if(paymentStep&&visible(paymentStep)){
+    const methods=Array.from(paymentStep.querySelectorAll('input[type="radio"][name="checkout-payment-method"]'));
+    const input=methods.length===1?methods[0]:null;
+    const row=input?.closest('label.ec-radiogroup__item');
+    const group=input?.closest('.ec-radiogroup');
+    const title=row?.querySelector('.ec-radiogroup__title');
+    const hasOtherControls=group&&Array.from(group.querySelectorAll('input,textarea,select,iframe,button,a,[role="button"],[role="link"],[contenteditable="true"]')).some(e=>e!==input&&!e.matches('input[type="hidden"]'));
+    const hasOtherRole=group&&Array.from(group.querySelectorAll('[role="radio"]')).some(e=>!e.contains(input));
+    if(input?.checked&&!input.disabled&&row&&group&&paymentStep.contains(group)&&debit.test(clean(title))&&!hasOtherControls&&!hasOtherRole){
+     mark(paymentStep,'single-payment-hidden');mark(group,'payment-method-hidden');
+     prop(group,'display','none','important');
+     report.paymentCardHidden=true;
+    }
+   }
    // Compact the actual active step, retaining a 14px heading inset.
    for(const heading of leaves(cart,/^(?:shipping\s*&\s*delivery|shipping method)$/i)){
     if(heading.closest('.ec-cart-step--empty'))continue;
@@ -6931,6 +6949,7 @@ function productLink(candidate,id){
     +base+'[data-magma-pay-theme-option]:not(['+q+'payment-single]){box-sizing:border-box!important;min-height:44px!important;height:44px!important;max-height:44px!important;padding:0 12px!important;display:flex!important;align-items:center!important;box-shadow:none!important;background-image:none!important;overflow:visible!important;}'
     +base+'[data-magma-pay-theme-option] :is(.form-control,.form-control--radio,.ec-radiogroup__item,.ec-radio-group__item,label):has(input[type="radio"]){min-height:0!important;height:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;background-image:none!important;border:0!important;}'
     +base+'[data-magma-pay-theme-option]::before,'+base+'[data-magma-pay-theme-option]::after{box-shadow:none!important;background-image:none!important;filter:none!important;}'
+    +sel('single-payment-hidden')+' ['+q+'payment-summary]{display:none!important;}'
     +'@media(max-width:767px){'+rule('rate','padding:8px 9px!important;')+rule('rate-name','font-size:12px!important;')+rule('long-rate','font-size:clamp(10px,2.8vw,12px)!important;') +rule('payment','padding:0 12px!important;')+'}';
    document.head.appendChild(style);
   }
@@ -6971,9 +6990,10 @@ function productLink(candidate,id){
   // Native form submission is intentionally not intercepted.
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.3',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.4',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
 
 /* MAGMA mobile shipping choice V1.0 — require the customer's native shipping choice.
  * Ecwid may retain a rate estimate internally; never invent a null/zero rate.
@@ -7171,6 +7191,133 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
+
+/* MAGMA checkout refinement V2.0 — shared desktop/mobile presentation.
+ * One visual surface per completed step; native fields, values, payment
+ * selection, billing controls and checkout event handlers are unchanged.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaCheckoutRefinementV2',id='magma-checkout-refinement-v2';
+ if(window[key])return;
+ const scope='.ec-store.ec-store__checkout-page .ec-cart';
+ const base='html'+'#ecwid_html'.repeat(110)+' body#ecwid_body '+scope+' ';
+ const done='.ec-cart-step--done:not(.ec-cart-step--current):is(.ec-cart-step--email,.ec-cart-step--address,.ec-cart-step--delivery)';
+ const outer=done+' > .ec-cart-step__wrap';
+ const block=outer+' > .ec-cart-step__block';
+ const inner=block+' > .ec-cart-step__wrap';
+ const title=inner+' > .ec-cart-step__title';
+ const body=inner+' > .ec-cart-step__body';
+ const section=body+' > .ec-cart-step__section';
+ const edit=section+' > .ec-cart-step__change';
+ const billing='[data-magma-pay-theme-billing]';
+ const billingEdit='[data-magma-pay-theme-billing-edit]';
+ const current='.ec-cart-step--current';
+ const fieldParent=current+' .form-control:not(.form-control--select):has(> input.form-control__text:not([type="hidden"]))';
+ const input=current+' .form-control:not(.form-control--select) > input.form-control__text:not([type="hidden"]):not([type="radio"]):not([type="checkbox"])';
+ const select=current+' .form-control--select';
+ const selectFace=select+' > input.form-control__text';
+ const textarea=current+' textarea.form-control__textarea';
+ const next=current+' .ec-form__row--continue';
+ const button=next+' .form-control--button > button.form-control__button';
+ const enabled=button+':not(:disabled):not([aria-disabled="true"]):not(.form-control--disabled *):not(.form-control--loading *)';
+ const heading=current+' :is([data-magma-pay-theme-heading],[data-magma-v15-stage-heading])';
+ const neutral='box-sizing:border-box!important;min-width:0!important;max-width:100%!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;';
+ const surface='box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;background:#17161b!important;border:1px solid #38353f!important;border-radius:11px!important;box-shadow:none!important;';
+ const copy='font:400 14px/1.55 Sora,Arial,sans-serif!important;color:#f6f4f1!important;text-transform:none!important;';
+ const rule=(selector,css)=>base+selector+'{'+css+'}';
+ const icon=path=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ff1044" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>')+'")';
+ const mail=icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>');
+ const pin=icon('<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>');
+ const truck=icon('<path d="M3 6h11v11H3zM14 10h4l3 4v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>');
+ function start(){
+  if(document.getElementById(id))return;
+  const style=document.createElement('style');style.id=id;
+  style.textContent=
+   // Completed Email, Address and Shipping cards share one native owner.
+   rule(done,neutral+'width:100%!important;margin:0 0 12px!important;padding:0!important;min-height:0!important;')
+   +rule(outer,neutral+'width:100%!important;margin:0!important;padding:0!important;')
+   +rule(block,surface+'display:block!important;margin:0!important;padding:16px 18px!important;min-height:0!important;height:auto!important;max-height:none!important;')
+   +rule(block+' > .ec-cart-step__icon--done','display:none!important;')
+   +rule(inner,neutral+'display:block!important;width:100%!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;')
+   +rule(title,'display:flex!important;align-items:center!important;gap:9px!important;position:static!important;inset:auto!important;width:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0 0 7px!important;padding:0!important;border:0!important;background:transparent!important;opacity:1!important;visibility:visible!important;overflow:visible!important;clip:auto!important;clip-path:none!important;white-space:normal!important;text-indent:0!important;font:600 15px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;text-transform:none!important;')
+   +rule(title+'::before','content:""!important;display:block!important;position:static!important;inset:auto!important;transform:none!important;flex:0 0 19px!important;width:19px!important;height:19px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;mask:none!important;-webkit-mask:none!important;background-color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:19px 19px!important;')
+   +rule(title+'::after','content:none!important;display:none!important;')
+   +rule(title.replace(done,done+'.ec-cart-step--email')+'::before','background-image:'+mail+'!important;')
+   +rule(title.replace(done,done+'.ec-cart-step--address')+'::before','background-image:'+pin+'!important;')
+   +rule(title.replace(done,done+'.ec-cart-step--delivery')+'::before','background-image:'+truck+'!important;')
+   +rule(body,neutral+'width:100%!important;margin:0!important;padding:0!important;')
+   +rule(section,neutral+'display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:7px 16px!important;width:100%!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;'+copy)
+   +rule(section+'::before','content:none!important;display:none!important;')
+   +rule(section+'::after','content:none!important;display:none!important;')
+   +rule(section+' > .ec-cart-step__text','flex:1 1 240px!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-wrap:anywhere!important;word-break:normal!important;'+copy)
+   +rule(section+' .ec-cart-step__text :is(p,span,div)','margin-block:0!important;text-transform:none!important;line-height:1.55!important;')
+   +rule(edit,'display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;float:none!important;position:static!important;margin:0!important;padding:4px 0!important;min-height:30px!important;font:500 13px/1.4 Sora,Arial,sans-serif!important;color:#ff7796!important;text-decoration:none!important;text-transform:none!important;white-space:normal!important;')
+   +rule(block+':focus-visible','outline:2px solid #ff7796!important;outline-offset:3px!important;')
+   +rule(edit+':focus-visible','outline:2px solid #ff7796!important;outline-offset:3px!important;border-radius:3px!important;')
+   // Keep billing compact, with native customer text and edit action intact.
+   +rule(billing,surface+'padding:16px 18px!important;margin:0 0 16px!important;min-height:0!important;height:auto!important;max-height:none!important;'+copy)
+   +rule(billing+' :is(p,span,div)','text-transform:none!important;')
+   +rule(billing+' > p','margin:0!important;line-height:1.55!important;')
+   +rule(billing+' > p + p','margin-block-start:6px!important;')
+   +rule(billing+' > p:first-child','font-weight:600!important;')
+   +rule(billing+' > p:has('+billingEdit+')','margin-block-start:10px!important;')
+   +rule(billingEdit,'display:inline-flex!important;align-items:center!important;min-height:30px!important;margin:0!important;padding:4px 0!important;font:500 13px/1.4 Sora,Arial,sans-serif!important;color:#ff7796!important;text-decoration:none!important;text-transform:none!important;')
+   +rule(billingEdit+':focus-visible','outline:2px solid #ff7796!important;outline-offset:3px!important;border-radius:3px!important;')
+   +rule(heading,'font:700 20px/1.35 Sora,Arial,sans-serif!important;color:#f6f4f1!important;text-transform:none!important;margin:0 0 14px!important;padding:0!important;')
+   +rule('[data-magma-pay-theme-note-heading]','font:600 14px/1.5 Sora,Arial,sans-serif!important;color:#f6f4f1!important;text-transform:none!important;margin:0 0 8px!important;')
+   // The actual select overlay keeps its native opacity, dimensions and events.
+   +rule(fieldParent,'background:transparent!important;border:0!important;box-shadow:none!important;')
+   +rule(input,surface+'height:48px!important;min-height:48px!important;max-height:none!important;padding-inline:13px!important;'+copy+'transition:border-color 160ms ease,box-shadow 160ms ease!important;')
+   +rule(select,surface+'height:48px!important;min-height:48px!important;margin-inline:0!important;transition:border-color 160ms ease,box-shadow 160ms ease!important;')
+   +rule(selectFace,'box-sizing:border-box!important;width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;padding-inline:13px 38px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;'+copy)
+   +rule(current+' .form-control--textarea','box-sizing:border-box!important;width:100%!important;min-height:0!important;height:auto!important;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;')
+   +rule(textarea,surface+'min-height:108px!important;height:auto!important;padding:12px 13px!important;resize:vertical!important;'+copy+'transition:border-color 160ms ease,box-shadow 160ms ease!important;')
+   +rule(input+'::placeholder','color:#a9a3ae!important;text-transform:none!important;opacity:1!important;')
+   +rule(textarea+'::placeholder','color:#a9a3ae!important;text-transform:none!important;opacity:1!important;')
+   +rule(input+':focus','border-color:#ff1044!important;outline:2px solid #ff7796!important;outline-offset:2px!important;')
+   +rule(select+':focus-within','border-color:#ff1044!important;outline:2px solid #ff7796!important;outline-offset:2px!important;')
+   +rule(textarea+':focus','border-color:#ff1044!important;outline:2px solid #ff7796!important;outline-offset:2px!important;')
+   +rule(current+' .form-control--error :is(input.form-control__text,textarea.form-control__textarea)','border-color:#ff738f!important;')
+   +rule(current+' .form-control--select.form-control--error','border-color:#ff738f!important;')
+   +rule(current+' :is(input.form-control__text,textarea.form-control__textarea)[aria-invalid="true"]','border-color:#ff738f!important;')
+   +rule(current+' :is(input.form-control__text,textarea.form-control__textarea)[data-magma-v15-invalid-input]','border-color:#ff738f!important;')
+   +rule(current+' .form-control--select:has([data-magma-v15-invalid-input])','border-color:#ff738f!important;')
+   +rule(current+' .form-control--select[data-magma-v15-invalid]','border-color:#ff738f!important;')
+   // Stretch the native Continue/Go to Payment chain, including its half column.
+   +rule(next,'box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-block-start:16px!important;')
+   +rule(next+' > .ec-form__cell','box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;flex-basis:100%!important;margin-inline:0!important;')
+   +rule(next+' .form-control--button','box-sizing:border-box!important;width:100%!important;max-width:100%!important;')
+   +rule(button,'box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:100%!important;min-height:50px!important;height:auto!important;padding:12px 18px!important;border-radius:10px!important;font:600 15px/1.45 Sora,Arial,sans-serif!important;')
+   +rule(enabled,'background:#ff1044!important;border:1px solid #ff1044!important;color:#fff!important;box-shadow:none!important;transition:background-color 160ms ease,border-color 160ms ease!important;')
+   +rule(enabled+':focus-visible','outline:2px solid #ff7796!important;outline-offset:3px!important;')
+   +rule(':is([data-magma-desktop-checkout-next],[data-magma-checkout-next])','margin-block:24px 10px!important;padding-block-start:0!important;')
+   +'@media(max-width:767px){'
+   +rule(block,'padding:14px!important;')
+   +rule(title,'font-size:14px!important;gap:8px!important;')
+   +rule(section,'display:block!important;')
+   +rule(edit,'margin-block-start:6px!important;min-height:38px!important;font-size:14px!important;')
+   +rule(billing,'padding:14px!important;margin-block-end:14px!important;')
+   +rule(billingEdit,'min-height:38px!important;font-size:14px!important;')
+   +rule(heading,'font-size:18px!important;margin-block-end:12px!important;')
+   +rule(input,'font-size:16px!important;')
+   +rule(selectFace,'font-size:16px!important;')
+   +rule(textarea,'font-size:16px!important;min-height:100px!important;')
+   +rule(button,'min-height:50px!important;font-size:15px!important;')
+   +'}'
+   +'@media(hover:hover) and (pointer:fine){'
+   +rule(edit+':hover','color:#ff1044!important;text-decoration:underline!important;text-underline-offset:3px!important;')
+   +rule(billingEdit+':hover','color:#ff1044!important;text-decoration:underline!important;text-underline-offset:3px!important;')
+   +rule(enabled+':hover','background:#e60e3d!important;border-color:#e60e3d!important;')
+   +'}'
+   +'@media(prefers-reduced-motion:reduce){'
+   +rule(input,'transition:none!important;')+rule(select,'transition:none!important;')+rule(textarea,'transition:none!important;')+rule(button,'transition:none!important;')
+   +'}';
+  document.head.appendChild(style);
+ }
+ window[key]={version:'2.0',dispose(){document.getElementById(id)?.remove();delete window[key];}};
+ if(document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
 
 /* MAGMA cart thumbnail separation — V1.7, independent of optional detail markers. */
 (function(){
