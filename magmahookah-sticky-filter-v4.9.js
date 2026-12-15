@@ -119,9 +119,14 @@
     const mode = direct ? 'test' : 'feedback';
     const pages = new Map([['Cart','cart'],['Favorites','account/favorites'],['Account','account']]);
     let observer, invalid, lastOpen = 0;
+    let checkReady, tries=0;
     function options() {
-      if (view && typeof window.Ecwid?.openPage === 'function')
-        parent.postMessage({type:'mh29:bound', mode}, origin);
+      clearTimeout(checkReady);
+      if (!view) return;
+      if(typeof window.Ecwid?.openPage === 'function'){
+        parent.postMessage({type:'mh29:bound',mode},origin);
+        tries=0;
+      }else if(++tries<45)checkReady=setTimeout(options,400);
     }
     function watchCatalog() {
       if (observer || !document.body) return;
@@ -135,6 +140,7 @@
       observer.observe(document.body,{childList:true,subtree:true});
     }
     function endWatch() {
+      clearTimeout(checkReady);tries=0;
       observer?.disconnect(); observer = null;
       cancelAnimationFrame(invalid); invalid = 0;
     }
@@ -168,7 +174,8 @@
       if (enabled !== true || ![top, header, height].every(Number.isFinite) ||
           header < 0 || header > 320 || height <= header + TOP + BOTTOM || height > 20000) return;
       const resized = !view || view.height !== height || view.header !== header;
-      view = {top, header, height};
+      const surface=e.data.surface===true;
+      view = {top, header, height, surface};
       if (!viewStyle) {
         viewStyle = document.createElement('style');
         viewStyle.id = 'mh28-filter-layout';
@@ -191,7 +198,8 @@
         watchCatalog();
         if (!active || !active.filter.isConnected) refresh();
       }
-      active?.followHeader(resized);
+      active?.followHeader(resized || e.data.handshake === true);
+      if(surface && active) active.confirmPaint();
     }
     window.addEventListener('message',receive);
     disconnectView = () => {
@@ -242,8 +250,188 @@
 
     // Keep the actual controls on a separate composited layer. A paused
     // animation can be positioned without a style mutation on every tick.
-    var motion = null;
+    var motion = null, confirmFrame = 0;
+    function confirmPaint(){
+      if(!confirmFrame && mirrorUpdate)confirmFrame=requestAnimationFrame(()=>{
+        confirmFrame=0;
+        if(alive && view?.surface && mirrorUpdate)parent.postMessage({
+          type:'mh30:painted',mode:parent===window.top?'test':'feedback',top:view.top
+        },'https://www.magmahookah.com');
+      });
+    }
+    // Wix scrolls the outer document. Chrome can discard the whole tall,
+    // cross-origin store surface between compositor commits on a large fling.
+    // Cache the current *visible* catalogue controls while idle, never in the
+    // scroll handler. Only pixels go to the verified parent. No form values
+    // except the numeric catalogue price bounds. No copy is interactive.
+    let mirrorStop, mirrorUpdate;
+    function prepareSurface() {
+      if (mirrorStop || !view?.surface || !window.createImageBitmap || !window.ResizeObserver) return;
+      const wrap = filter.querySelector('.ec-filters__wrap');
+      if (!wrap || !wrap.querySelector('.ec-filters__wrap-inner')) return;
+      const origin = 'https://www.magmahookah.com', mode = parent===window.top?'test':'feedback';
+      let timer, generation = 0, hasSurface = false, stopped = false;
+      function clear(){
+        if (hasSurface) parent.postMessage({type:'mh30:clear',mode},origin);
+        hasSurface = false;
+      }
+      function queue(){
+        clearTimeout(timer);
+        generation++;
+        clear();
+        if (!stopped) timer = setTimeout(paintPanel,150);
+      }
+      async function paintPanel(){
+        const ticket = generation;
+        if (stopped || !view?.surface || !wrap.isConnected || !travelLimit ||
+            filter.contains(document.activeElement)) return;
+        if(document.fonts?.status==='loading'){document.fonts.ready.then(queue);return}
+        // Don't capture free text, open overlays or unknown widget layouts.
+        if ([...wrap.querySelectorAll('input:not([type="checkbox"]):not([type="radio"])')].some(n=>
+          n.value && !(n.closest('.ec-filter--price') && /^[$\d,. ]{1,16}$/.test(n.value)))) return;
+        try {
+          const rect = wrap.getBoundingClientRect();
+          const {width:w,height:h} = rect;
+          if (w<160 || w>360 || h<80 || h>1400) return;
+          const d = Math.max(1,Math.min(2,devicePixelRatio||1)), px = v=>parseFloat(v)||0;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(d*w);canvas.height = Math.ceil(d*h);
+          const ctx = canvas.getContext('2d');
+          if (!ctx?.roundRect) return;
+          ctx.scale(d,d);
+          function box(x,y,width,height,color,rad=0,outline=0){
+            if (!color || color==='rgba(0, 0, 0, 0)' || width<=0 || height<=0) return;
+            ctx.beginPath();
+            ctx.roundRect(x,y,width,height,Math.max(0,rad));
+            if (outline) {ctx.lineWidth=outline; ctx.strokeStyle=color;ctx.stroke()}
+            else {ctx.fillStyle=color;ctx.fill()}
+          }
+          function line(x,y,path,color,weight){
+            ctx.save();ctx.translate(x,y);ctx.lineWidth=weight;ctx.lineCap='round';
+            ctx.strokeStyle=color;ctx.stroke(new Path2D(path));ctx.restore();
+          }
+          function text(s,t,x,cy){
+            if (!t || !px(s.fontSize) || s.color==='rgba(0, 0, 0, 0)') return;
+            ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;
+            if ('letterSpacing' in ctx) ctx.letterSpacing=px(s.letterSpacing)+'px';
+            ctx.fillStyle=s.color;
+            const m=ctx.measureText('Hg');
+            ctx.fillText(t,x,cy+((m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)||px(s.fontSize)*.72)/2);
+          }
+          function walk(n,lo,hi){
+            const r=n.getBoundingClientRect(), x=r.left-rect.left,y=r.top-rect.top,W=r.width,H=r.height;
+            if (!W||!H||y>=hi||y+H<=lo) return;
+            const s=getComputedStyle(n);
+            if (s.visibility!=='visible'||s.opacity==='0')return;
+            ctx.save();
+            ctx.globalAlpha*=Number(s.opacity);
+            const rad=px(s.borderRadius),bw=px(s.borderTopWidth),bg=s.backgroundImage;
+            if (n.classList.contains('ec-range__runner')){
+              box(x+4.5,y+4.5,15,15,'#ff1044',8);box(x+7,y+7,10,10,'#19171c',5);
+            }else{
+              box(x,y,W,H,s.backgroundColor,rad);
+              if (bg.startsWith('linear-gradient')){
+                const colors=bg.match(/rgba?\([^)]+\)/g)||[],grad=ctx.createLinearGradient(x,y,x,y+H);
+                if(colors.length>1){
+                  colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
+                  box(x,y,W,H,grad,rad);
+                }
+              }
+              if(bw&&bw===px(s.borderRightWidth)&&bw===px(s.borderLeftWidth))
+                box(x+bw/2,y+bw/2,W-bw,H-bw,s.borderTopColor,rad,bw);
+              else {
+                if(bw)box(x,y,W,bw,s.borderTopColor);
+                const bh=px(s.borderBottomWidth);if(bh)box(x,y+H-bh,W,bh,s.borderBottomColor);
+              }
+            }
+            if(s.overflowY!=='visible'){
+              lo=Math.max(lo,y);hi=Math.min(hi,y+H);
+              ctx.beginPath();ctx.rect(x,y,W,H);ctx.clip();
+            }
+            const pseudo=k=>getComputedStyle(n,'::'+k);
+            function label(c){
+              if(c.display==='none'||!c.content||!c.content.startsWith('"')||c.content.length<=2)return;
+              const t=c.content.slice(1,-1),abs=c.position==='absolute';
+              const top=abs?y+px(c.top)+bw:y;
+              text(c,t,abs?x+px(c.left)+px(s.borderLeftWidth):x,top+(abs?(px(c.height)||H):H)/2);
+            }
+            if(n.classList.contains('ec-filters__top')){
+              const c=pseudo('before');
+              label(c);
+              line(x+W-18,y+4,'M2 4h13 M2 8h13 M2 12h13 M6 2v4 M12 6v4 M7 10v4','#ff1747',1.45);
+            }else if(n.classList.contains('form-control__checkbox-view')){
+              const c=pseudo('after');
+              if(c.display!=='none'){
+                box(x+1,y+1,W-2,H-2,c.backgroundColor,3);
+                box(x+1.5,y+1.5,W-3,H-3,c.borderTopColor,3,1);
+              }
+              if(n.closest('label')?.querySelector('input:checked')) {
+                box(x+1,y+1,W-2,H-2,'#ff1044',3);line(x,y,'M5 10l3 3 6-6','#fff',1.8);
+              }
+              ctx.restore();return;
+            }else if(n.classList.contains('form-control__arrow')){
+              const svg=n.querySelector('svg');
+              const up=svg&&getComputedStyle(svg).transform.startsWith('matrix(-1');
+              line(x,y,up?'M3 9l4-4 4 4':'M3 5l4 4 4-4',s.color,1.1);
+              ctx.restore();return;
+            }else if(n.classList.contains('form-control__ico-btn')){
+              line(x+5,y+2,'M3 10a5 5 0 1 1 1 1L0 14',s.color,1.4);
+              ctx.restore();return;
+            }else if(n.tagName==='INPUT'){
+              if (n.type!=='checkbox'&&n.type!=='radio'){
+                const value=n.closest('.ec-filter--price')?n.value:'';
+                text(value?s:pseudo('placeholder'),value||n.placeholder,x+px(s.paddingLeft),y+H/2);
+              }
+            }else if(n.matches('.form-control,.form-control__select-text,.form-control__inline-label,.form-control__button-text')){
+              label(pseudo('before'));label(pseudo('after'));
+            }
+            for (const child of n.childNodes) {
+              if (child.nodeType===1) walk(child,lo,hi);
+              else if(child.nodeType===3&&child.textContent.trim()&&px(s.fontSize)){
+                const range=document.createRange();range.selectNodeContents(child);
+                const q=range.getBoundingClientRect();
+                if(q.width)text(s,child.textContent.trim(),q.left-rect.left,q.top-rect.top+q.height/2);
+              }
+            }
+            if(n.scrollHeight>n.clientHeight+2&&['auto','scroll'].includes(s.overflowY)){
+              const sw=Math.min(10,Math.max(0,W-n.clientWidth));
+              if(sw>2){
+                const len=H-18,thumb=Math.max(14,len*H/n.scrollHeight);
+                box(x+W-sw,y,sw,H,'#1d1d20',sw/2);
+                box(x+W-sw+2,y+9+(len-thumb)*n.scrollTop/(n.scrollHeight-n.clientHeight),
+                  sw-4,thumb,'#f31348',4);
+              }
+            }
+            ctx.restore();
+          }
+          walk(wrap,0,h);
+          const image=await createImageBitmap(canvas);
+          if(stopped||ticket!==generation||!view?.surface||!wrap.isConnected){image.close();return}
+          const offset=rect.top-filter.getBoundingClientRect().top;
+          parent.postMessage({type:'mh30:surface',mode,image,base:base+offset,left:rect.left,
+            pin:view.header+TOP+offset,travel:travelLimit,width:w,height:h},origin,[image]);
+          hasSurface=true;
+        } catch (_) { clear(); } // The native panel remains the default.
+      }
+      const changes=new MutationObserver(queue);
+      changes.observe(wrap,{childList:true,subtree:true,characterData:true,attributes:true,
+        attributeFilter:['checked','aria-expanded','aria-checked','hidden']});
+      const sizes=new ResizeObserver(queue);sizes.observe(wrap);
+      const events=['input','change','focusin','focusout','scroll','transitionend'];
+      for(const name of events)wrap.addEventListener(name,queue,{capture:true,passive:true});
+      mirrorUpdate=()=>{if(!wrap.isConnected){mirrorStop();prepareSurface()}else queue()};
+      mirrorStop=()=>{
+        stopped=true;clear();clearTimeout(timer);
+        sizes.disconnect();changes.disconnect();
+        for(const name of events)wrap.removeEventListener(name,queue,true);
+        mirrorStop=mirrorUpdate=null;
+      };
+      document.fonts?.ready.then(queue);
+      queue();
+    }
+
     function clearHeader() {
+      mirrorStop?.();cancelAnimationFrame(confirmFrame); confirmFrame=0;
       if (motion) {
         motion.cancel(); motion = null;
         set('transform','translate3d(0,' + current + 'px,0)');
@@ -289,6 +477,7 @@
           } catch (_) {}
         }
       }
+      if(view.surface && resized){prepareSurface();mirrorUpdate?.()}
       iframeTop = view.top;
       target = clamp(view.header + TOP - iframeTop - base, 0, travelLimit);
       const next = Math.round(target * 100) / 100;
@@ -423,6 +612,7 @@
     return {
       filter: filter,
       followHeader: followHeader,
+      confirmPaint,
       undo: function () {
         if (!alive) return;
         alive = false;
@@ -8039,7 +8229,33 @@ html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-searc
       if(e.source!==parent||e.origin!==shop)return;
       if(!(feedback&&e.data?.type==='mh26:feedback')&&!(test&&e.data?.type==='mh27:test'))return;
       whenReady(()=>{
-        if(isSearch){apply();return}
+        if(isSearch){
+          apply();
+          if(e.data.header===30 && document.body?.id==='search_panel' &&
+            !document.getElementById('mh30-field')){
+            const field=document.createElement('style');
+            field.id='mh30-field';
+            field.textContent=`
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{
+  height:36px!important;background:linear-gradient(#151518,#101012)!important;border-color:#414146!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:hover{border-color:#bd3151!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-within{
+  border-color:#ff1044!important;box-shadow:0 0 0 2px #ff10441c,0 0 10px #ff10441c!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 input.ecwid-search-widget__input{
+  height:34px!important;font:400 12px/17px Sora,Arial,sans-serif!important;padding:0 14px 0 1px!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 input::placeholder{color:#c5c4cc!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.ecwid-search-widget__btn{
+  flex-basis:40px!important;height:34px!important;padding:0 0 0 3px!important
+}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg path{fill:#adadb7!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-within button svg path{fill:#ff1044!important}`;
+            document.head.append(field);
+          }
+          return;
+        }
         if(!started){
           started=true;
           new MutationObserver(()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;read()})})
