@@ -7416,9 +7416,12 @@ html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-searc
     if(isSearch&&has('viewMode','editor')&&has('siteRevision','-1')){
       whenReady(apply);return;
     }
-    // Feedback uses real site-mode frames. No display change or data reading
-    // until the same MAGMA desktop Feedback host explicitly activates a frame.
-    if(parent===window||!has('viewMode','site')||!has('siteRevision','1205'))return;
+    // The existing Feedback frame and the direct Wix test link use separate
+    // activation messages. Never style on a revision number alone.
+    if(parent===window||!has('viewMode','site'))return;
+    const feedback=has('siteRevision','1205');
+    const test=parent===window.top&&(has('siteRevision','1202')||feedback);
+    if(!test&&!feedback)return;
     let started=false,last,frame;
     const send=(value,force)=>{
       if(!force&&last===value)return;
@@ -7432,7 +7435,8 @@ html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-searc
       send(number&&Number.isSafeInteger(Number(number[1]))?Number(number[1]):null,force);
     };
     addEventListener('message',e=>{
-      if(e.source!==parent||e.origin!==shop||e.data?.type!=='mh26:feedback')return;
+      if(e.source!==parent||e.origin!==shop)return;
+      if(!(feedback&&e.data?.type==='mh26:feedback')&&!(test&&e.data?.type==='mh27:test'))return;
       whenReady(()=>{
         if(isSearch){apply();return}
         if(!started){
