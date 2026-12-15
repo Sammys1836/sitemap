@@ -103,7 +103,7 @@
   var SELECTOR = '.ec-filters.ec-filters--inline.ec-filters--left';
   var TOP = 12, BOTTOM = 22;
 
-  // Test and Feedback only. The Wix parent knows the visible viewport.
+  // Desktop header bridge. Only this store's Wix parent can supply its viewport.
   // The Ecwid iframe alone can be as tall as the entire catalog.
   var view = null, viewStyle = null, disconnectView = null;
   function listenForHeader() {
@@ -114,7 +114,7 @@
     if (!exact('deviceType','desktop') || !exact('viewMode','site') ||
         !exact('compId','TPASection_mhdutxbi')) return;
     const direct = parent === window.top;
-    if (!exact('siteRevision','1205') && !(direct && exact('siteRevision','1202'))) return;
+    if (!direct && !exact('siteRevision','1205')) return;
     const origin = 'https://www.magmahookah.com';
     const mode = direct ? 'test' : 'feedback';
     const pages = new Map([['Cart','cart'],['Favorites','account/favorites'],['Account','account']]);
@@ -8236,8 +8236,9 @@ html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-searc
     // activation messages. Never style on a revision number alone.
     if(parent===window||!has('viewMode','site'))return;
     const feedback=has('siteRevision','1205');
-    const test=parent===window.top&&(has('siteRevision','1202')||feedback);
-    if(!test&&!feedback)return;
+    const live=parent===window.top;
+    const test=live&&(has('siteRevision','1202')||feedback);
+    if(!live&&!feedback)return;
     let started=false,last,frame;
     const send=(value,force)=>{
       if(!force&&last===value)return;
@@ -8252,7 +8253,8 @@ html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-searc
     };
     addEventListener('message',e=>{
       if(e.source!==parent||e.origin!==shop)return;
-      if(!(feedback&&e.data?.type==='mh26:feedback')&&!(test&&e.data?.type==='mh27:test'))return;
+      if(!(feedback&&e.data?.type==='mh26:feedback')&&!(test&&e.data?.type==='mh27:test')&&
+        !(live&&e.data?.type==='mh35:live'))return;
       whenReady(()=>{
         if(isSearch){
           apply();
