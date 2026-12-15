@@ -6462,13 +6462,13 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9 — native shipping selection, refined checkbox, single-method payment summary.
+/* MAGMA checkout V1.9.1 — native shipping selection, refined checkbox, single-method payment summary.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
 (function(){
  'use strict';
- const key='__magmaCheckoutV19',id='magma-checkout-v19';
+ const key='__magmaCheckoutV191',id='magma-checkout-v191';
  if(window[key])return;
  const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
  const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
@@ -6659,30 +6659,41 @@ function productLink(candidate,id){
    for(const e of cart.querySelectorAll('[data-magma-pay-theme-delivery],[data-magma-ship-theme-address],[data-magma-pay-theme-billing]'))mark(e,'address');
    const h=leaves(cart,/^payment information$/i).find(e=>!e.closest('.ec-cart-step--empty'));
    if(h)mark(h,'payment-heading');
-   // Independently locate the real payment surface, not only a prior marker.
-   const paymentLabels=leaves(cart,debit).filter(e=>!e.closest('.ec-cart-step--empty'));
-   const paymentRows=new Set();
-   for(const label of paymentLabels){
+   // Identify payment methods ONLY between the active payment heading and
+   // the first billing/notes/submit boundary. Billing radios are unrelated.
+   const heading=Array.from(cart.querySelectorAll('[data-magma-pay-theme-heading],h1,h2,h3,h4,h5,h6,div,span')).find(e=>visible(e)&&/^payment information$/i.test(clean(e))&&!e.closest('.ec-cart-step--empty')&&!Array.from(e.children).some(c=>/^payment information$/i.test(clean(c))));
+   const after=(a,b)=>!!a&&!!b&&!!(a.compareDocumentPosition(b)&4)&&!a.contains(b);
+   const boundaryRx=/^(?:billing address(?: is the same as shipping)?|use other address|any special requests on your order\??|go to payment)$/i;
+   const boundary=heading&&Array.from(cart.querySelectorAll('[data-magma-pay-theme-billing],[data-magma-pay-theme-billing-heading],[data-magma-pay-theme-note-heading],[data-magma-pay-theme-submit],h1,h2,h3,h4,h5,h6,div,span,p,label,button,a')).find(e=>after(heading,e)&&visible(e)&&(e.hasAttribute('data-magma-pay-theme-billing')||boundaryRx.test(clean(e))));
+   const inMethods=e=>!!heading&&!!boundary&&after(heading,e)&&after(e,boundary);
+   const candidates=new Set();
+   // Retain the same live native row across observer rerenders even after
+   // visually clipping it; do not rely on a clipped element's dimensions.
+   for(const row of summaries.keys())if(row.isConnected&&cart.contains(row)&&debit.test(clean(row))&&inMethods(row))candidates.add(row);
+   for(const row of cart.querySelectorAll('[data-magma-pay-theme-option]')){
+    if((visible(row)||row.hasAttribute(q+'payment-single'))&&debit.test(clean(row))&&inMethods(row))candidates.add(row);
+   }
+   for(const label of leaves(cart,debit).filter(e=>!e.closest('.ec-cart-step--empty')&&inMethods(e))){
     let row=null;
     for(let e=label.parentElement,n=0;e&&e!==cart&&n<10;e=e.parentElement,n++){
-     if(!debit.test(clean(e))||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))break;
+     if(!inMethods(e)||!debit.test(clean(e))||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))break;
      if(e.querySelector(radio)||e.matches(radio))row=e;
     }
-    if(row)paymentRows.add(row);
+    if(row)candidates.add(row);
    }
-   for(const e of cart.querySelectorAll('[data-magma-pay-theme-option]'))if(visible(e)&&debit.test(clean(e))&&!Array.from(paymentRows).some(x=>x.contains(e)))paymentRows.add(e);
-   // A checked single method can be presented as information instead of a
-   // selectable card. Keep the original native control in the DOM and expose
-   // it again automatically if another method appears or selection is lost.
-   const activePayHeading=leaves(cart,/^payment information$/i).find(e=>!e.closest('.ec-cart-step--empty'));
-   const paymentStep=activePayHeading?.closest('.ec-cart-step:not(.ec-cart-step--empty)');
-   const paymentControls=paymentStep?Array.from(paymentStep.querySelectorAll(radio)).filter(e=>!e.matches('[role="radio"]')||!e.querySelector('input[type="radio"]')):[];
+   const paymentRows=new Set(Array.from(candidates).filter(e=>!Array.from(candidates).some(other=>other!==e&&other.contains(e))));
+   const methodControls=Array.from(cart.querySelectorAll(radio)).filter(e=>inMethods(e)&&!e.closest('[hidden],[aria-hidden="true"]')&&(!e.matches('[role="radio"]')||!e.querySelector('input[type="radio"]')));
+   const markedAlternatives=Array.from(cart.querySelectorAll('[data-magma-pay-theme-option]')).filter(e=>inMethods(e)&&visible(e)&&!debit.test(clean(e)));
+   report.paymentMethodControls=methodControls.length;report.paymentAlternatives=markedAlternatives.length;
    for(const row of paymentRows){
-    const input=row.querySelector('input[type="radio"]'),role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
+    const input=row.matches('input[type="radio"]')?row:row.querySelector('input[type="radio"]'),role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
     if(!input&&!role)continue;
     report.payment++;mark(row,'payment');
     const selected=!!input?.checked||role?.getAttribute('aria-checked')==='true';
-    const sole=paymentStep&&paymentStep.contains(row)&&paymentRows.size===1&&paymentControls.length===1&&selected&&row.parentElement&&!row.querySelector('button,a,iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])');
+    // Do not simplify if another genuine method exists, or if the card
+    // method is not selected. Duplicate nested representations are allowed.
+    const otherMethod=methodControls.some(e=>e!==row&&!row.contains(e)&&!e.contains(row));
+    const sole=paymentRows.size===1&&inMethods(row)&&!otherMethod&&!markedAlternatives.length&&selected&&row.parentElement&&!row.querySelector('button,a,iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])');
     if(sole){
      mark(row,'payment-single');
      let summary=summaries.get(row);
@@ -6693,7 +6704,7 @@ function productLink(candidate,id){
       summary.append(title,help);row.after(summary);summaries.set(row,summary);
      }
      liveSummaries.add(row);
-     // Override any inline layout inherited from earlier checkout patches.
+     // Preserve the actual selected native input. Only its presentation is clipped.
      for(const [k,v] of Object.entries({'position':'absolute','width':'1px','height':'1px','min-height':'0','max-height':'1px','padding':'0','margin':'-1px','border':'0','clip-path':'inset(50%)','overflow':'hidden','white-space':'nowrap','box-shadow':'none','background-image':'none'}))prop(row,k,v,'important');
      report.singlePaymentSummary=true;continue;
     }
@@ -6818,10 +6829,11 @@ function productLink(candidate,id){
     +rule('payment-summary','display:flex!important;flex-direction:column!important;gap:3px!important;padding:0 0 12px!important;margin:0 0 10px!important;border:0!important;background:transparent!important;box-shadow:none!important;font-family:Sora,Arial,sans-serif!important;')
     +rule('payment-summary-title','font:600 14px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;')
     +rule('payment-summary-help','font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#bfb9c4!important;')
+    +sel('payment-single')+'{position:absolute!important;width:1px!important;min-width:0!important;max-width:1px!important;height:1px!important;min-height:0!important;max-height:1px!important;padding:0!important;margin:-1px!important;border:0!important;clip-path:inset(50%)!important;overflow:hidden!important;box-shadow:none!important;}'
     +sel('payment-single')+':focus-within + ['+q+'payment-summary]{outline:2px solid #ff7796!important;outline-offset:3px!important;}'
     // Apply a deterministic fallback to the original proven theme marker,
     // even if the higher-level label matcher has not identified the row.
-    +base+'[data-magma-pay-theme-option]{box-sizing:border-box!important;min-height:44px!important;height:44px!important;max-height:44px!important;padding:0 12px!important;display:flex!important;align-items:center!important;box-shadow:none!important;background-image:none!important;overflow:visible!important;}'
+    +base+'[data-magma-pay-theme-option]:not(['+q+'payment-single]){box-sizing:border-box!important;min-height:44px!important;height:44px!important;max-height:44px!important;padding:0 12px!important;display:flex!important;align-items:center!important;box-shadow:none!important;background-image:none!important;overflow:visible!important;}'
     +base+'[data-magma-pay-theme-option] :is(.form-control,.form-control--radio,.ec-radiogroup__item,.ec-radio-group__item,label):has(input[type="radio"]){min-height:0!important;height:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;background-image:none!important;border:0!important;}'
     +base+'[data-magma-pay-theme-option]::before,'+base+'[data-magma-pay-theme-option]::after{box-shadow:none!important;background-image:none!important;filter:none!important;}'
     +'@media(max-width:767px){'+rule('rate','padding:8px 9px!important;')+rule('rate-name','font-size:12px!important;')+rule('long-rate','font-size:clamp(10px,2.8vw,12px)!important;') +rule('payment','padding:0 12px!important;')+'}';
@@ -6845,7 +6857,7 @@ function productLink(candidate,id){
   },true);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.1',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
