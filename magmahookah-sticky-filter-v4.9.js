@@ -6163,43 +6163,90 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA payment choice V1.2 — compact Debit / Credit Card, red selection indicator.
- * Native selection, labels, focus and payment submission are retained.
+/* MAGMA checkout polish V1.3 — cart through Go to Payment, desktop and mobile.
+ * Replaces payment V1.2. All changes are presentation-only; no input values,
+ * payment providers, order amounts, consent state or checkout events are altered.
  */
 (function(){
  'use strict';
- const key='__magmaDebitChoiceV12',id='magma-debit-choice-v12';
+ const key='__magmaCheckoutPolishV13',id='magma-checkout-polish-v13';
  if(window[key])return;
- const scope='.ec-store.ec-store__checkout-page .ec-cart';
- const q='data-magma-debit-v12-';
+ const scope='.ec-store:is(.ec-store__cart-page,.ec-store__checkout-page) .ec-cart';
+ const q='data-magma-polish13-';
  const clean=e=>(e?.textContent||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]');
+ const action='button,a,[role="button"],[role="link"]';
+ const otherInput='iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])';
+ const debit=/^debit\s*\/\s*credit\s+card$/i;
+ const headings=/^(shopping cart|checkout|order summary|promo code|email address|contact email|shipping\s*&\s*delivery|shipping method|shipping options|delivery information|payment information|payment method|billing address|billing address is the same as shipping|order confirmation|what happens next\??|any special requests on your order\??)$/i;
+ const fields=/^(country|first and last name|first name|last name|full name|name|phone(?: number)?|address(?: line [12])?|street address(?:,\s*apartment,\s*suite,\s*floor,\s*etc\.?)?|apartment(?:,\s*suite,\s*etc\.?)?|city|state|province|state\s*\/\s*province|zip(?: or zip\+4)?|postal code|company(?: name)?|email(?: address)?)\s*\*?$/i;
+ const safeValue=/^(?:name|given-name|family-name|additional-name|organization|street-address|address-line[123]|address-level[1234]|country-name)$/i;
+ const addressLabel=/^(?:first and last name|first name|last name|full name|name|address(?: line [12])?|street address.*|apartment.*|city|state|province|company(?: name)?)\s*\*?$/i;
  let marks=new Map(),frame=0;
  function render(){
   frame=0;const next=new Map();
   function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
-  for(const row of document.querySelectorAll(scope+' [data-magma-pay-theme-option]')){
-   if(!/^debit\s*\/\s*credit card$/i.test(clean(row)))continue;
-   const input=row.querySelector('input[type="radio"]');
-   const role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
-   if(!input&&!role)continue;
-   mark(row,'card');
-   for(const e of row.querySelectorAll('[data-magma-finish-inner-choice]')){
-    if(e.matches('input,svg,[class*="radio-view"],[class*="radio-icon"]'))continue;
-    if(e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))continue;
-    if(/^debit\s*\/\s*credit card$/i.test(clean(e)))mark(e,'inner');
+  for(const cart of document.querySelectorAll(scope)){
+   if(!visible(cart))continue;
+   const root=cart.closest('.ec-store');
+   if(!root)continue;
+   for(const e of cart.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,label,span,div,p')){
+    if(e.closest('.ec-cart-item,[data-magma-mobile-order-v20],script,style,svg,iframe,select,option,[contenteditable="true"]'))continue;
+    const t=clean(e);if(!t||t.length>95||!visible(e)||Array.from(e.children).some(c=>clean(c)===t))continue;
+    if(headings.test(t)&&!e.closest(action))mark(e,'heading');
+    if(fields.test(t)&&!e.closest(action)&&e.closest('.ec-form__cell,.form-control,.ec-form__label,label,.ec-cart-step'))mark(e,'field-label');
+    if(/^(change email|change address|change method|use other address|back to store|go to payment)$/i.test(t)&&e.closest(action))mark(e,'action-label');
    }
-   const label=Array.from(row.querySelectorAll('span,div,label,strong,b,p')).find(e=>/^debit\s*\/\s*credit card$/i.test(clean(e))&&!Array.from(e.children).some(c=>/^debit\s*\/\s*credit card$/i.test(clean(c)))&&!e.querySelector('input,[role="radio"],svg'));
-   if(label)mark(label,'label');
-   // Repaint only a recognizable, small native indicator, not its label or hit area.
-   const views=Array.from(row.querySelectorAll('.form-control__radio-view,.form-control__radio-icon,[class*="radio__icon"],[class*="radio__view"]')).filter(e=>{
-    const rect=e.getBoundingClientRect();
-    return !clean(e)&&!e.querySelector('input,button,a')&&!e.matches('input,svg')&&rect.width>=10&&rect.width<=40&&rect.height>=10&&rect.height<=40;
-   });
-   const view=views.find(e=>!views.some(p=>p!==e&&p.contains(e)));
-   if(view)mark(view,'indicator');
-   else if(input){
-    const st=getComputedStyle(input),rect=input.getBoundingClientRect();
-    if(Number(st.opacity)>.5&&st.visibility==='visible'&&st.clipPath==='none'&&rect.width>=10&&rect.width<=36&&rect.height>=10&&rect.height<=36)mark(input,'native-indicator');
+   for(const input of cart.querySelectorAll('input:not([type]),input[type="text"],input[type="tel"],input[type="email"],input[type="search"]')){
+    if(!visible(input)||input.disabled||input.readOnly)continue;
+    const hint=input.getAttribute('placeholder')||'';
+    if(hint&&!/@|https?:|www\./i.test(hint))mark(input,'placeholder');
+    if(!input.matches('input:not([type]),input[type="text"]')||input.closest('.ec-cart-coupon'))continue;
+    const ac=(input.getAttribute('autocomplete')||'').trim().split(/\s+/).pop();
+    const cell=input.closest('.ec-form__cell');
+    const labels=[...(input.labels||[]),...Array.from(cell?.querySelectorAll('label,.ec-form__label,.form-control__label,.form-control__placeholder,.ec-header-h6')||[])];
+    if(safeValue.test(ac||'')||addressLabel.test(hint.trim())||labels.some(e=>addressLabel.test(clean(e)))||input.closest('.form-control--type-name'))mark(input,'proper-value');
+   }
+   for(const e of cart.querySelectorAll('[data-magma-ship-theme-address],[data-magma-pay-theme-delivery],[data-magma-pay-theme-billing]'))mark(e,'address');
+   if(!root.matches('.ec-store__checkout-page'))continue;
+   const paymentHeading=Array.from(cart.querySelectorAll('[data-magma-pay-theme-heading],h1,h2,h3,h4,h5,h6,.ec-header-h4,.ec-header-h5,.ec-header-h6')).find(e=>/^payment information$/i.test(clean(e))&&visible(e)&&!e.closest('.ec-cart-step--empty'));
+   if(paymentHeading){
+    mark(paymentHeading,'payment-heading');
+    // Reduce the native step's accumulated top whitespace, including its wrapper.
+    const step=paymentHeading.closest('.ec-cart-step:not(.ec-cart-step--empty)');
+    for(let e=paymentHeading.parentElement,n=0;e&&e!==cart&&n<5;e=e.parentElement,n++){
+     if(e.querySelector('iframe')||e.contains(cart.querySelector('[data-magma-pay-theme-delivery]')))break;
+     mark(e,'payment-top');
+     if(e===step)break;
+    }
+    if(step&&!step.querySelector('iframe')){
+     mark(step,'payment-top');
+     const previous=step.previousElementSibling;
+     if(previous&&previous.matches('.ec-cart-step')&&!previous.querySelector('input,textarea,select,iframe')&&/change (?:address|method)/i.test(clean(previous)))mark(previous,'before-payment');
+    }
+   }
+   // Use the proven outer choice marker; also cover equivalent native rows
+   // where Ecwid uses a different capitalization or spacing around the slash.
+   const choices=Array.from(cart.querySelectorAll('[data-magma-pay-theme-option]')).filter(e=>debit.test(clean(e))&&visible(e));
+   for(const row of choices){
+    const input=row.querySelector('input[type="radio"]');
+    const role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
+    if(!input&&!role)continue;
+    mark(row,'debit');
+    const candidates=Array.from(row.querySelectorAll('*')).filter(e=>!e.matches('input,svg,svg *,[class*="radio-view"],[class*="radio-icon"],[class*="radio__view"],[class*="radio__icon"]')&&debit.test(clean(e))&&!e.querySelector(otherInput));
+    for(const e of candidates){
+     if(Array.from(e.children).some(c=>debit.test(clean(c)))||e.contains(input)||e.contains(role)||e.matches('label,.form-control,[role="radio"]'))mark(e,'choice-shell');
+     else if(!e.querySelector('input,svg,[role="radio"]'))mark(e,'choice-label');
+    }
+    // Style any verified native visual radio without touching the real input's
+    // position, focus, checked state or event target.
+    const views=Array.from(row.querySelectorAll('.form-control__radio-view,.form-control__radio-icon,[class*="radio__icon"],[class*="radio__view"],[class*="radio-indicator"],[class*="radio__indicator"]')).filter(e=>!e.matches('svg,input')&&!clean(e)&&!e.querySelector('input,button,a')&&e.getBoundingClientRect().width>=10&&e.getBoundingClientRect().width<=40&&e.getBoundingClientRect().height>=10&&e.getBoundingClientRect().height<=40);
+    const view=views.find(e=>!views.some(p=>p!==e&&p.contains(e)));
+    if(view)mark(view,'indicator');
+    else if(input){
+     const st=getComputedStyle(input),rect=input.getBoundingClientRect();
+     if(Number(st.opacity)>.5&&st.visibility==='visible'&&st.clipPath==='none'&&rect.width>=10&&rect.width<=36&&rect.height>=10&&rect.height<=36)mark(input,'native-indicator');
+    }
    }
   }
   for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
@@ -6209,32 +6256,49 @@ function productLink(candidate,id){
  function start(){
   if(!document.getElementById(id)){
    const style=document.createElement('style');style.id=id;
-   const base='html'+'#ecwid_html'.repeat(70)+' body#ecwid_body '+scope+' ';
-   const card=base+'['+q+'card]',inner=card+' ['+q+'inner]',label=card+' ['+q+'label]';
-   const view=card+' ['+q+'indicator]',native=card+' input['+q+'native-indicator]';
-   const selected=[card+':has(input[type="radio"]:checked)',card+'[aria-checked="true"]',card+':has([role="radio"][aria-checked="true"])'];
+   const base='html'+'#ecwid_html'.repeat(72)+' body#ecwid_body '+scope+' ';
+   const sel=k=>base+'['+q+k+']';
+   const rule=(k,b)=>sel(k)+'{'+b+'}';
+   const row=sel('debit'),shell=row+' ['+q+'choice-shell]',label=row+' ['+q+'choice-label]';
+   const view=row+' ['+q+'indicator]',native=row+' input['+q+'native-indicator]';
+   const selected=[row+':has(input[type="radio"]:checked)',row+'[aria-checked="true"]',row+':has([role="radio"][aria-checked="true"])'];
+   const flat='background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;';
    const circle='box-sizing:border-box!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;flex:0 0 18px!important;border:1.5px solid #857d89!important;border-radius:50%!important;background:#17161b!important;box-shadow:none!important;';
-   const chosen='border-color:#ff1044!important;background:radial-gradient(circle at center,#ff1044 0 4px,transparent 4.5px),#251a22!important;';
+   const checked='border-color:#ff1044!important;background:radial-gradient(circle at center,#ff1044 0 4px,transparent 4.5px),#251a22!important;';
    style.textContent=
-    card+'{box-sizing:border-box!important;width:100%!important;min-height:54px!important;height:auto!important;padding:11px 14px!important;margin-block:0 10px!important;border-radius:9px!important;background:#17161b!important;}'
-    +selected.join(',')+'{background:#251a22!important;border:1px solid #ff1044!important;}'
-    +inner+'{box-sizing:border-box!important;min-height:0!important;height:auto!important;padding-block:0!important;padding-inline:0!important;margin-block:0!important;line-height:1.4!important;}'
-    +label+'{font:600 14px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;white-space:normal!important;overflow-wrap:normal!important;}'
-    +view+':not(svg){'+circle+'}'
-    +view+':not(svg)::before,'+view+':not(svg)::after{content:none!important;display:none!important;}'
-    +view+':not(svg) svg{visibility:hidden!important;}'
-    +selected.map(x=>x+' ['+q+'indicator]:not(svg)').join(',')+'{'+chosen+'}'
-    +selected.map(x=>x+' ['+q+'indicator]').join(',')+'{color:#ff1044!important;}'
+    rule('heading','text-transform:capitalize!important;')
+    +rule('field-label','text-transform:capitalize!important;')
+    +rule('action-label','text-transform:capitalize!important;')
+    +rule('proper-value','text-transform:capitalize!important;')
+    +sel('placeholder')+'::placeholder{text-transform:capitalize!important;}'
+    +rule('address','text-transform:capitalize!important;')
+    +rule('payment-heading','text-transform:capitalize!important;margin-block:0 10px!important;padding-block:0!important;')
+    +rule('payment-top','margin-block-start:0!important;padding-block-start:0!important;min-height:0!important;')
+    +rule('before-payment','margin-block-end:10px!important;padding-block-end:10px!important;')
+    +row+'{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:48px!important;padding:0!important;margin-block:0 12px!important;border-radius:9px!important;border:1px solid #403943!important;background:#17161b!important;'+flat+'}'
+    +selected.join(',')+'{background:#251a22!important;border:1px solid #ff1044!important;'+flat+'}'
+    +shell+'{box-sizing:border-box!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;'+flat+'}'
+    +row+' > ['+q+'choice-shell]{padding:12px 14px!important;min-height:48px!important;}'
+    +row+':not(:has(> ['+q+'choice-shell])){padding:12px 14px!important;}'
+    +row+'::before,'+row+'::after,'+shell+'::before,'+shell+'::after{box-shadow:none!important;filter:none!important;}'
+    +label+'{font:600 14px/1.45 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin-block:0!important;padding-block:0!important;white-space:normal!important;}'
+    +view+'{'+circle+'}'
+    +view+'::before,'+view+'::after{content:none!important;display:none!important;}'
+    +view+' svg{visibility:hidden!important;}'
+    +selected.map(x=>x+' ['+q+'indicator]').join(',')+'{'+checked+'}'
     +native+'{appearance:none!important;-webkit-appearance:none!important;'+circle+'}'
-    +native+':checked{'+chosen+'}'
-    +card+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
-    +'@media(max-width:767px){'+card+'{min-height:50px!important;padding:10px 12px!important;}'+label+'{font-size:14px!important;}}'
+    +native+':checked{'+checked+'}'
+    +row+' input[type="radio"]{accent-color:#ff1044!important;}'
+    +row+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +base+'[data-magma-pay-theme-note]{resize:vertical!important;min-height:84px!important;}'
+    +base+'[data-magma-pay-theme-note]::placeholder{color:#a9a3ae!important;opacity:1!important;}'
+    +'@media(max-width:767px){'+rule('before-payment','margin-block-end:8px!important;padding-block-end:8px!important;')+row+' > ['+q+'choice-shell],'+row+':not(:has(> ['+q+'choice-shell])){padding:10px 12px!important;}'+base+'[data-magma-pay-theme-note]{font-size:16px!important;}}'
     +'@media(forced-colors:active){'+native+'{appearance:auto!important;-webkit-appearance:auto!important;}}';
    document.head.appendChild(style);
   }
-  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-pay-theme-option','data-magma-finish-inner-choice','aria-checked']});
+  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-ship-theme-address','data-magma-pay-theme-delivery','data-magma-pay-theme-billing','placeholder','aria-checked']});
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.2',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
+ window[key]={version:'1.3',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
