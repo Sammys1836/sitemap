@@ -6984,20 +6984,25 @@ function productLink(candidate,id){
  };if(document.head)run();else document.addEventListener('DOMContentLoaded',run,{once:true});
 })();
 
-
-/* MAGMA desktop search preview v24. Only this store's draft search iframe. */
+/* MAGMA desktop header • isolated Wix editor and Feedback integration v26 */
 ;(() => {
   'use strict';
   try {
     const {origin,pathname,search}=window.location;
-    if(origin!=='https://wix.ecwid.com'||pathname!=='/wix/app/search')return;
+    if(origin!=='https://wix.ecwid.com')return;
     const args=new URLSearchParams(search);
-    const expected={compId:'comp-mi6mning',deviceType:'desktop',viewMode:'editor',siteRevision:'-1'};
-    if(!Object.entries(expected).every(([k,v])=>args.getAll(k).length===1&&args.get(k)===v))return;
+    const has=(k,v)=>args.getAll(k).length===1&&args.get(k)===v;
+    if(!has('deviceType','desktop'))return;
+    const isSearch=pathname==='/wix/app/search'&&has('compId','comp-mi6mning');
+    const isCart=pathname==='/wix/app/cart_v2'&&has('compId','comp-mjackm91');
+    const isStore=/^\/wix\/app\/store(?:\/|$)/.test(pathname)&&has('compId','TPASection_mhdutxbi');
+    if(!isSearch&&!isCart&&!isStore)return;
+    const shop='https://www.magmahookah.com';
+    const whenReady=fn=>document.readyState==='loading'?document.addEventListener('DOMContentLoaded',fn,{once:true}):fn();
     const apply=()=>{
-      if(document.body?.id!=='search_panel'||document.getElementById('magma-search-preview-24'))return;
+      if(document.body?.id!=='search_panel'||document.getElementById('magma-search-preview-26'))return;
       const style=document.createElement('style');
-      style.id='magma-search-preview-24';
+      style.id='magma-search-preview-26';
       style.textContent=`
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{
   display:flex!important;align-items:center!important;box-sizing:border-box!important;
@@ -7005,7 +7010,7 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{
   background:linear-gradient(180deg,#19191c,#101013)!important;overflow:hidden!important;
   box-shadow:inset 0 1px #ffffff08!important;transition:border-color .16s ease!important
 }
-html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:hover{border-color:#77777d!important}
+html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:hover{border-color:#bd3151!important}
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-within{
   border-color:#ff174d!important;box-shadow:inset 0 0 0 1px #ff174d55!important
 }
@@ -7023,10 +7028,23 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button:f
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg{width:15px!important;height:15px!important}
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button svg path{fill:#dedde1!important}
 @media(prefers-reduced-motion:reduce){html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{transition:none!important}}`;
+      style.textContent+=`
+html#ecwid_html body#search_panel button[data-mh-clear]{display:grid!important;place-items:center!important;box-sizing:border-box!important;flex:0 0 26px!important;color:#eee!important;border:0!important;background:none!important;padding:0 5px 1px 0!important;font:18px/30px Arial!important;cursor:pointer!important}
+html#ecwid_html body#search_panel button[data-mh-clear][hidden]{display:none!important}
+html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-search-widget__btn svg path{fill:#ff2554!important}`;
       document.head.append(style);
       const update=()=>{
         const input=document.querySelector('.ecwid-search-widget input.ecwid-search-widget__input');
         if(!input)return;
+        if(!input.parentElement.querySelector('button[data-mh-clear]')){
+          const clear=document.createElement('button');
+          clear.type='button';clear.dataset.mhClear='';clear.setAttribute('aria-label','Clear search');clear.textContent='×';
+          const sync=()=>{clear.hidden=!input.value};
+          clear.addEventListener('click',()=>{
+            input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();sync();
+          });
+          input.addEventListener('input',sync);sync();input.parentElement.append(clear);
+        }
         if(input.placeholder==='Search products, brands, and more...')input.placeholder='Search products and brands...';
         if(!input.hasAttribute('aria-label')&&!input.hasAttribute('aria-labelledby'))input.setAttribute('aria-label','Search products and brands');
         const button=input.parentElement.querySelector('button.ecwid-search-widget__btn');
@@ -7035,7 +7053,37 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button s
       update();
       new MutationObserver(update).observe(document.body,{subtree:true,childList:true});
     };
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});
-    else apply();
-  }catch(error){console.warn('Search preview unavailable',error);}
+
+    if(isSearch&&has('viewMode','editor')&&has('siteRevision','-1')){
+      whenReady(apply);return;
+    }
+    // Feedback uses real site-mode frames. No display change or data reading
+    // until the same MAGMA desktop Feedback host explicitly activates a frame.
+    if(parent===window||!has('viewMode','site')||!has('siteRevision','1205'))return;
+    let started=false,last,frame;
+    const send=(value,force)=>{
+      if(!force&&last===value)return;
+      last=value;
+      parent.postMessage({type:'mh26:count',kind:isCart?'cart':'favorites',value},shop);
+    };
+    const read=(force=false)=>{
+      const node=document.querySelector(isCart?'.ec-minicart__counter':'.ec-footer a.footer__link--favorites');
+      const s=node?.textContent?.trim()||'';
+      const number=isCart?s.match(/^(\d+)$/):s.match(/^favorites\s*\((\d+)\)$/i);
+      send(number&&Number.isSafeInteger(Number(number[1]))?Number(number[1]):null,force);
+    };
+    addEventListener('message',e=>{
+      if(e.source!==parent||e.origin!==shop||e.data?.type!=='mh26:feedback')return;
+      whenReady(()=>{
+        if(isSearch){apply();return}
+        if(!started){
+          started=true;
+          new MutationObserver(()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;read()})})
+            .observe(document.body,{subtree:true,childList:true,characterData:true});
+        }
+        read(true);
+      });
+    });
+    parent.postMessage({type:'mh26:ready'},shop);
+  }catch(error){console.warn('MAGMA desktop preview unavailable',error);}
 })();
