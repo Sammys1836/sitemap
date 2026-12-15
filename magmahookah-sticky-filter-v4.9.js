@@ -1530,11 +1530,27 @@ window.__magmaTitlePartsV3=(()=>{
    }
    return null;
  }
+ function modelOnly(name,brand){
+ const label=brand.trim().replace(/^brand:\s*/i,'').replace(/\s+/g,' ');
+ if(!label)return name;
+ const prefixes=[label];
+ if(/ hookah$/i.test(label))prefixes.push(label.slice(0,-7));
+ for(const prefix of prefixes){
+   if(!prefix||name.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase())continue;
+   const rest=name.slice(prefix.length);
+   if(!/^(?:\s|[-–—])/.test(rest))continue;
+   const model=rest.replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+   if(model&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(model))return model;
+ }
+ return name;
+}
  function parts(value,label){
    const full=norm(value);
-   if(/\b(?:charcoal[s]?|coals?|bowls?|tongs|hoses?|mouthpieces?)\b/i.test(full))return null;
    const parsed=parse(full,label?[label]:[]);
-   return parsed?{brand:parsed.brand,model:parsed.flavor,shisha:true}:null;
+   if(parsed)return {brand:parsed.brand,model:parsed.flavor,shisha:true};
+   const brand=stripDescriptor(label).replace(/^brand:\s*/i,'').replace(/\s+hookah charcoals$/i,'');
+   const model=modelOnly(full,brand);
+   return model===full?null:{brand,model};
  }
 
 
@@ -1591,7 +1607,7 @@ window.__magmaTitlePartsV3=(()=>{
       const full=norm(title.textContent),brand=norm(subtitle.textContent);
       const parsed=displayName(full,brand);
       if(!parsed)continue;
-      const split=splitDetails(parsed,version);
+      const split={brand:parsed.model,model:parsed.brand};
       const visual=document.createElement('span');
       visual.className='magma-stage21-display';
       visual.setAttribute('aria-hidden','true');
@@ -1901,8 +1917,8 @@ function productLink(candidate,id){
     const old=reviewCopy.get(node)?.old??node.nodeValue;
     reviewCopy.delete(node);
     const label='Customer Reviews: ';
-    const b=document.createElement('span');b.className='magma-review-brand';b.textContent=brand;
-    const m=document.createElement('span');m.className='magma-review-model';m.textContent=model;
+    const b=document.createElement('span');b.className='magma-review-brand';b.textContent=model;
+    const m=document.createElement('span');m.className='magma-review-model';m.textContent=brand;
     const space=document.createTextNode(' ');
     const added=[b,space,m],anchor=node.nextSibling;
     node.nodeValue=label;
@@ -2436,7 +2452,7 @@ function productLink(candidate,id){
    node.nodeValue=value;
    if(parts){
      for(const part of ['brand','model']){
-       const span=document.createElement('span');span.className='magma-desktop-review-'+part;span.textContent=parts.shisha?parts[part==='brand'?'model':'brand']:parts[part];
+       const span=document.createElement('span');span.className='magma-desktop-review-'+part;span.textContent=parts[part==='brand'?'model':'brand'];
        const space=document.createTextNode(' ');parent.insertBefore(space,anchor);parent.insertBefore(span,anchor);added.push(space,span);
      }
    }
@@ -3919,7 +3935,12 @@ function productLink(candidate,id){
      if(!title||[...title.children].some(e=>!e.matches('.magma-stage21-display')))continue;
      const full=norm([...title.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
      const subs=[...card.querySelectorAll('.grid-product__subtitle')].filter(e=>!e.querySelector(interactive)&&!e.closest(interactive));
-     const parsed=window.__magmaTitlePartsV3.parts(full,subs[0]?.textContent)?parse(full,subs.map(e=>e.textContent)):null;
+     const labels=subs.map(e=>e.textContent);
+     let parsed=parse(full,labels);
+     if(!parsed)for(const label of labels){
+       const pair=window.__magmaTitlePartsV3.parts(full,label);
+       if(pair){parsed={brand:pair.brand,flavor:pair.model,redundant:[label]};break;}
+     }
      if(!parsed)continue;
      nextTitles.add(title);put(title,brandAttr,parsed.brand);put(title,flavorAttr,parsed.flavor);
      for(const sub of subs)if(parsed.redundant.some(s=>equal(s,sub.textContent))){nextSubtitles.add(sub);put(sub,dupAttr,'');}
@@ -3931,16 +3952,16 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){
    if(disposed)return;
-   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css+`\nhtml#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model][data-magma-shisha-heading]:not([data-magma-card-flavor])::before{content:attr(data-magma-desktop-model)!important;content:attr(data-magma-desktop-model) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model][data-magma-shisha-heading]:not([data-magma-card-flavor])::after{content:attr(data-magma-desktop-brand)!important;content:attr(data-magma-desktop-brand) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model][data-magma-shisha-heading]::before{content:attr(data-magma-stage36-model)!important;content:attr(data-magma-stage36-model) / ""!important;font:700 20px/1.25 Sora,Arial,sans-serif!important;color:#f6f4f1!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model][data-magma-shisha-heading]::after{content:attr(data-magma-stage36-brand)!important;content:attr(data-magma-stage36-brand) / ""!important;font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-cart15-brand][data-magma-cart15-model][data-magma-cart15-shisha="yes"]::before{content:attr(data-magma-cart15-model)!important;content:attr(data-magma-cart15-model) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-cart15-brand][data-magma-cart15-model][data-magma-cart15-shisha="yes"]::after{content:attr(data-magma-cart15-brand)!important;content:attr(data-magma-cart15-brand) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-checkout-brand][data-magma-checkout-model][data-magma-checkout-shisha="yes"]::before{content:attr(data-magma-checkout-model)!important;content:attr(data-magma-checkout-model) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-checkout-brand][data-magma-checkout-model][data-magma-checkout-shisha="yes"]::after{content:attr(data-magma-checkout-brand)!important;content:attr(data-magma-checkout-brand) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model][data-magma-desktop-checkout-shisha="yes"]::before{content:attr(data-magma-desktop-checkout-model)!important;content:attr(data-magma-desktop-checkout-model) / ""!important;}
-html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model][data-magma-desktop-checkout-shisha="yes"]::after{content:attr(data-magma-desktop-checkout-brand)!important;content:attr(data-magma-desktop-checkout-brand) / ""!important;}
+   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css+`\nhtml#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model]:not([data-magma-card-flavor])::before{content:attr(data-magma-desktop-model)!important;content:attr(data-magma-desktop-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model]:not([data-magma-card-flavor])::after{content:attr(data-magma-desktop-brand)!important;content:attr(data-magma-desktop-brand) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]::before{content:attr(data-magma-stage36-model)!important;content:attr(data-magma-stage36-model) / ""!important;font:700 20px/1.25 Sora,Arial,sans-serif!important;color:#f6f4f1!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]::after{content:attr(data-magma-stage36-brand)!important;content:attr(data-magma-stage36-brand) / ""!important;font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-cart15-brand][data-magma-cart15-model]::before{content:attr(data-magma-cart15-model)!important;content:attr(data-magma-cart15-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-cart15-brand][data-magma-cart15-model]::after{content:attr(data-magma-cart15-brand)!important;content:attr(data-magma-cart15-brand) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-checkout-brand][data-magma-checkout-model]::before{content:attr(data-magma-checkout-model)!important;content:attr(data-magma-checkout-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-checkout-brand][data-magma-checkout-model]::after{content:attr(data-magma-checkout-brand)!important;content:attr(data-magma-checkout-brand) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model]::before{content:attr(data-magma-desktop-checkout-model)!important;content:attr(data-magma-desktop-checkout-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model]::after{content:attr(data-magma-desktop-checkout-brand)!important;content:attr(data-magma-desktop-checkout-brand) / ""!important;}
 `;document.head.appendChild(style);
    observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
    window.addEventListener('pageshow',schedule);schedule();
@@ -8385,4 +8406,51 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
   queue();
  }
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+;(()=>{
+if(window.__mhModelFirstHome)return;
+window.__mhModelFirstHome=true;
+function modelOnly(name,brand){
+ const label=brand.trim().replace(/^brand:\s*/i,'').replace(/\s+/g,' ');
+ if(!label)return name;
+ const prefixes=[label];
+ if(/ hookah$/i.test(label))prefixes.push(label.slice(0,-7));
+ for(const prefix of prefixes){
+   if(!prefix||name.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase())continue;
+   const rest=name.slice(prefix.length);
+   if(!/^(?:\s|[-–—])/.test(rest))continue;
+   const model=rest.replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+   if(model&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(model))return model;
+ }
+ return name;
+}
+const seen=new WeakSet();
+function attach(){
+ for(const host of document.querySelectorAll('magma-shopping')){
+ const root=host.shadowRoot;if(!root||seen.has(root))continue;
+ seen.add(root);
+ const style=document.createElement('style');
+ style.textContent=`
+ .site-shell :is(.product-card,.hookah-card) .product-name .mh-repeated-brand{display:none!important}
+ .site-shell :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
+ .site-shell :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
+ `;
+ function render(){
+ if(!style.isConnected)root.append(style);
+ for(const card of root.querySelectorAll('.product-card,.hookah-card')){
+ const label=card.querySelector('.product-brand'),dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
+ if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
+ const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
+ if(model===full)continue;
+ if(!dest.hasAttribute('aria-label'))dest.setAttribute('aria-label',full);
+ const original=dest.firstChild,span=document.createElement('span');
+ span.className='mh-repeated-brand';
+ const rest=original.splitText(original.data.lastIndexOf(model));span.append(original);dest.insertBefore(span,rest);
+ }
+ }
+ new MutationObserver(render).observe(root,{childList:true,subtree:true,characterData:true});render();
+ }
+}
+customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(attach).observe(document.documentElement,{childList:true,subtree:true});attach()});
 })();
