@@ -1,0 +1,483 @@
+/* MAGMAHookah · live desktop header and Premium homepage. Native Wix navigation and Ecwid data. */
+;(() => {
+'use strict';
+function requestedLive(){
+  return window===top && location.origin==='https://www.magmahookah.com' &&
+    !new URLSearchParams(location.search).has('rc') && !location.pathname.startsWith('/__partners-feedback/');
+}
+function liveDesktop(){
+  if(!requestedLive() || !matchMedia('(min-width:980px)').matches) return false;
+  const h=document.querySelector('header#SITE_HEADER');
+  const input=h?.querySelector('#comp-mi6mning iframe');
+  if(!input||!h.querySelector('#comp-kn7dbgzt')||!h.querySelector('#comp-mhdsu7u1'))return false;
+  try {
+    const u=new URL(input.src),p=u.searchParams;
+    const only=(k,v)=>p.getAll(k).length===1&&p.get(k)===v;
+    return u.origin==='https://wix.ecwid.com'&&u.pathname==='/wix/app/search'&&
+      only('deviceType','desktop')&&only('viewMode','site')&&only('compId','comp-mi6mning');
+  }catch(_){return false}
+}
+
+if (!requestedLive() || document.querySelector('#mh26-sheet,#mh27-sheet,#mh35-sheet')) return;
+const sheet=document.createElement('style');
+sheet.id='mh35-sheet';
+sheet.textContent="@media (min-width:980px) {\nhtml:has(#SITE_HEADER[data-mh26]){scrollbar-gutter:stable}\n@supports (animation-timeline:scroll(root block)) and (animation-range:-32px 32px){\n  @keyframes mh33first{\n    0%,100%{opacity:1}\n    10%,90%{opacity:.001}\n  }\n  /* Keep delayed tiles of the previous filter position out of the\n     gutters on the frame before the parent scroll event arrives. */\n  #TPASection_mhdutxbi > .mh30-track:has(>canvas.mh33-rest)::before{\n    content:\"\";position:absolute;inset:0;background:#000;pointer-events:none;opacity:.001\n  }\n  #TPASection_mhdutxbi > .mh30-track:has(>canvas.mh33-rest)::before,\n  #TPASection_mhdutxbi > .mh30-track > canvas.mh33-rest{\n    animation:mh33first auto linear both;\n    animation-timeline:scroll(root block);\n    animation-range:calc(var(--mh-rest) - 32px) calc(var(--mh-rest) + 32px);\n  }\n}\n#TPASection_mhdutxbi:has(> .mh30-track){overflow:clip!important}\n#SITE_HEADER[data-mh26]{min-height:133px!important}\n#SITE_HEADER[data-mh26=\"compact\"]{min-height:135px!important}\n/* Match the Ecwid surface behind its transparent frame as Wix switches\n   documents. The accessible input, focus ring and hit target stay native. */\n#SITE_HEADER[data-mh26] #comp-mi6mning::before{\n  content:\"Search products and brands...\" / \"\";\n  pointer-events:none;position:absolute;z-index:-1;inset:1px 1px auto;\n  display:flex;align-items:center;height:34px;box-sizing:border-box;\n  padding:0 13px 0 40px;color:#c5c4cc;font:400 12px/17px Sora,Arial,sans-serif;\n  white-space:nowrap;overflow:hidden;border:1px solid #414146;border-radius:24px;\n  background:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23adadb7' stroke-width='1.8'%3E%3Ccircle cx='8.5' cy='8.5' r='6.5'/%3E%3Cpath d='M13 13L18 18'/%3E%3C/svg%3E\") 13px center/16px 16px no-repeat,linear-gradient(#151518,#101012);\n}\n#SITE_HEADER[data-mh26] #comp-mi6mning iframe{width:100%!important}\n#SITE_HEADER[data-mh26] #comp-mi6mning{width:var(--mh-field,288px)!important}\n#SITE_HEADER[data-mh26] #comp-midmb74b p{box-sizing:border-box!important;text-align:right!important;padding-right:19px!important}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1:has(> .mh30-original) img{opacity:0!important}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 > a.mh30-original::after{content:\"\";position:absolute;left:0;top:50%;width:100%;height:19.6667px;transform:translateY(-50%);background:var(--mh-original) center/100% auto no-repeat}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 > a.mh30-original:hover::after{filter:brightness(1.3)}\n#SITE_HEADER[data-mh26] .mh29-tools a svg,#SITE_HEADER[data-mh26] .mh29-tools a svg *{stroke:#efeff2!important;fill:none!important}\n#SITE_HEADER[data-mh26] .mh29-tools a:is(:hover,:focus-visible) :is(svg,svg *){stroke:#ff2652!important}\n#SITE_HEADER[data-mh26] .mh29-tools a:is(:hover,:focus-visible){transform:translateY(-2px)}\n#SITE_HEADER[data-mh26] .mh29-tools a span{color:#efeff2!important}\n#SITE_HEADER[data-mh26] .mh29-tools a:is(:hover,:focus-visible) span{color:#ff2652!important}\n\n#SITE_HEADER[data-mh26] {--mh-accent:#ff1044;--mh-bar:36px;--mh-shift:4px;--mh-info-y:2px;--mh-logo-y:5px;--mh-line-y:4px;--mh-cut:11.5px;--mh-gradient:linear-gradient(90deg,transparent,#29292f 20%,#732338 44%,#ff1044 50%,#732338 56%,#29292f 80%,transparent);transition:box-shadow .2s ease}\n\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li p{font-size:15px!important}\n#SITE_HEADER[data-mh26][data-glass] {-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 9px 22px #0008}\n#SITE_HEADER[data-mh26] > div:first-child:has(> #bgLayers_SITE_HEADER){background-color:#000!important;isolation:isolate!important;z-index:0!important}\n#SITE_HEADER[data-mh26][data-glass] > div:first-child:has(> #bgLayers_SITE_HEADER){background-color:rgba(0,0,0,.64)!important}\n#SITE_HEADER[data-mh26] > div:first-child:has(> #bgLayers_SITE_HEADER)::after{\n  content:\"\";position:absolute;inset:0 0 auto;height:var(--mh-bar);pointer-events:none;z-index:1;\n  background:radial-gradient(ellipse 34% 115% at 50% 115%,#28050e,transparent)}\n#SITE_HEADER[data-mh26][data-glass] > div:first-child:has(> #bgLayers_SITE_HEADER)::after{opacity:.62}\n#SITE_HEADER[data-mh26] #comp-mx38rf12{border-color:transparent!important;translate:0 var(--mh-line-y);pointer-events:none;\n  background:var(--mh-gradient) center top/min(100%,1440px) 1px no-repeat!important}\n#SITE_HEADER[data-mh26] :is(#comp-mx272mmc,#comp-mx274t66){translate:0 var(--mh-info-y)}\n#SITE_HEADER[data-mh26] #comp-kmwas3aw{translate:0 var(--mh-logo-y)}\n#SITE_HEADER[data-mh26] :is(#comp-mx6kjbsd,#comp-mx6kjsac){translate:0 var(--mh-shift)}\n#SITE_HEADER[data-mh26] :is(#comp-mx271qpk,#comp-midmb74b) :is(span,a){color:#bcbcc4!important}\n#SITE_HEADER[data-mh26] #comp-midmb74b a:hover{color:#fff!important}\n/* In the verified desktop review only, replace the iframe's buttons with\n   native links. Keep the original widget available for the unstyled view. */\n#SITE_HEADER[data-mh26] #comp-mxoucevd:has(.mh29-tools) iframe{visibility:hidden!important;pointer-events:none!important}\n#SITE_HEADER[data-mh26] .mh29-tools{position:absolute;top:-1px;right:-10px;display:flex;align-items:center;gap:3px;z-index:10;font-family:var(--mh-type,Arial),sans-serif;pointer-events:none}\n#SITE_HEADER[data-mh26] .mh29-tools::after{content:\"\";height:16px;border-left:1px solid #414146;margin:0 4px}\n#SITE_HEADER[data-mh26] .mh29-tools a{position:relative;display:flex;flex:none;align-items:center;justify-content:center;flex-direction:column;gap:5px;box-sizing:border-box;width:32px;height:32px;pointer-events:auto;cursor:pointer;text-decoration:none;color:#efeff2;border-radius:5px;transition:color .16s,transform .16s}\n#SITE_HEADER[data-mh26] .mh29-tools svg{display:block;flex:none;width:17px;height:17px}\n#SITE_HEADER[data-mh26] .mh29-tools span{display:none;font-family:inherit;font-weight:500;font-size:10px;line-height:13px;white-space:nowrap;text-align:center}\n#SITE_HEADER[data-mh26] .mh29-tools b{position:absolute;min-width:15px;height:15px;border-radius:15px;padding:0 3px;box-sizing:border-box;text-align:center;top:0;right:-2px;color:white;background:#ff1044;box-shadow:0 0 0 2px #000;font:600 9px/15px var(--mh-type,Arial),sans-serif}\n#SITE_HEADER[data-mh26] .mh29-tools b[hidden]{display:none!important}\n#SITE_HEADER[data-mh26] .mh29-tools a:is(:hover,:focus-visible){color:#ff2652}\n#SITE_HEADER[data-mh26] .mh29-tools a:focus-visible{outline:1px solid currentColor;outline-offset:-2px}\n#SITE_HEADER[data-mh26] #comp-kn7dbgzt:is(:hover,:focus-within) #comp-kn7dbgztitemsContainer > li:has(> [aria-expanded=true])::after{transform:scaleX(1)}\n#SITE_HEADER[data-mh26] #comp-mxoucevd{translate:0 2px;transition:filter .14s ease}\n#SITE_HEADER[data-mh26] #comp-mxoucevd:hover{filter:brightness(1.1)}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 img{transition:filter .16s ease}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1:hover img{filter:brightness(1.12)}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer{display:flex!important;align-items:center;justify-content:space-between;width:var(--mh-span,646px)!important;left:50%!important;translate:-50% 0}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li{flex:none;position:relative;overflow:visible}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:has(> [aria-haspopup=true]){--mh-label-offset:-6px}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li > [aria-haspopup=true] p,\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:has(> [aria-haspopup=true])::after{translate:var(--mh-label-offset,-6px) 0}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 > .mh28-home{position:absolute;inset:0;display:block;z-index:2;cursor:pointer;border-radius:4px;pointer-events:auto}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 > .mh28-home:focus-visible{outline:2px solid #ff456a!important;outline-offset:-4px}\n\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li > [aria-haspopup=true]::before{position:absolute;pointer-events:none;content:\"\";width:5px;height:5px;top:8px;right:7px;transform:rotate(45deg);border:solid #bdbdc2;border-width:0 1px 1px 0;transition:transform .16s ease,border-color .16s}\n#SITE_HEADER[data-mh26] #comp-kn7dbgzt:is(:hover,:focus-within) #comp-kn7dbgztitemsContainer > li > [aria-expanded=true]::before{transform:translateY(3px) rotate(225deg);border-color:var(--mh-accent)}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li::after{position:absolute!important;content:\"\";left:var(--mh-cut)!important;width:calc(100% - 2 * var(--mh-cut))!important;bottom:-10px!important;height:2px!important;background:var(--mh-accent)!important;pointer-events:none;border-radius:3px!important;transform:scaleX(0);transition:transform .16s ease;transform-origin:center}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:is([data-magma-active=true],[data-state~=selected],:hover,:focus-within)::after{transform:scaleX(1)}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:is([data-magma-active=true],[data-state~=selected],:hover,:focus-within) p{color:var(--mh-accent)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztdropWrapper[data-dropdown-shown=true]{top:24px!important;left:var(--mh-center,50%)!important;right:auto!important;transform:translateX(-50%);padding-top:4px!important;width:max-content!important;height:auto!important;box-sizing:border-box}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztdropWrapper[data-dropdown-shown=true] > #comp-kn7dbgztmoreContainer{\n  box-sizing:border-box!important;background-color:rgba(14,14,17,.95)!important;min-width:178px;\n  border-radius:11px!important;outline:1px solid #55303b;outline-offset:-1px;padding:6px!important;\n  box-shadow:0 14px 24px #0007;max-height:calc(100vh - 147px);overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#864456 #171418}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztdropWrapper[data-dropdown-shown=true] > #comp-kn7dbgztmoreContainer[data-hover=\"2\"]:has(>li:nth-child(13)){\n  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(var(--mh-rows,12),32px);\n  width:398px!important;background-image:linear-gradient(#ff174d45,#ffffff20)!important;background-size:1px calc(100% - 28px)!important;\n  background-position:center!important;background-repeat:no-repeat!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer > li{box-sizing:border-box!important;line-height:32px!important;text-align:center!important;border-radius:6px;transition:background .14s ease}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer[data-hover=\"2\"] > li{width:100%!important;min-width:0!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer li p{line-height:32px!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer li:is(:hover,:focus-within){background:#ff104418!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer li:is(:hover,:focus-within) p{color:#ff476c!important}\n#SITE_HEADER[data-mh26] :is(#comp-kn7dbgzt,#comp-midmb74b,#comp-mhdsu7u1) :focus-visible{outline:2px solid #ff456a!important;outline-offset:1px;border-radius:4px}\n\n/* Confine column overflow at the sticky root. The strip itself is translated\n   above the viewport, so it must stay open for pointer hit testing. */\n#SITE_HEADER[data-mh26]{overflow-x:clip!important;overflow-y:visible!important}\n@supports (width:1cqw){\n  #SITE_HEADER[data-mh26]{container:mh26 / inline-size}\n  #SITE_HEADER[data-mh26] > div{\n    --mh-left:max(calc(50cqw - 680px),31px);\n    --mh-logo:calc(var(--mh-left) + 119.3305085px - 12.5cqw);\n    --mh-span:646px;\n    --mh-age:calc(var(--mh-left) + 604px - 50cqw);\n    --mh-phone:calc(50cqw - var(--mh-left) - 561px);\n    --mh-tools:calc(50cqw - var(--mh-left) - 360px);\n    --mh-rail:calc(6.25cqw - 1px);\n    --mh-field:288px;\n    --mh-search:calc(25cqw - 68px - 1.5 * var(--mh-field) - var(--mh-left) * 2);\n    --mh-nav-x:-204.5px;\n  }\n  @container mh26 (width < 1321px){\n    #SITE_HEADER[data-mh26] > div{\n      --mh-left:clamp(24px,calc(50cqw - 466px),31px);\n      --mh-logo:calc(37.5cqw - 19.1694915px);\n      --mh-field:clamp(285px,29cqw,352px);\n      --mh-span:max(630px,calc(100cqw - var(--mh-field) - 16px - var(--mh-left) * 2));\n      --mh-nav-x:calc(-211px - .5 * var(--mh-field));\n    }\n#SITE_HEADER[data-mh26] > div {--mh-bar:73px;--mh-shift:24px;--mh-info-y:20.5px;--mh-logo-y:21px;--mh-line-y:41px;--mh-cut:15.5px}\n#SITE_HEADER[data-mh26]:not([data-glass]) #bgLayers_SITE_HEADER > div:first-child{\n  background-image:linear-gradient(to bottom,transparent var(--mh-bar),#09090b var(--mh-bar),#030304 100%)!important}\n#SITE_HEADER[data-mh26] #comp-mxoucevd{translate:-16px 13.5px}\n#SITE_HEADER[data-mh26] .mh29-tools{right:-37px;gap:0}\n#SITE_HEADER[data-mh26] .mh29-tools::after{height:27px;margin:0 7px}\n#SITE_HEADER[data-mh26] .mh29-tools a{width:55px;height:46px}\n#SITE_HEADER[data-mh26] .mh29-tools svg{width:19px;height:19px}\n#SITE_HEADER[data-mh26] .mh29-tools span{display:block}\n#SITE_HEADER[data-mh26] .mh29-tools a:is(:hover,:focus-visible){transform:translateY(-2px)}\n#SITE_HEADER[data-mh26] .mh29-tools b{right:3px}\n#SITE_HEADER[data-mh26] :is(#comp-mx271qpk,#comp-midmb74b) :is(span,p,a){font-size:11px!important;letter-spacing:.15px!important;color:#c4c3c9!important}\n#SITE_HEADER[data-mh26] #comp-mx27042d{translate:7px 0}\n#SITE_HEADER[data-mh26] #comp-mx271qpk{translate:0 1px}\n#SITE_HEADER[data-mh26] #comp-midmb74b{translate:0 1px}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer>li[data-index=\"0\"]::after{bottom:-10px!important}\n\n  }\n}\n@supports not (width:1cqw){\n#SITE_HEADER[data-mh26=\"compact\"] {--mh-bar:73px;--mh-shift:24px;--mh-info-y:20.5px;--mh-logo-y:21px;--mh-line-y:41px;--mh-cut:15.5px}\n#SITE_HEADER[data-mh26=\"compact\"]:not([data-glass]) #bgLayers_SITE_HEADER > div:first-child{\n  background-image:linear-gradient(to bottom,transparent var(--mh-bar),#09090b var(--mh-bar),#030304 100%)!important}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-mxoucevd{translate:-16px 13.5px}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools{right:-37px;gap:0}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools::after{height:27px;margin:0 7px}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools a{width:55px;height:46px}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools svg{width:19px;height:19px}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools span{display:block}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools a:is(:hover,:focus-visible){transform:translateY(-2px)}\n#SITE_HEADER[data-mh26=\"compact\"] .mh29-tools b{right:3px}\n#SITE_HEADER[data-mh26=\"compact\"] :is(#comp-mx271qpk,#comp-midmb74b) :is(span,p,a){font-size:11px!important;letter-spacing:.15px!important;color:#c4c3c9!important}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-mx27042d{translate:7px 0}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-mx271qpk{translate:0 1px}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-midmb74b{translate:0 1px}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-kn7dbgztitemsContainer>li[data-index=\"0\"]::after{bottom:-10px!important}\n\n}\n@media (prefers-reduced-motion:no-preference){#SITE_HEADER[data-mh26] #comp-kn7dbgztdropWrapper[data-dropdown-shown=true] > ul{animation:mh26in .14s ease-out}@keyframes mh26in{from{opacity:0;translate:0 -3px}to{opacity:1;translate:0 0}}}\n@media (prefers-reduced-motion:reduce){#SITE_HEADER[data-mh26],#SITE_HEADER[data-mh26] *,#SITE_HEADER[data-mh26] *::after,#SITE_HEADER[data-mh26] *::before{transition:none!important;animation:none!important}}\n}\n/* Production Classic uses full width layers. Place the original controls in those layers. */\n@media(min-width:980px){\n#SITE_HEADER[data-mh26]{\n --mh-left:max(calc(50% - 680px),31px);--mh-center-y:84px;--mh-span:646px;--mh-field:288px;--mh-bar:36px;--mh-h:133px;\n position:sticky!important;inset-block-start:0!important;transform:none!important;translate:none!important;opacity:1!important;visibility:visible!important;\n min-height:var(--mh-h)!important;height:var(--mh-h)!important;box-sizing:border-box!important;\n border-bottom:1px solid #ffffff1a;\n}\n#SITE_HEADER[data-mh26=\"compact\"]{\n --mh-left:clamp(24px,calc(50% - 466px),31px);--mh-center-y:104px;--mh-bar:73px;--mh-h:135px;--mh-cut:15.5px;\n}\n#SITE_HEADER[data-mh26] > div:first-child:has(> #bgLayers_SITE_HEADER){height:100%!important}\n#SITE_HEADER[data-mh26] #bgLayers_SITE_HEADER > *{background-color:transparent!important}\n#SITE_HEADER[data-mh26] :is(#comp-kmwas38r,#comp-mx6kjbsd,#comp-kmwas3aw,#comp-mx6kjsac){transform:none!important;translate:none!important}\n#SITE_HEADER[data-mh26] :is(#comp-mx38rf12,#comp-mx272mmc,#comp-mx274t66,#comp-mhdsu7u1,#comp-kn7dbgzt,#comp-mi6mning){\n position:absolute!important;inset:auto!important;grid-area:auto!important;justify-self:start!important;align-self:start!important;\n margin:0!important;transform:none!important;translate:none!important;scale:none!important;visibility:visible!important;\n}\n#SITE_HEADER[data-mh26] #comp-mx38rf12{left:0!important;top:calc(var(--mh-bar) - 1px)!important;width:100%!important;height:1px!important;border:none!important}\n#SITE_HEADER[data-mh26] #comp-mx272mmc{left:calc(var(--mh-left) + 8px)!important;top:calc(var(--mh-bar) / 2 - 12px)!important}\n#SITE_HEADER[data-mh26] #comp-mx274t66{left:calc(100% - var(--mh-left) - 127px)!important;top:calc(var(--mh-bar) / 2 - 9px)!important;width:144px!important}\n#SITE_HEADER[data-mh26] #comp-midmb74b p{padding-right:17px!important}\n#SITE_HEADER[data-mh26] #comp-mxoucevd{visibility:hidden!important;pointer-events:none!important}\n#SITE_HEADER[data-mh26] .mh35-shortcuts{position:absolute;inset:0;pointer-events:none;z-index:12}\n#SITE_HEADER[data-mh26] .mh35-shortcuts .mh29-tools{top:2px;right:calc(var(--mh-left) + 133px)}\n#SITE_HEADER[data-mh26=\"compact\"] .mh35-shortcuts .mh29-tools{top:13.5px;right:calc(var(--mh-left) + 119px)}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1{left:calc(var(--mh-left) + 8px)!important;top:47px!important;width:261px!important;height:74px!important;z-index:3}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 :is(wow-image,img){width:100%!important;height:100%!important;object-fit:contain!important}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-mhdsu7u1{left:calc(50% - 130.5px)!important;top:0!important}\n#SITE_HEADER[data-mh26] #comp-mhdsu7u1 > a.mh30-original::after{height:27px}\n#SITE_HEADER[data-mh26] #comp-mi6mning{\n left:calc(100% - var(--mh-left) - var(--mh-field))!important;top:calc(var(--mh-center-y) - 18px)!important;\n min-width:0!important;width:var(--mh-field)!important;height:39px!important;isolation:isolate;z-index:4;\n}\n#SITE_HEADER[data-mh26] #comp-mi6mning iframe{height:39px!important;display:block!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgzt{width:656px!important;left:calc(50% - 336.5px)!important;top:calc(var(--mh-center-y) - 12px)!important;height:24px!important;z-index:7}\n#SITE_HEADER[data-mh26=\"compact\"] #comp-kn7dbgzt{left:calc(var(--mh-left) + var(--mh-span) / 2 - 335px)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer{position:absolute!important;top:0!important;height:24px!important;overflow:visible!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li{height:24px!important;line-height:24px!important;box-sizing:border-box!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li p{line-height:24px!important;font-weight:600!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:is([data-index='5'],[data-index='6'],[data-index='7']){visibility:hidden!important;position:absolute!important;pointer-events:none!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:is([data-index='0'],[data-index='1'],[data-index='2'],[data-index='3'],[data-index='4'],[data-index='__more__']){position:relative!important;visibility:visible!important;overflow:visible!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:has(> [aria-haspopup=true]){--mh-label-offset:-6px}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li p{white-space:nowrap!important;overflow:visible!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li::after{bottom:-10px!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer li p{font-size:14px!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztmoreContainer li{display:block}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li[data-index=\"0\"]{width:calc(var(--mh-base,646px) * 70 / 646)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li[data-index=\"1\"]{width:calc(var(--mh-base,646px) * 103 / 646)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li[data-index=\"2\"]{width:calc(var(--mh-base,646px) * 155 / 646)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li[data-index=\"3\"]{width:calc(var(--mh-base,646px) * 144 / 646)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li[data-index=\"4\"]{width:calc(var(--mh-base,646px) * 100 / 646)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li[data-index=\"__more__\"]{width:calc(var(--mh-base,646px) * 74 / 646)!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer{--mh-base:min(646px,var(--mh-span))}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li > :is(a,div){padding:0!important;text-align:center!important;width:100%!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li p{padding:0!important;text-align:center!important}\n#SITE_HEADER[data-mh26] #comp-kn7dbgztitemsContainer > li:not(:is([data-index=\"0\"],[data-index=\"4\"]))::after{translate:-6px 0}\n}\n\n/* The Wix copy and destination links stay in place on the original page. */\n@media(min-width:980px){\n#comp-mw3uy104[data-mh-hero] #bgLayers_comp-mw3uy104{background:#040001!important}\n#comp-mw3uy104[data-mh-hero] #bgLayers_comp-mw3uy104 > :not(.mh-volcano){visibility:hidden!important}\n#comp-mw3uy104[data-mh-hero] :is(#comp-mwkr0buw,#comp-mwkr35sc,#comp-mwkr4p02){visibility:hidden!important;pointer-events:none!important}\n#comp-mw3uy104[data-mh-hero] .mh-volcano{\n position:absolute;inset:0;pointer-events:none;overflow:hidden;\n background:#040001 url('https://static.wixstatic.com/media/0415ee_7f96b0d8b7e84125a969392a91cb485c~mv2.webp') 50% 55% / cover no-repeat;\n}\n#comp-mw3uy104 .mh-volcano::before{content:\"\";position:absolute;inset:0;\n background:linear-gradient(90deg,#0501027a,#04010183 24%,#06020359 42%,#0c030412 58%,transparent 78%),linear-gradient(0deg,#020102b0,transparent 15%),\n radial-gradient(ellipse 33% 74% at 63% 64%,#17070d51,transparent)}\n#comp-mw3uy104 .mh-art{position:absolute;width:min(1274px,100% - 40px);height:100%;left:50%;top:0;transform:translateX(-50%)}\n#comp-mw3uy104 .mh-art .composition{width:49%;height:100%;position:absolute;right:2%;top:0;pointer-events:none}\n#comp-mw3uy104 .mh-art .composition:before{content:\"\";position:absolute;inset:1% -5% 9% -2%;background:radial-gradient(ellipse at 48% 56%,#c52b2b4a,transparent 61%)}\n#comp-mw3uy104 .mh-art .composition .piece{position:absolute}\n#comp-mw3uy104 .mh-art .composition .piece:before{content:\"\";position:absolute;background:radial-gradient(ellipse,#000 0%,#000b 36%,#0000 70%);height:10%;bottom:0%;left:9%;right:8%;filter:blur(3px)}\n#comp-mw3uy104 .mh-art .composition img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0px 6px 5px #0009)}\n#comp-mw3uy104 .mh-art .piece.dark{width:48%;height:84%;left:0;bottom:8%}\n#comp-mw3uy104 .mh-art .piece.dark img{filter:brightness(1.23) drop-shadow(0 4px 3px #000b) drop-shadow(-1px 0 1px #bf69697a)}\n#comp-mw3uy104 .mh-art .piece.dark:before{bottom:7%}\n#comp-mw3uy104 .mh-art .piece.pipe{width:58%;height:77%;left:23%;bottom:17%}\n#comp-mw3uy104 .mh-art .piece.pipe:before{left:17%;right:29%;bottom:-1%}\n#comp-mw3uy104 .mh-art .piece.cup{width:40%;height:50%;right:-2%;bottom:8%}\n#comp-mw3uy104 .mh-art .piece.cup:before{bottom:9%;left:5%}\n#comp-mw3uy104 .mh-art .composition{width:46%;right:7%}\n#comp-mw3uy104 .mh-art .composition:before{background:radial-gradient(ellipse at 46% 76%,#03010364,transparent 72%);inset:22% -12% 2% -5%}\n#comp-mw3uy104 .mh-art .piece.dark{bottom:7.5%}\n#comp-mw3uy104 .mh-art .piece.pipe{bottom:16%}\n#comp-mw3uy104 .mh-art .piece.cup{bottom:7%}\n#comp-mw3uy104 .mh-art .piece:before{filter:blur(2px);background:radial-gradient(ellipse,#000 4%,#000c 38%,#0000 72%)}\n#comp-mw3uy104 .mh-art .composition img{filter:drop-shadow(0px 4px 3px #0009) drop-shadow(0 1px 11px #0004)}\n#comp-mw3uy104 .mh-art .dark img{filter:brightness(1.24) drop-shadow(0 3px 2px #000b) drop-shadow(-1px 0 1px #f979698c)}\n#comp-mw3uy104 .mh-art .piece.dark img{filter:brightness(1.14) drop-shadow(0 6px 4px #000b) drop-shadow(-1px 0 1px #f3766655)}\n#comp-mw3uy104 .mh-art .piece.pipe img{filter:drop-shadow(0 9px 4px #000a) drop-shadow(0 -1px 2px #dfdedc22)}\n#comp-mw3uy104[data-mh-hero] :is(#comp-mw3v20fw,#comp-mw3vcsv7,#comp-mw3ve30e,#comp-mw3vjcqx){\n translate:var(--mh-copy-x,0) 0!important}\n#comp-mw3uy104[data-mh-hero] #comp-mw3v20fw :is(h1,span){font-size:clamp(43px,3.7vw,51px)!important;line-height:1.2!important;letter-spacing:-.043em!important;font-weight:500!important;text-shadow:0 2px 16px #000a}\n#comp-mw3uy104[data-mh-hero] #comp-mw3vcsv7{width:392px!important}\n#comp-mw3uy104[data-mh-hero] #comp-mw3vcsv7 :is(p,span){color:#f3edef!important;letter-spacing:-.014em!important;font-size:17px!important;line-height:1.55!important;text-shadow:0 1px 7px #000}\n#comp-mw3uy104[data-mh-hero] :is(#comp-mw3ve30e,#comp-mw3vjcqx) a{font-weight:500!important;border-radius:7px!important;transition:background-color .18s,border-color .18s}\n#comp-mw3uy104[data-mh-hero] #comp-mw3ve30e a{background-color:#ec133c!important;border-color:#ec133c!important;box-shadow:0 5px 25px #5f0a1b55}\n#comp-mw3uy104[data-mh-hero] #comp-mw3vjcqx a{background-color:#0d0608bc!important;border:1px solid #c3354c!important;box-sizing:border-box}\n#comp-mw3uy104[data-mh-hero] :is(#comp-mw3ve30e,#comp-mw3vjcqx) a:is(:hover,:focus-visible){background-color:#ff2250!important;border-color:#ff2250!important}\n#comp-lsvsgiwx[data-mh-fade] #bgLayers_comp-lsvsgiwx{background:#000!important}\n#comp-lsvsgiwx[data-mh-fade] #bgLayers_comp-lsvsgiwx::after{\n content:\"\";position:absolute;inset:0;pointer-events:none;\n background:radial-gradient(ellipse at 67% 0,#601b2021,transparent 65%) top/100% 150px no-repeat,linear-gradient(180deg,#0005,transparent) top/100% 150px no-repeat, radial-gradient(ellipse 63% 62% at 49% 22%,#101012 0%,#09090b 54%,#040405 79%,#000 100%)\n}\n#comp-lsvsgiwx[data-mh-fade] #comp-mw3wtea6{width:var(--mh-market)!important;max-width:none!important;translate:calc((980px - var(--mh-market)) / 2) 0!important;overflow:visible!important}\n#comp-lsvsgiwx[data-mh-fade] #comp-mw3wtea6 > magma-shopping{background:transparent!important;max-width:none!important;width:100%!important;overflow:visible!important}\n}\n@media(min-width:980px) and (max-width:1150px){\n #comp-mw3uy104[data-mh-hero] .mh-volcano{background-position:73% 62%}\n #comp-mw3uy104 .mh-art .composition{right:3.8%}\n #comp-mw3uy104 .mh-art .piece.pipe{bottom:18%}\n #comp-mw3uy104 .mh-art .piece.cup{bottom:11%}\n #comp-mw3uy104 .mh-art .piece.dark{bottom:10%}\n}\n@media(min-width:1620px){\n #comp-mw3uy104[data-mh-hero] .mh-volcano{background-position:50% 62%;background-size:min(100%,2050px) auto}\n #comp-mw3uy104 .mh-art .composition{right:4.5%}\n #comp-mw3uy104 .mh-volcano::after{content:\"\";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,#000 calc(50% - 1024px),transparent calc(50% - 848px),transparent calc(50% + 848px),#000 calc(50% + 1024px))}\n}\n@media(min-width:1750px){\n #comp-mw3uy104[data-mh-hero] .mh-volcano{background-position:50% 53%}\n #comp-mw3uy104 .mh-art .piece.pipe{bottom:14%}\n #comp-mw3uy104 .mh-art .piece.cup{bottom:5%}\n #comp-mw3uy104 .mh-art .piece.dark{bottom:6%}\n}\n\n@media not all and (min-width:980px){.mh-volcano,.mh35-shortcuts{display:none!important}}\n";
+document.head.append(sheet);
+const by=id=>document.getElementById(id), ecwid='https://wix.ecwid.com';
+const roles={search:'comp-mi6mning',cart:'comp-mjackm91',favorites:'TPASection_mhdutxbi'};
+const widgets=new Map(), counts={cart:null,favorites:null};
+let root, group, overlay, list, panel, watch, pending, compact, lastMenu, sizing;
+let boxWidth=0;
+const schedule=()=>{if(!pending)pending=requestAnimationFrame(render)};
+// A native sticky layer bridges only the short interval where the browser
+// hasn't repainted the cross-origin frame. Never intercept focus or clicks.
+let layer, fade, clearAfter, moving=false;
+// During a rapid fling Chrome can scroll the document before the first JS
+// event, before the embedded products have a new frame. Use the root scroll
+// timeline to cover this single frame on browsers with a compositor timeline.
+function restCanvas(canvas){
+  canvas.style.opacity='.001';
+  canvas.parentElement.style.setProperty('--mh-rest',Math.max(0,scrollY)+'px');
+  canvas.classList.add('mh33-rest');
+}
+function endMotion(){
+  moving=false;
+  if(layer){
+    layer.el.style.backgroundColor='transparent';
+    restCanvas(layer.canvas);
+  }
+  clearTimeout(fade);clearTimeout(clearAfter);
+}
+function dropSurface(){
+  endMotion();
+  layer?.el.remove();layer=null;
+}
+function scrollSurface(top){
+  if(!layer)return;
+  const {el,frame,path,first,last,pin}=layer;
+  if(!el.isConnected||frame!==widgets.get('favorites')||path!==location.pathname+location.search||
+    !root?.hasAttribute('data-mh26')){dropSurface();return}
+  if(top+last<pin-160||top+first>pin+windowHeight){endMotion();return}
+  if(!moving){
+    el.style.backgroundColor='#000';
+    layer.canvas.classList.remove('mh33-rest');
+    layer.canvas.style.opacity='1';
+    moving=true;
+  }
+  clearTimeout(fade);clearTimeout(clearAfter);
+  fade=setTimeout(endMotion,480);
+}
+// A passive first wheel event prepares the sticky layer, including when
+// the gesture begins in the embedded product grid. Never consume scrolling.
+function prepareMotion(){
+  if(!layer||moving||!Number.isFinite(lastViewport)||
+     lastViewport+layer.first>windowHeight||lastViewport+layer.last<layer.pin)return;
+  scrollSurface(lastViewport);
+  if(moving)clearAfter=setTimeout(endMotion,135);
+}
+addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX))prepareMotion();
+},{passive:true});
+addEventListener('message',e=>{
+  if(e.origin!==ecwid||!e.data||e.data.mode!==mode||!['mh31:wheel','mh30:clear','mh30:surface','mh30:painted'].includes(e.data.type))return;
+  const frame=widgets.get('favorites'),d=e.data;
+  if(!frame?.isConnected||frame.contentWindow!==e.source)return;
+  if(d.type==='mh31:wheel'){prepareMotion();return}
+  if(d.type==='mh30:clear'){dropSurface();return}
+  if(d.type==='mh30:painted'){
+    if(moving&&d.top===lastViewport){
+      clearTimeout(clearAfter);
+      clearAfter=setTimeout(endMotion,130);
+    }
+    return;
+  }
+  const {image,base,left,pin,travel,width,height}=d;
+  if(typeof ImageBitmap==='undefined'||!(image instanceof ImageBitmap))return;
+  try{
+    if(!liveDesktop()||![base,left,pin,travel,width,height].every(Number.isFinite)||
+      width<160||width>360||height<80||height>1400||base<0||travel<=0||
+      left<0||left+width>frame.clientWidth+1||base+height+travel>frame.clientHeight+4||
+      image.width>750||image.height>2850||pin<10||pin>340||
+      !frame.parentElement||frame.parentElement.id!==roles.favorites)return;
+    dropSurface();
+    const el=document.createElement('div'),canvas=document.createElement('canvas');
+    el.className='mh30-track';el.inert=true;el.setAttribute('aria-hidden','true');
+    el.style.cssText='position:absolute;left:'+left+'px;top:'+base+'px;width:'+width+
+      'px;height:'+(travel+height)+'px;pointer-events:none;background:transparent;z-index:6;overflow:clip';
+    canvas.width=image.width;canvas.height=image.height;
+    // Prepaint the small sticky surface below the 8-bit alpha threshold.
+    // Never allocate a catalog-height compositing layer.
+    canvas.style.cssText='display:block;position:sticky;top:'+pin+'px;width:'+width+'px;height:'+height+
+      'px;pointer-events:none;opacity:.001;will-change:transform,opacity';
+    const ctx=canvas.getContext('2d');if(!ctx)return;
+    ctx.drawImage(image,0,0);
+    el.append(canvas);restCanvas(canvas);frame.parentElement.append(el);
+    layer={el,canvas,frame,first:base,last:base+travel+height,pin,path:location.pathname+location.search};
+  }finally{image.close()}
+});
+let refreshSize;
+addEventListener('resize',()=>{
+  dropSurface();clearTimeout(refreshSize);
+  refreshSize=setTimeout(()=>sendViewport(true),140);
+},{passive:true});
+addEventListener('pagehide',dropSurface);
+addEventListener('popstate',dropSurface);
+document.addEventListener('click',e=>{
+  if(e.target.closest?.('a[href]'))endMotion();
+},true);
+
+let homeLink, lastFrame, lastViewport;
+let boundStore, lastRequest, seq=0, expired, viewportOrigin, headerEdge, windowHeight;
+const mode='test'; // Existing direct-window Ecwid protocol, shared by live and review.
+const storePaths=new Map([['Account','account'],['Favorites','account/favorites'],['Cart','cart']]);
+
+// During Wix navigation, the search widget can temporarily be unmounted.
+// Retain only a previously verified desktop header, never a new or mismatched view.
+function replacingSearch(){
+  if(!root?.isConnected||root!==by('SITE_HEADER')||!root.hasAttribute('data-mh26')||
+    !matchMedia('(min-width:980px)').matches||!group?.isConnected||
+    !list?.isConnected||!root.contains(group)||!root.contains(list))return false;
+  const input=by('comp-mi6mning')?.querySelector('iframe');
+  if(input?.src&&input.src!=='about:blank')return false;
+  return requestedLive();
+}
+// Give each verified desktop shortcut a real, keyboard-accessible href.
+// Reuse the store's router when mounted. Wix handles the first entry.
+function fallback(req){
+  if(req!==lastRequest)return;
+  lastRequest=null;clearTimeout(expired);
+  if(!liveDesktop()||!storePaths.has(req.name)||location.href!==req.from)return;
+  const anchor=document.createElement('a');
+  anchor.href='/online-store/'+storePaths.get(req.name);
+  anchor.hidden=true;
+  document.body.appendChild(anchor);anchor.click();anchor.remove();
+}
+addEventListener('message',event=>{
+  const d=event.data;
+  if(!d||!['mh29:bound','mh29:handled'].includes(d.type)||event.origin!==ecwid||d.mode!==mode)return;
+  const frame=widgets.get('favorites');
+  if(!frame?.isConnected||event.source!==frame.contentWindow)return;
+  if(d.type==='mh29:bound'&&liveDesktop()){boundStore=frame;frame.dataset.mh29='bound'}
+  if(d.type==='mh29:handled'&&lastRequest&&lastRequest.seq===d.seq){
+    if(d.accepted===true){clearTimeout(expired);frame.dataset.mh29='routed';lastRequest=null}
+    else fallback(lastRequest);
+  }
+});
+function openStore(event,name){
+  if(event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||
+    event.defaultPrevented||!storePaths.has(name)||!liveDesktop())return;
+  const frame=widgets.get('favorites');
+  if(!frame?.isConnected||frame!==boundStore||!frame.contentWindow||
+    !/^\/online-store(?:\/|$)/.test(location.pathname))return;
+  event.preventDefault();event.stopPropagation();
+  clearTimeout(expired);
+  if(location.pathname.replace(/\/$/,'')==='/online-store/'+storePaths.get(name)){
+    lastRequest=null;window.scrollTo(0,0);return;
+  }
+  const req=lastRequest={name,seq:++seq,from:location.href};
+  frame.contentWindow.postMessage({type:'mh29:open',mode,name,seq:req.seq},ecwid);
+  expired=setTimeout(()=>fallback(req),1800);
+}
+function shortcuts(){
+  const nav=document.createElement('nav');
+  nav.className='mh26-overlay mh29-tools';
+  nav.setAttribute('aria-label','Shopping shortcuts');
+  // SVG geometry and the compact 55 x 46 rhythm from MAGMA-36.
+  const icons=[
+    '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/>',
+    '<path d="M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z"/>',
+    '<path d="M2 3h3l3 13h11l3-9H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>'
+  ];
+  for(const [name,path] of storePaths){
+    const a=document.createElement('a');
+    a.href='/online-store/'+path;
+    a.setAttribute('aria-label',name);
+    a.title=name;
+    a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+icons[nav.children.length]+'</svg>';
+    const text=document.createElement('span');text.textContent=name;a.append(text);
+    if(name!=='Account'){
+      const badge=document.createElement('b');
+      badge.dataset.kind=name.toLowerCase();badge.hidden=true;
+      badge.setAttribute('aria-hidden','true');a.append(badge);
+    }
+    a.addEventListener('click',ev=>openStore(ev,name));
+    nav.append(a);
+  }
+  return nav;
+}
+function linkLogo(word) {
+  if (homeLink?.parentElement===word) return;
+  homeLink?.remove();
+  if (word.closest('a[href]') || word.querySelector('a[href]')) return;
+  homeLink=document.createElement('a');
+  homeLink.className='mh28-home';
+  homeLink.href='/';
+  homeLink.setAttribute('aria-label','MAGMAHookah home');
+  word.appendChild(homeLink);
+  // MAGMA-36 uses the uncropped source of the existing Wix logo. Keep
+  // the native image until the full resolution version is available.
+  const src='https://static.wixstatic.com/media/0415ee_19521555824048abb4b7970249eee009~mv2.png';
+  if(word.querySelector('img')?.src.startsWith(src+'/')){
+    const link=homeLink,image=new Image();
+    image.onload=()=>{
+      if(link.isConnected&&image.naturalWidth>=522){
+        link.style.setProperty('--mh-original','url("'+src+'")');
+        link.classList.add('mh30-original');
+      }
+    };
+    image.src=src;
+  }
+}
+// Keep the existing Ecwid panel in its own frame. Only the viewport and
+// the two visible edges it needs to follow are sent to the verified store.
+function sendViewport(force=false,scrolling=false) {
+  const frame=widgets.get('favorites');
+  if (!frame?.isConnected || !root || !frame.contentWindow) return;
+  const enabled=root.isConnected&&root.hasAttribute('data-mh26')&&requestedLive();
+  if (!scrolling || frame!==lastFrame || viewportOrigin==null) {
+    viewportOrigin=enabled?frame.getBoundingClientRect().top+scrollY:null;
+    headerEdge=enabled?Math.max(0,root.getBoundingClientRect().bottom):0;
+    windowHeight=document.documentElement.clientHeight;
+  }
+  const top=enabled?viewportOrigin-scrollY:0;
+  if(!enabled)dropSurface();else if(scrolling)scrollSurface(top);
+  if (!force&&scrolling&&frame===lastFrame&&lastViewport===top)return;
+  lastFrame=frame; lastViewport=top;
+  frame.contentWindow.postMessage({type:'mh28:catalog',mode,enabled,top,
+    header:headerEdge,height:windowHeight,handshake:force,surface:true},ecwid);
+}
+function scroll(){
+  if(!root)return;
+  if(root.hasAttribute('data-glass')!==(scrollY>0))root.toggleAttribute('data-glass',scrollY>0);
+  sendViewport(false,true);
+}
+function value(el,name,v){
+  const t=String(v);
+  if(el.style.getPropertyValue(name)!==t)el.style.setProperty(name,t);
+}
+function refreshBadges(){
+  if(!overlay)return;
+  for(const key of ['cart','favorites']){
+    const n=counts[key], badge=overlay.querySelector('b[data-kind="'+key+'"]');
+    const label=n>0?(n>99?'99+':String(n)):'';
+    if(badge.textContent!==label)badge.textContent=label;
+    badge.hidden=!label;
+    const a=badge.parentElement;
+    a.setAttribute('aria-label',a.title+(label?' ('+label+')':''));
+  }
+}
+function activate(frame){
+  if(!frame||!liveDesktop())return;
+  frame.contentWindow?.postMessage({type:'mh35:live',header:30},ecwid);
+  if(frame===widgets.get('favorites'))sendViewport(true);
+}
+function bindWidgets(){
+  for(const [kind,id] of Object.entries(roles)){
+    const frame=by(id)?.querySelector('iframe');
+    if(widgets.get(kind)===frame)continue;
+    if(kind==='favorites'){
+      dropSurface();boundStore=null;viewportOrigin=null;
+      if(widgets.get(kind))sizing?.unobserve(widgets.get(kind));
+      if(frame)sizing?.observe(frame);
+    }
+    widgets.set(kind,frame);
+    if(!frame)continue;
+    frame.addEventListener('load',()=>{if(frame.isConnected&&widgets.get(kind)===frame){
+      if(kind==='favorites'){dropSurface();boundStore=null;delete frame.dataset.mh29}
+      activate(frame);
+    }});
+    activate(frame);
+  }
+}
+addEventListener('message',event=>{
+  if(event.origin!==ecwid||!event.data||!['mh26:ready','mh26:count'].includes(event.data.type)||!liveDesktop())return;
+  for(const [kind,frame] of widgets){
+    if(!frame?.isConnected||frame.contentWindow!==event.source)continue;
+    const {type,value:v}=event.data;
+    if(type==='mh26:ready'){activate(frame);return}
+    if(kind!==event.data.kind||kind==='search')return;
+    if(kind==='favorites'&&boundStore!==frame) sendViewport(true);
+    counts[kind]=Number.isSafeInteger(v)&&v>=0?v:null;refreshBadges();return;
+  }
+});
+function attach(h,g,menu,drop,logo){
+  sizing?.disconnect();boxWidth=0;compact=undefined;
+  watch?.disconnect();root?.removeAttribute('data-mh26');overlay?.remove();
+  root=h;group=g;list=menu;panel=drop;lastMenu=null;
+  overlay=shortcuts();
+  g.append(overlay);
+  const font=menu.querySelector('p');if(font)value(h,'--mh-type',getComputedStyle(font).fontFamily);
+  const img=logo.querySelector('img');
+  // Retain Wix's exact image URLs. The original density descriptors
+  // describe a 177px element, while the displayed box is 261px wide.
+  if(img&&img.srcset.includes('w_354')&&img.srcset.includes('w_177')&&img.srcset.includes(' 2x')){
+    img.sizes='261px';
+    img.srcset=img.srcset.replace(' 1x,',' 177w,').replace(' 2x',' 354w');
+  }
+  watch=new MutationObserver(records=>{if(records.some(r=>r.target===drop||r.target===drop.parentElement))render();else schedule()});
+  // ResizeObserver runs before paint. Ignore unrelated style changes from Classic's timelines.
+  sizing=new ResizeObserver(()=>{if(root===h&&h.clientWidth!==boxWidth)render();else sendViewport(!layer)});
+  sizing.observe(h);
+  watch.observe(drop,{attributes:true,attributeFilter:['data-hover'],childList:true});
+  watch.observe(menu,{childList:true});
+  watch.observe(drop.parentElement,{attributes:true,attributeFilter:['data-dropdown-shown']});
+  scroll();
+}
+// Container queries position the native controls. Older browsers use the
+// identical measured geometry here, independent of Velo's resize interval.
+function sizeDesktop(h,w) {
+  if(!w||w===boxWidth)return;
+  boxWidth=w;
+  compact=w<1321;
+  {
+    const left=compact?Math.max(24,Math.min(31,w/2-466)):Math.max(31,(w-1360)/2);
+    const field=compact?Math.max(285,Math.min(352,w*.29)):288;
+    const span=compact?Math.max(630,w-field-2*left-16):646;
+    const px=n=>Number(n.toFixed(4))+'px';
+    const x={span,field,left};
+    for(const [k,n] of Object.entries(x))value(h,'--mh-'+k,px(n));
+  }
+  h.dataset.mh26=compact?'compact':'wide';
+}
+function render(){
+  pending=0;
+  if(!liveDesktop()){
+    if(replacingSearch())return;
+    if(!root)return;
+    dropSurface();
+    boxWidth=0;boundStore=null;root?.removeAttribute('data-mh26');overlay?.remove();homeLink?.remove();sendViewport();return
+  }
+  const h=by('SITE_HEADER');
+  let g=h.querySelector('.mh35-shortcuts');
+  if(!g){g=document.createElement('div');g.className='mh35-shortcuts';h.append(g)}
+  const menu=by('comp-kn7dbgztitemsContainer'),
+      drop=by('comp-kn7dbgztmoreContainer'), logo=by('comp-mhdsu7u1'),word=by('comp-mhdsu7u1'),bar=by('comp-kn7dbgzt');
+  if(!g||!menu||!drop||!logo||!word||!bar)return;
+  if(root!==h||g!==group||menu!==list||drop!==panel||!overlay?.isConnected)attach(h,g,menu,drop,logo);
+  linkLogo(word);
+  const w=h.clientWidth;
+  sizeDesktop(h,w);
+  homepage(w);
+  const idx=drop.getAttribute('data-hover');
+  if(idx!=null && drop.parentElement.dataset.dropdownShown==='true'){
+    const item=[...menu.children].find(x=>x.dataset.index===idx);
+    if(item){
+      const r=item.getBoundingClientRect(),wrap=bar.getBoundingClientRect();
+      const half=idx==='2'?199:Math.max(89,drop.offsetWidth/2);
+      const center=Math.max(half+6,Math.min(w-half-6,r.x+r.width/2));
+      value(h,'--mh-center',(center-wrap.x).toFixed(2)+'px');
+      value(h,'--mh-rows',Math.max(1,Math.ceil(drop.children.length/2)));
+      if(idx!==lastMenu)drop.scrollTop=0;
+      lastMenu=idx;
+    }
+  }else lastMenu=null;
+  bindWidgets();refreshBadges();sendViewport();
+}
+// Native Tab, Enter, Escape and all link destinations stay with Wix.
+document.addEventListener('keydown',ev=>{
+  if(!root?.hasAttribute('data-mh26')||ev.defaultPrevented||ev.altKey||ev.metaKey||
+      ev.ctrlKey||ev.shiftKey||!['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(ev.key))return;
+  const target=ev.target;
+  if(!target.closest?.('#comp-kn7dbgzt'))return;
+  const first=ev.key==='ArrowDown',vertical=first||ev.key==='ArrowUp';
+  const links=()=>[...panel.querySelectorAll('li > a[href]')].filter(a=>a.getBoundingClientRect().height>0);
+  // Let Wix own opening/closing its accessible toggle. On an already open
+  // menu, arrow keys can move from its anchor directly into the list.
+  if(list.contains(target)&&vertical&&panel.parentElement.dataset.dropdownShown==='true'&&
+      target.closest('li')?.dataset.index===panel.dataset.hover){
+    const a=links();
+    if(a.length){ev.preventDefault();a[first?0:a.length-1].focus();}
+    return;
+  }
+  if(!panel.contains(target))return;
+  const a=links(),i=a.indexOf(target.closest('a'));
+  if(i<0)return;
+  const step=vertical?(first?1:-1):Math.ceil(a.length/2)*(ev.key==='ArrowRight'?1:-1);
+  if(!vertical&&getComputedStyle(panel).display!=='grid')return;
+  const next=vertical?(i+step+a.length)%a.length:i+step;
+  if(!a[next])return;
+  ev.preventDefault();a[next].focus({preventScroll:true});
+  const r=a[next].getBoundingClientRect(),box=panel.getBoundingClientRect();
+  if(r.top<box.top)panel.scrollTop+=r.top-box.top-4;
+  if(r.bottom>box.bottom)panel.scrollTop+=r.bottom-box.bottom+4;
+});
+// Style the original Wix shopping component. Never copy catalog data or replace its actions.
+const productSkin="@media(min-width:980px){\n:host{background:none!important}\n.site-shell{container:site / inline-size;max-width:none!important;width:100%!important;margin:auto!important;box-shadow:none!important;background:transparent!important}\n.site-shell .site-main{padding:25px 3% 32px!important;background:transparent!important}\n.site-shell :is(.category-grid,.product-grid){grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:clamp(13px,1.36cqw,16px)!important;margin-bottom:0}\n.site-shell .hookah-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(13px,1.36cqw,16px)}\n.site-shell .category{display:block;padding:0;overflow:hidden}\n.site-shell .category .category-photo img{width:100%;height:100%;object-fit:contain}\n.site-shell .category .category-label{font-weight:500;white-space:nowrap;gap:2px}\n.site-shell .section-link{color:#ff4565!important}\n.site-shell .section-link:hover{color:#fff!important}\n.site-shell .section-heading h2{line-height:1.3}\n.site-shell :is(.product-card,.hookah-card){position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;overflow:hidden;min-width:0;transform:none!important}\n.site-shell :is(.product-card,.hookah-card) :is(.product-photo,.hookah-photo){display:block;overflow:hidden;position:relative;width:100%!important;height:auto!important;flex:none;padding:13px!important}\n.site-shell .hookah-card .hookah-photo{aspect-ratio:1.27!important}\n.site-shell :is(.product-photo,.hookah-photo) a{display:block;position:relative;width:100%;height:100%;z-index:1}\n.site-shell :is(.product-photo,.hookah-photo) img.catalog-photo{width:100%!important;height:100%!important;object-fit:contain!important;position:relative;display:block;max-height:none}\n.site-shell .product-info{display:flex;flex-direction:column;flex:1;min-width:0}\n.site-shell :is(.product-info,.hookah-info) .product-name{overflow-wrap:anywhere;display:block;max-height:none;height:auto}\n.site-shell .hookah-info{display:grid;grid-template-columns:minmax(0,1fr) 33px;align-items:start;grid-template-rows:auto auto 1fr auto;flex:1;min-width:0}\n.site-shell .hookah-info .product-brand{grid-area:1/1/2/3}\n.site-shell .hookah-info .product-name{grid-area:2/1/3/3}\n.site-shell .hookah-info .ecwid-price{grid-area:3/1/4/2;align-self:end;line-height:33px;margin:0}\n.site-shell .hookah-info .mini-cart{grid-area:3/2/4/3;align-self:end}\n.site-shell .hookah-info .catalog-stock{grid-area:4/1/5/3}\n.site-shell .product-bottom{display:flex;align-items:center;margin-top:auto;min-height:33px;gap:5px}\n.site-shell :is(.price,.ecwid-price){color:#fff;font-size:clamp(15px,1.55cqw,18px)!important;font-weight:600;letter-spacing:-.035em}\n.site-shell .mini-cart{transition:background .2s,border-color .2s;display:grid;place-items:center}\n.site-shell :is(.product-card,.hookah-card) .mini-cart span{font:400 18px/1 Arial,sans-serif;translate:0 -1px}\n.site-shell .mh-save{place-items:center;align-items:center;transition:background .2s,color .2s}\n.site-shell a:focus-visible{outline:2px solid #ff4565;outline-offset:-2px}\n.site-shell .category-grid,.site-shell .product-grid{gap:clamp(13px,1.36cqw,16px)}\n.site-shell .category{background:linear-gradient(145deg,#1a191c,#111114);border-radius:12px;border-color:#302e32;box-shadow:0 2px 10px #0002;transition:border-color .2s,background .2s}\n.site-shell .category:hover{background:#191519;border-color:#733242}\n.site-shell .category .category-photo{position:relative;padding:11px 20px 2px;height:clamp(124px,13.2cqw,160px);background:radial-gradient(ellipse at 55% 45%,#48404756,transparent 70%)}\n.site-shell .category .category-photo:before{content:\"\";position:absolute;background:radial-gradient(ellipse,#0009,transparent 67%);bottom:-3px;left:13%;right:13%;height:15%}\n.site-shell .category img{position:relative;filter:drop-shadow(0 4px 5px #0004)}\n.site-shell .category .category-label{padding:13px clamp(13px,1.5cqw,18px) 15px;color:#fff;font-size:clamp(12px,1.27cqw,15px);letter-spacing:-.02em}\n.site-shell .category .category-label svg{width:16px;height:16px;color:#ff3557}\n.site-shell .section-heading{margin:34px 0 16px}\n.site-shell .section-heading h2{font-size:clamp(25px,2.55cqw,30px);letter-spacing:-.045em;color:#faf9fb;font-weight:600}\n.site-shell .section-link{font-size:12px;font-weight:500;color:#ff4565}\n.site-shell .section-link:hover{color:#fff}\n.site-shell :is(.product-card,.hookah-card){border-radius:13px;background:#141417;border-color:#343438;box-shadow:0 7px 16px #0002;transition:border-color .25s,box-shadow .25s}\n.site-shell :is(.product-card,.hookah-card) :is(.product-photo,.hookah-photo){padding:13px;aspect-ratio:1.04;background:radial-gradient(ellipse at 45% 32%,#36363b 0,#252529 39%,#1a1a1e 72%,#17171a);border-bottom:1px solid #ffffff0b}\n.site-shell :is(.product-card,.hookah-card) :is(.product-photo,.hookah-photo):before{content:\"\";position:absolute;inset:0;box-shadow:inset 0 1px #ffffff07;background:radial-gradient(ellipse at 50% 88%,#ffffff08,transparent 30%),linear-gradient(115deg,#ffffff03,transparent 40%)}\n.site-shell :is(.product-card,.hookah-card) :is(.product-photo,.hookah-photo):after{content:\"\";position:absolute;width:68%;bottom:5%;height:14%;left:16%;background:radial-gradient(ellipse,#000b,transparent 68%);filter:blur(3px);opacity:.8;pointer-events:none;z-index:0}\n.site-shell :is(.product-card,.hookah-card) :is(.product-photo,.hookah-photo) img{filter:drop-shadow(0 7px 6px #0007);z-index:1;transform:scale(var(--scale,1));transition:transform .3s cubic-bezier(.2,.65,.35,1)}\n.site-shell :is(.product-card,.hookah-card) :is(.product-info,.hookah-info){padding:16px clamp(13px,1.48cqw,18px) 15px;background:linear-gradient(120deg,#18181b,#131316)}\n.site-shell .product-brand{text-transform:uppercase;font-size:10px;font-weight:600;letter-spacing:.115em;color:#b9b7bf;margin-bottom:6px}\n.site-shell .product-name{min-height:38px;color:#f8f7f8;font-size:clamp(13px,1.27cqw,15px);font-weight:500;line-height:1.38;letter-spacing:-.02em;margin-bottom:12px}\n.site-shell .product-bottom{justify-content:space-between;font-size:clamp(15px,1.55cqw,18px);font-weight:600;letter-spacing:-.035em;color:white}\n.site-shell .mini-cart{border-radius:50%;width:33px;height:33px;background:#ffffff06;border-color:#ffffff36;color:white}\n.site-shell .mini-cart svg{width:17px;height:17px;stroke-width:1.7}\n.site-shell .mh-save{display:flex;position:absolute;z-index:3;top:10px;right:10px;justify-content:center;width:30px;height:30px;color:#e0dfe2;background:#12121488;border:1px solid #ffffff1a;border-radius:50%}\n.site-shell .mh-save svg{width:16px;height:16px}\n.site-shell .mh-save:hover,.site-shell .mh-save[aria-pressed=true]{color:#ff3456;border-color:#ff315450;background:#2a121ad9}\n.site-shell .brand-tile{background:linear-gradient(135deg,#1b1b1f,#141417);color:#e7e6e9;border-radius:9px;letter-spacing:-.025em;font-size:clamp(11px,1.16cqw,14px)}\n.site-shell :is(.product-card,.hookah-card):is(:hover,:focus-within){border-color:#893347;box-shadow:0 10px 24px #0005}\n.site-shell :is(.product-card,.hookah-card):is(:hover,:focus-within) img.catalog-photo{transform:scale(1.045)}\n.site-shell :is(.product-card,.hookah-card):is(:hover,:focus-within) .mini-cart{border-color:#e61b44;background:#e61b44;color:white}\n.site-shell :is(.product-info,.hookah-info) .mini-cart{width:33px;height:33px}\n.site-shell :is(.product-info,.hookah-info) .product-brand{text-transform:uppercase;font-size:10px;line-height:1.3;letter-spacing:.115em;font-weight:600;color:#b9b7bf;margin:0 0 6px}\n.site-shell :is(.product-info,.hookah-info) .product-name{min-height:38px;color:#f8f7f8;font-size:clamp(13px,1.27cqw,15px);font-weight:500;line-height:1.38;letter-spacing:-.02em;margin:0 0 12px}\n.site-shell .category .category-label svg{flex:none}\n.site-shell .category:hover .category-photo img{transform:translateY(-3px)}\n.site-shell .category .category-photo img{transition:transform .24s ease}\n.site-shell .brand-tile{color:#e7e6e9!important;border-color:#302e32}\n.site-shell .brand-tile:hover{border-color:#893347}\n}\n@media(min-width:980px) and (prefers-reduced-motion:reduce){\n .site-shell :is(.category,.product-card,.hookah-card) *{transition:none!important;transform:none!important}\n}",assets=["https://static.wixstatic.com/media/0415ee_7f96b0d8b7e84125a969392a91cb485c~mv2.webp", "https://static.wixstatic.com/media/0415ee_7db29cbc8e964f7d82bb361e4c40ae8d~mv2.webp", "https://static.wixstatic.com/media/0415ee_a8d8279370234c338f242019af5fb07f~mv2.webp", "https://static.wixstatic.com/media/0415ee_dc1fbbb10f21459faba40712e6ba2f91~mv2.webp"];
+let artPromise, heroTarget, storeRoot, cardObserver;
+const imageFor=src=>new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.alt='';img.decoding='async';img.fetchPriority='high';
+  img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
+});
+function applyHero(host){
+  if(!host||host.querySelector('.mh-volcano')||heroTarget===host)return;
+  heroTarget=host;
+  if(!artPromise)artPromise=Promise.all(assets.map(imageFor));
+  artPromise.then(([,dark,pipe,cup])=>{
+    if(!host.isConnected||heroTarget!==host||!liveDesktop())return;
+    const hero=host.closest('#comp-mw3uy104');if(!hero)return;
+    const stage=document.createElement('div');
+    stage.className='mh-volcano';stage.setAttribute('aria-hidden','true');
+    const rail=document.createElement('div'),art=document.createElement('div');
+    rail.className='mh-art';art.className='composition';rail.append(art);stage.append(rail);
+    for(const [name,img] of Object.entries({dark,pipe,cup})){
+      const piece=document.createElement('div');piece.className='piece '+name;
+      piece.append(img.cloneNode());art.append(piece);
+    }
+    host.append(stage);hero.setAttribute('data-mh-hero','volcano');
+  }).catch(()=>{artPromise=null}).finally(()=>{if(heroTarget===host)heroTarget=null});
+}
+function wireCards(shadow){
+  // The Ecwid Favorite action lives on the detail page, never simulate a saved item.
+  for(const card of shadow.querySelectorAll('.product-card,.hookah-card')){
+    if(card.querySelector('.mh-save'))continue;
+    const dest=card.querySelector('.product-name a[href]');
+    if(!dest)continue;
+    const a=dest.cloneNode(false);
+    a.className='mh-save';
+    a.title='Open '+dest.textContent+' to save to Favorites';
+    a.setAttribute('aria-label',a.title);
+    a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 5.7a5.5 5.5 0 0 0-7.9-.2L12 6l-.5-.5a5.5 5.5 0 0 0-7.9 7.7L12 21l8.4-7.8a5.4 5.4 0 0 0 0-7.5Z"/></svg>';
+    card.append(a);
+  }
+}
+function homepage(w){
+  const hero=by('comp-mw3uy104'),section=by('comp-lsvsgiwx');
+  const width=Math.max(925,Math.min(1274,w-40));
+  if(hero){
+    value(hero,'--mh-copy-x',((980-width*.94)/2).toFixed(2)+'px');
+    applyHero(by('bgLayers_comp-mw3uy104'));
+  }
+  const host=section?.querySelector('#comp-mw3wtea6 magma-shopping');
+  const shadow=host?.shadowRoot;
+  if(storeRoot!==shadow){cardObserver?.disconnect();storeRoot=shadow}
+  if(!shadow||!shadow.querySelector('.site-shell'))return;
+  value(section,'--mh-market',width+'px');
+  if(!shadow.getElementById('mh35-premium')){
+    const css=document.createElement('style');css.id='mh35-premium';
+    css.textContent='.site-shell .mh-save{display:none}'+productSkin;
+    shadow.append(css);wireCards(shadow);
+    cardObserver?.disconnect();
+    cardObserver=new MutationObserver(records=>{
+      if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1 && (n.matches('.product-card,.hookah-card')||n.querySelector('.product-card,.hookah-card')))))wireCards(shadow);
+    });
+    cardObserver.observe(shadow,{subtree:true,childList:true});
+  }
+  section.setAttribute('data-mh-fade','soft');
+}
+customElements.whenDefined('magma-shopping').then(schedule);
+
+const observer=new MutationObserver(events=>{
+  if(events.some(e=>[...e.addedNodes,...e.removedNodes].some(n=>n.nodeType===1 &&
+    (n.matches('iframe,header,wix-dropdown-menu,magma-shopping,#bgLayers_comp-mw3uy104,#comp-lsvsgiwx,.mh35-shortcuts,#TPASection_mhdutxbi,#comp-mhdsu7u1')||n.querySelector('iframe,header,wix-dropdown-menu,magma-shopping,#bgLayers_comp-mw3uy104,#comp-lsvsgiwx,.mh35-shortcuts,#comp-mhdsu7u1')))))schedule();
+});
+observer.observe(document.body,{childList:true,subtree:true});
+addEventListener('scroll',scroll,{passive:true});
+addEventListener('resize',render,{passive:true});
+addEventListener('scrollend',()=>sendViewport(),{passive:true});
+addEventListener('pageshow',schedule);
+addEventListener('popstate',schedule);
+document.fonts?.ready.then(schedule);
+render();[300,1000,2500,5000].forEach(ms=>setTimeout(()=>{schedule();for(const frame of widgets.values())activate(frame)},ms));
+
+})();
