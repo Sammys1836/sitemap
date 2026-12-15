@@ -6563,7 +6563,7 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.4 — native shipping selection, refined checkbox, payment simplification.
+/* MAGMA checkout V1.9.5 — native shipping selection, refined checkbox, payment simplification.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -6573,7 +6573,7 @@ function productLink(candidate,id){
  if(window[key])return;
  const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
  const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
- const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]')&&getComputedStyle(e).visibility!=='hidden';
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"],.ec-form__cell--autofill-hidden')&&getComputedStyle(e).visibility!=='hidden';
  const radio='input[type="radio"],[role="radio"]';
  const controls='input,textarea,select,button,a,[role="button"],[role="link"],iframe';
  const rowSelector='[data-magma-ship-theme-row]';
@@ -7091,7 +7091,7 @@ function productLink(candidate,id){
   // Native form submission is intentionally not intercepted.
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.4',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.5',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
