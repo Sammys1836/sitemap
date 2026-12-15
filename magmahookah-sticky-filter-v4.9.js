@@ -3971,8 +3971,9 @@ function productLink(candidate,id){
            const input=fields[0];
            const nativeHint=input.closest('.form-control')?.querySelector('.form-control__placeholder-inner');
            if(nativeHint&&norm(nativeHint.textContent)){
-             // Ecwid already renders a visual placeholder: do not add a competing input placeholder.
-             mark(input,'coupon');
+             // Keep the real input hint readable above the mobile field surface.
+             // The mobile stylesheet hides the redundant native visual hint.
+             field(input,'coupon','Enter promo code');
              if(nativeHint.childNodes.length===1&&nativeHint.firstChild.nodeType===3&&/^(?:enter (?:your )?(?:coupon|promo) code)$/i.test(norm(nativeHint.textContent)))replace(nativeHint.firstChild,'Enter promo code');
            }else field(input,'coupon','Enter promo code');
          }
@@ -4050,7 +4051,7 @@ function productLink(candidate,id){
    observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-cart15-step','data-magma-cart-mobile-step','data-magma-cart-utility','data-magma-cart15-step-heading']});
    mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'stage4-v3.1-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((out,m)=>{for(const k of m.keys())out[k]=(out[k]||0)+1;return out;},{})}),dispose(){
+ window[key]={version:'stage4-v3.2-mobile',diagnostics:()=>({mobile:mobile.matches,marks:[...marks.values()].reduce((out,m)=>{for(const k of m.keys())out[k]=(out[k]||0)+1;return out;},{})}),dispose(){
    disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);
    for(const [e,as] of marks)for(const a of as.keys())e.removeAttribute(a);marks.clear();
    for(const [node,rec] of texts)if(node.isConnected&&node.nodeValue===rec.value)node.nodeValue=rec.old;texts.clear();
@@ -7383,7 +7384,7 @@ function productLink(candidate,id){
 })();
 
 
-/* MAGMA checkout refinement V2.3 — shared desktop/mobile presentation.
+/* MAGMA checkout refinement V2.4 — shared desktop/mobile presentation.
  * One visual surface per completed step; native fields, values, payment
  * selection, billing controls and checkout event handlers are unchanged.
  */
@@ -7433,6 +7434,11 @@ function productLink(candidate,id){
  const couponApply='.ec-cart-coupon__button--apply > button.form-control__button';
  const mobileCouponInput=':is('+couponInput+','+input.replace(current,current+' .ec-cart__credits-and-coupons')+')';
  const mobileCouponParent=':is('+couponParent+','+fieldParent.replace(current,current+' .ec-cart__credits-and-coupons')+')';
+ const mobilePromo=cartEmailPanel+' > .ec-cart__credits-and-coupons';
+ const mobileEmail=cartEmailPanel+' > .ec-cart__email';
+ const mobileCheckout=mobileEmail+' + .ec-cart__checkout';
+ const mobileEmailInput=input.replace(current,current+' .ec-cart__email');
+ const mobileEmailParent=fieldParent.replace(current,current+' .ec-cart__email');
  const mobileAddress=current+'.ec-cart-step--address';
  const mobileAddressForm=mobileAddress+' form.ec-form:has(.ec-form__cell--street)';
  const mobileAddressContinue=mobileAddress+' .ec-form:has(> .ec-form__row--continue)';
@@ -7662,6 +7668,20 @@ function productLink(candidate,id){
    +cartRule(mobileCouponInput,'height:44px!important;min-height:44px!important;max-height:44px!important;padding:10px 13px!important;font-size:16px!important;line-height:22px!important;border-radius:8px!important;')
    +cartRule(':is(.ec-cart-coupon__buttons,.ec-cart-coupon__button--apply)','height:auto!important;min-height:44px!important;')
    +cartRule(couponApply,'height:44px!important;min-height:44px!important;max-height:44px!important;padding:10px 12px!important;border-radius:8px!important;line-height:22px!important;')
+   // Give the optional promo and email checkout separate native surfaces on mobile.
+   +cartRule(cartEmailPanel,neutral+'width:100%!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;overflow:visible!important;')
+   +cartRule(mobilePromo,surface+'margin:0 0 16px!important;padding:12px!important;border-radius:12px!important;min-height:0!important;height:auto!important;overflow:visible!important;')
+   +cartRule(mobilePromo+' > .ec-cart__credits-and-coupons--title','margin:0 0 8px!important;padding:0!important;min-height:0!important;font:600 14px/20px Sora,Arial,sans-serif!important;')
+   +cartRule(mobilePromo+' > .ec-cart__credits-and-coupons--title > b','font:600 14px/20px Sora,Arial,sans-serif!important;')
+   +cartRule(mobileEmail,surface+'border-bottom:0!important;border-radius:12px 12px 0 0!important;margin:0!important;padding:14px 14px 12px!important;min-height:0!important;height:auto!important;overflow:visible!important;')
+   +cartRule(mobileCheckout,surface+'border-top:0!important;border-radius:0 0 12px 12px!important;margin:0!important;padding:0 14px 14px!important;min-height:0!important;height:auto!important;overflow:visible!important;')
+   +cartRule(mobileEmail+' [data-magma-cart15-email]','margin:0 0 10px!important;font:400 12px/1.55 Sora,Arial,sans-serif!important;color:#b4aebc!important;')
+   +cartRule(mobileEmail+' [data-magma-cart15-email]::before','margin:0 0 6px!important;font:600 14px/20px Sora,Arial,sans-serif!important;color:#f6f4f1!important;')
+   +cartRule(mobileEmailParent,'height:auto!important;min-height:50px!important;max-height:none!important;')
+   +cartRule(mobileEmailInput,'height:50px!important;min-height:50px!important;max-height:50px!important;padding-block:13px!important;font-size:16px!important;line-height:22px!important;')
+   +cartRule(mobileCheckout+' .ec-cart__agreement :is(.form-control__inline-label,label)','font:400 13px/20px Sora,Arial,sans-serif!important;')
+   +cartRule(couponParent+':has(> input[placeholder]:not([placeholder=""])) > .form-control__placeholder','display:none!important;')
+   +cartRule(mobileCouponInput+'::placeholder','color:#b4aebc!important;opacity:1!important;')
    +'}'
    +'@media(hover:hover) and (pointer:fine){'
    +rule(edit+':hover','color:#ff1044!important;text-decoration:underline!important;text-underline-offset:3px!important;')
@@ -7675,7 +7695,7 @@ function productLink(candidate,id){
    +'}';
   document.head.appendChild(style);
  }
- window[key]={version:'2.3',dispose(){document.getElementById(id)?.remove();delete window[key];}};
+ window[key]={version:'2.4',dispose(){document.getElementById(id)?.remove();delete window[key];}};
  if(document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
