@@ -284,7 +284,8 @@
       async function paintPanel(){
         const ticket = generation;
         if (stopped || !view?.surface || !wrap.isConnected || !travelLimit ||
-            filter.contains(document.activeElement)) return;
+            (filter.contains(document.activeElement) &&
+              !document.activeElement.matches('input[type="checkbox"],input[type="radio"]'))) return;
         if(document.fonts?.status==='loading'){document.fonts.ready.then(queue);return}
         // Don't capture free text, open overlays or unknown widget layouts.
         if ([...wrap.querySelectorAll('input:not([type="checkbox"]):not([type="radio"])')].some(n=>
@@ -357,7 +358,8 @@
             }
             if(n.classList.contains('ec-filters__top')){
               const c=pseudo('before');
-              label(c);
+              if (c.content && c.content.startsWith('"') && c.content.length>2)
+                text(c,c.content.slice(1,-1),x,y+(H-px(s.paddingBottom)-px(s.borderBottomWidth))/2);
               line(x+W-18,y+4,'M2 4h13 M2 8h13 M2 12h13 M6 2v4 M12 6v4 M7 10v4','#ff1747',1.45);
             }else if(n.classList.contains('form-control__checkbox-view')){
               const c=pseudo('after');
@@ -393,11 +395,18 @@
                 if(q.width)text(s,child.textContent.trim(),q.left-rect.left,q.top-rect.top+q.height/2);
               }
             }
-            if(n.scrollHeight>n.clientHeight+2&&['auto','scroll'].includes(s.overflowY)){
+            // Preserve the store's inset field outline and arrow marks during motion.
+            if(s.boxShadow.endsWith(' 0px 0px 0px 1px inset'))
+              box(x+.5,y+.5,W-1,H-1,s.boxShadow.split(')')[0]+')',rad,1);
+            if(['auto','scroll'].includes(s.overflowY)&&n.scrollHeight>n.clientHeight+2){
               const sw=Math.min(10,Math.max(0,W-n.clientWidth));
               if(sw>2){
                 const len=H-18,thumb=Math.max(14,len*H/n.scrollHeight);
                 box(x+W-sw,y,sw,H,'#1d1d20',sw/2);
+                if(n.classList.contains('ec-filter__items-inner')){
+                  line(x+W-sw,y+1,'M2 5l3-3 3 3Z','#f31348',1);
+                  line(x+W-sw,y+H-8,'M2 2l3 3 3-3Z','#f31348',1);
+                }
                 box(x+W-sw+2,y+9+(len-thumb)*n.scrollTop/(n.scrollHeight-n.clientHeight),
                   sw-4,thumb,'#f31348',4);
               }
@@ -544,8 +553,18 @@
     }
     function schedule() { if (alive && !raf) raf = requestAnimationFrame(paint); }
 
+    let leadingWheel=-Infinity;
     function onWheel(e) {
-      if (view) return;
+      if (view) {
+        if(view.surface && mirrorUpdate && !e.ctrlKey && Math.abs(e.deltaY)>Math.abs(e.deltaX) &&
+          !filter.contains(e.target)){
+          const now=performance.now();
+          if(now-leadingWheel>140)parent.postMessage({type:'mh31:wheel',
+            mode:parent===window.top?'test':'feedback'},'https://www.magmahookah.com');
+          leadingWheel=now;
+        }
+        return;
+      }
       if (e.ctrlKey || filter.contains(e.target) ||
           Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 ||
           !Number.isFinite(iframeTop)) return;
@@ -8237,14 +8256,14 @@ html#ecwid_html body#search_panel .ecwid-search-widget:focus-within .ecwid-searc
             field.id='mh30-field';
             field.textContent=`
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3{
-  height:36px!important;background:linear-gradient(#151518,#101012)!important;border-color:#414146!important
+  height:36px!important;min-height:36px!important;max-height:36px!important;background:linear-gradient(#151518,#101012)!important;border-color:#414146!important
 }
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:hover{border-color:#bd3151!important}
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-within{
   border-color:#ff1044!important;box-shadow:0 0 0 2px #ff10441c,0 0 10px #ff10441c!important
 }
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 input.ecwid-search-widget__input{
-  height:34px!important;font:400 12px/17px Sora,Arial,sans-serif!important;padding:0 14px 0 1px!important
+  height:34px!important;font:400 12px/17px Sora,Arial,sans-serif!important;padding:0 14px 0 2px!important
 }
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 input::placeholder{color:#c5c4cc!important}
 html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3 button.ecwid-search-widget__btn{
