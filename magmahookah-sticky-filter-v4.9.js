@@ -9,11 +9,10 @@
  window.ec.order=window.ec.order||{};
  window.ec.order.extraFields=window.ec.order.extraFields||{};
  window.ec.order.extraFields.magma_address_unit_confirmation={
-  title:'Confirm Apartment / Unit Details',
-  subtitle:'Select the option that applies to your address.',
+  title:'Apt / Suite / Unit Confirmation',
   type:'radio_buttons',required:true,checkoutDisplaySection:'shipping_address',
   orderDetailsDisplaySection:'shipping_info',
-  options:[{title:'Apartment / Unit Number Provided'},{title:'No Apartment / Unit Number'}]
+  options:[{title:'Apartment / Unit Number Provided'},{title:'I confirm that my address has no apartment, suite, or unit number.'}]
  };
 })();
 
@@ -6463,13 +6462,13 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.6 — verified native fields, compact rate/payment cards.
- * Presentation only; never move native form nodes, replay clicks, change
- * selected rates, address values, required validation or payment behavior.
+/* MAGMA checkout V1.7 — verified native fields, compact rate/payment cards.
+ * Preserve native address and payment controls. Synchronize the required
+ * unit choice only when a unit is actually entered; never confirm absence automatically.
  */
 (function(){
  'use strict';
- const key='__magmaCheckoutV16',id='magma-checkout-v16';
+ const key='__magmaCheckoutV17',id='magma-checkout-v17';
  if(window[key])return;
  const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
  const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
@@ -6477,8 +6476,8 @@ function productLink(candidate,id){
  const radio='input[type="radio"],[role="radio"]';
  const controls='input,textarea,select,button,a,[role="button"],[role="link"],iframe';
  const rowSelector='[data-magma-ship-theme-row]';
- const unitTitle=/^(?:confirm apartment\s*\/\s*unit details|apartment\s*\/\s*suite\s*\/\s*unit(?: confirmation)?)\s*\*?$/i;
- const unitOption=/^(?:apartment\s*\/\s*unit number provided|no apartment\s*\/\s*unit number|unit number entered|no unit number|i entered my apartment, suite or unit number|no apartment, suite or unit applies)$/i;
+ const unitTitle=/^(?:apt\s*\/\s*suite\s*\/\s*unit confirmation|confirm apartment\s*\/\s*unit details|apartment\s*\/\s*suite\s*\/\s*unit(?: confirmation)?)\s*\*?$/i;
+ const unitOption=/^(?:apartment\s*\/\s*unit number provided|i confirm that my address has no apartment, suite, or unit number\.|no apartment\s*\/\s*unit number|unit number entered|no unit number|i entered my apartment, suite or unit number|no apartment, suite or unit applies)$/i;
  const debit=/^debit\s*\/\s*credit\s+card$/i;
  const rateName=/^(?:UPS|USPS|FedEx|DHL|Canada Post|Royal Mail)\b(?!.*(?:estimated|arrival|delivery on|\$)).{1,70}$/i;
  const amounts=t=>Array.from(new Set(Array.from(t.matchAll(/\$\s*([\d,]+(?:\.\d{2})?)(?![\d.])/g),m=>Number(m[1].replace(/,/g,''))))).filter(Number.isFinite);
@@ -6487,9 +6486,18 @@ function productLink(candidate,id){
  function leaves(root,rx){return Array.from(root.querySelectorAll('div,span,p,label,legend,strong,b,h2,h3,h4,h5,h6')).filter(e=>visible(e)&&rx.test(clean(e))&&!Array.from(e.children).some(c=>rx.test(clean(c))));}
  function neutral(e){return e.matches('div,section')&&!e.hasAttribute('role')&&!e.hasAttribute('aria-label')&&!e.hasAttribute('aria-labelledby')&&!e.matches('.ec-cart-step,.ec-cart-step__wrap')&&!e.querySelector('iframe');}
  function decoration(e){return !clean(e)&&!e.querySelector(controls+',svg,img')&&!e.matches(controls+',svg,img');}
- let marks=new Map(),styles=new Map(),frame=0,report={};
+ let marks=new Map(),styles=new Map(),frame=0,report={},unitStates=new Map(),attempts=new WeakSet();
+ const visualRadio='.form-control__radio-view,.form-control__radio-icon,[class*="radio__view"],[class*="radio__icon"],[class*="radio-indicator"],[class*="radio__indicator"]';
+ const labelFor=(input,unit)=>Array.from(input.labels||[]).find(e=>unit.contains(e))||input.closest('label');
+ function optionFor(input,unit){
+  for(let e=labelFor(input,unit)||input.parentElement;e&&e!==unit;e=e.parentElement){
+   if(e.querySelectorAll('input[type="radio"]').length>1)break;
+   if(unitOption.test(clean(e)))return e;
+  }
+  return null;
+ }
  function render(){
-  frame=0;const next=new Map(),nextStyles=new Map();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0};
+  frame=0;const next=new Map(),nextStyles=new Map(),nextUnits=new Map();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0,unitMode:'unavailable',radioViews:0};
   function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
   function prop(e,k,v,priority=''){if(!nextStyles.has(e))nextStyles.set(e,new Map());nextStyles.get(e).set(k,v);if(!styles.has(e))styles.set(e,new Map());if(!styles.get(e).has(k))styles.get(e).set(k,[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)]);if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!==priority)e.style.setProperty(k,v,priority);}
   for(const cart of document.querySelectorAll(scope)){
@@ -6508,34 +6516,55 @@ function productLink(candidate,id){
     if(prev&&prev.matches('.ec-cart-step')&&!prev.querySelector('input:not([type="hidden"]),textarea,select,iframe')&&/change (?:email|address)/i.test(clean(prev)))mark(prev,'stage-previous');
    }
    // Locate the real required extra field and its two native radio options.
-   const unitHeading=leaves(cart,unitTitle).find(e=>!e.closest('.ec-cart-item'));
+   const unitHeading=Array.from(cart.querySelectorAll('div,span,p,label,legend,h2,h3,h4,h5,h6')).find(e=>unitTitle.test(clean(e))&&!Array.from(e.children).some(c=>unitTitle.test(clean(c)))&&!e.closest('.ec-cart-item'));
    if(unitHeading){
     let unit=null;
     for(let e=unitHeading.parentElement,n=0;e&&e!==cart&&n<8;e=e.parentElement,n++){
      if(e.querySelector('input:not([type="radio"]):not([type="hidden"]),textarea,select,iframe,button'))break;
      const radios=Array.from(e.querySelectorAll('input[type="radio"]'));
-     if(radios.length===2&&leaves(e,unitOption).length>=2){unit=e;break;}
+     if(radios.length===2&&radios.every(x=>optionFor(x,e))){unit=e;break;}
     }
     if(unit){
      mark(unit,'unit');mark(unitHeading,'unit-heading');
      for(const e of leaves(unit,/^(?:select the option that applies to your address\.|confirm your unit number, if applicable\.|check that your delivery address includes your unit number, if applicable\.)$/i))mark(e,'unit-help');
-     for(const e of leaves(unit,unitOption))mark(e,'unit-label');
+     for(const e of unit.querySelectorAll('span,div,label,p'))if(unitOption.test(clean(e))&&!Array.from(e.children).some(c=>unitOption.test(clean(c))))mark(e,'unit-label');
      const apt=Array.from(cart.querySelectorAll('input[type="text"],input:not([type])')).find(e=>visible(e)&&(/address-line2/i.test(e.autocomplete||'')||/^(?:address.?line.?2|street2|address2)$/i.test(e.name||'')||/^(?:apartment|apt\.?|suite|unit|address line 2)\b/i.test(e.getAttribute('placeholder')||'')||e.hasAttribute('data-magma-cs14-line-two')));
      if(apt){
       mark(apt,'apt');
-      const hint='Apt, Suite, Unit, Building (Optional)';
-      if(apt.getAttribute('placeholder')!==hint)apt.setAttribute('placeholder',hint);
-      mark(apt,'apt-placeholder');
+      const hint='Apartment, Suite, Unit #';
       let field=apt.closest('.ec-form__cell')||apt.closest('.form-control')||apt.parentElement;
       if(field){
        mark(field,'apt-width');
        for(let e=apt.parentElement;e&&e!==field;e=e.parentElement){
-        if(e.querySelectorAll('input:not([type="hidden"]),select,textarea').length!==1)break;
-        mark(e,'apt-width');
+        if(e.querySelectorAll('input:not([type="hidden"]),select,textarea').length!==1)break;mark(e,'apt-width');
        }
-       for(const e of leaves(field,/^(?:apartment,\s*building,\s*suite.*|apt,\s*suite,\s*unit,\s*building\s*\(optional\))$/i)){
-        if(!e.children.length&&!e.matches('input'))mark(e,'apt-label');
+       const nativeLabel=Array.from(field.querySelectorAll('.form-control__placeholder,.form-control__label,label,span')).find(e=>!e.children.length&&/^(?:apartment,|apt,|apartment\s*\/|apartment, suite, unit #)/i.test(clean(e)));
+       if(nativeLabel){
+        // Keep Ecwid's own floating label, remove the duplicate HTML hint.
+        if(clean(nativeLabel)!==hint){const node=Array.from(nativeLabel.childNodes).find(n=>n.nodeType===3&&n.nodeValue.trim());if(node)node.nodeValue=hint;}
+        if(apt.getAttribute('placeholder'))apt.setAttribute('placeholder','');
+        if(!apt.getAttribute('aria-label')&&!apt.labels?.length)apt.setAttribute('aria-label',hint);
+        mark(nativeLabel,'apt-label');
+       }else if(apt.getAttribute('placeholder')!==hint)apt.setAttribute('placeholder',hint);
+       mark(apt,'apt-placeholder');
+      }
+      const options=Array.from(unit.querySelectorAll('input[type="radio"]')).map(input=>({input,el:optionFor(input,unit)}));
+      const provided=options.find(x=>/provided|entered/i.test(clean(x.el))&&!/no apartment|no unit/i.test(clean(x.el)));
+      const absent=options.find(x=>/no apartment|no unit|does not include|has no apartment/i.test(clean(x.el)));
+      if(provided?.el&&absent?.el&&provided.el!==absent.el){
+       const filled=!!apt.value.trim();
+       nextUnits.set(cart,{apt,unit,provided:provided.input,absent:absent.input});
+       if(filled&&!provided.input.checked&&!attempts.has(provided.input)&&!provided.input.disabled){
+        attempts.add(provided.input);
+        // Use the native radio action so Ecwid's required extra field is saved.
+        provided.input.click();schedule();
        }
+       if(!filled)attempts.delete(provided.input);
+       if(filled&&provided.input.checked){mark(unit,'unit-hidden');report.unitMode='entered';}
+       else if(!filled){mark(provided.el,'unit-provided');report.unitMode='confirmation';}
+       // Fail visibly if Ecwid did not accept the automatic provided choice.
+       else report.unitMode='native-fallback';
+       for(const x of options){mark(x.el,'radio-option');mark(x.el,'unit-radio-option');}
       }
       if(field&&!field.contains(unit)){
        const host=common([field,unit],cart);
@@ -6562,7 +6591,7 @@ function productLink(candidate,id){
    report.rates=rows.length;
    const prices=new Map();
    for(const row of rows){
-    mark(row,'rate');
+    mark(row,'rate');mark(row,'radio-option');
     const title=leaves(row,rateName).find(e=>!e.querySelector('input,button,a,svg'));
     if(title){mark(title,'rate-name');if(/^USPS Priority Mail Express$/i.test(clean(title)))mark(title,'long-rate');
      for(let e=title.parentElement,n=0;e&&e!==row&&n<5;e=e.parentElement,n++){
@@ -6581,10 +6610,13 @@ function productLink(candidate,id){
      // Border cleanup is independent of sorting and includes grouping
      // elements such as fieldsets, even when they contain extra controls.
      mark(group,'rate-group');
+     for(const k of ['border','outline','box-shadow','background-image'])prop(group,k,'none','important');
      for(let e=group.parentElement,n=0;e&&e!==cart&&n<5;e=e.parentElement,n++){
       if(e.matches('.ec-cart-step,.ec-cart-step__wrap')||!rows.every(x=>e.contains(x)))break;
-      if(/please choose a shipping method|fedex service marks|continue|shipping method/i.test(clean(e)))break;
+      const bounds=e.getBoundingClientRect(),g=group.getBoundingClientRect();
+      if(/please choose a shipping method|fedex service marks|continue|shipping method/i.test(clean(e))&&Math.abs(bounds.height-g.height)>35)break;
       mark(e,'rate-group-shell');
+      for(const k of ['border','outline','box-shadow','background-image'])prop(e,k,'none','important');
      }
      // Find one flex/grid item per rate, flattening only noninteractive
      // grouping wrappers with multiple rates. Extra siblings are retained.
@@ -6630,38 +6662,57 @@ function productLink(candidate,id){
    for(const e of cart.querySelectorAll('[data-magma-pay-theme-delivery],[data-magma-ship-theme-address],[data-magma-pay-theme-billing]'))mark(e,'address');
    const h=leaves(cart,/^payment information$/i).find(e=>!e.closest('.ec-cart-step--empty'));
    if(h)mark(h,'payment-heading');
-   for(const row of cart.querySelectorAll('[data-magma-pay-theme-option]')){
-    if(!visible(row)||!debit.test(clean(row)))continue;
+   // Independently locate the real payment surface, not only a prior marker.
+   const paymentLabels=leaves(cart,debit).filter(e=>!e.closest('.ec-cart-step--empty'));
+   const paymentRows=new Set();
+   for(const label of paymentLabels){
+    let row=null;
+    for(let e=label.parentElement,n=0;e&&e!==cart&&n<10;e=e.parentElement,n++){
+     if(!debit.test(clean(e))||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))break;
+     if(e.querySelector(radio)||e.matches(radio))row=e;
+    }
+    if(row)paymentRows.add(row);
+   }
+   for(const e of cart.querySelectorAll('[data-magma-pay-theme-option]'))if(visible(e)&&debit.test(clean(e))&&!Array.from(paymentRows).some(x=>x.contains(e)))paymentRows.add(e);
+   for(const row of paymentRows){
     const input=row.querySelector('input[type="radio"]'),role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
     if(!input&&!role)continue;
-    report.payment++;mark(row,'payment');
-    // Override prior native or injected inline dimensions on this one choice.
-    for(const [k,v] of Object.entries({'height':'44px','min-height':'44px','max-height':'44px','padding':'0 12px','box-shadow':'none','background-image':'none','filter':'none','overflow':'hidden'}))prop(row,k,v,'important');
-    // Compact every actual choice wrapper, including empty layout wrappers.
-    for(const e of row.querySelectorAll('div,span,label,section')){
-     if(e.matches('[class*="radio-view"],[class*="radio-icon"],[class*="radio__view"],[class*="radio__icon"]')||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))continue;
-     if(debit.test(clean(e))||e.contains(input)||e.contains(role)){
-      mark(e,'payment-inner');
-      for(const [k,v] of Object.entries({'min-height':'0','height':'auto','max-height':'none','padding':'0','margin':'0','box-shadow':'none','background-image':'none'}))prop(e,k,v,'important');
-     }
-    }
+    report.payment++;mark(row,'payment');mark(row,'radio-option');
     const label=leaves(row,debit).find(e=>!e.querySelector('input,svg,[role="radio"]'));
     if(label)mark(label,'payment-label');
-    for(let e=row.parentElement,n=0;e&&e!==cart&&n<5;e=e.parentElement,n++){
-     if(!debit.test(clean(e))||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))break;mark(e,'payment-shell');
+    // The outermost single-option wrapper owns the ONLY visual frame.
+    for(const [k,v] of Object.entries({'height':'44px','min-height':'44px','max-height':'44px','padding':'0 12px','box-shadow':'none','background-image':'none','filter':'none','overflow':'visible','display':'flex','align-items':'center','box-sizing':'border-box','width':'100%'}))prop(row,k,v,'important');
+    for(const e of row.querySelectorAll('div,span,label,section,fieldset')){
+     if(e.matches(visualRadio)||e.closest(visualRadio)||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))continue;
+     if(debit.test(clean(e))||e.contains(input)||e.contains(role)){
+      mark(e,'payment-inner');
+      for(const [k,v] of Object.entries({'min-height':'0','height':'auto','max-height':'none','padding':'0','margin':'0','box-shadow':'none','background-image':'none','background-color':'transparent','border':'0'}))prop(e,k,v,'important');
+     }
+    }
+   }
+   // Repaint the actual Ecwid visual radio rather than its often-hidden input.
+   for(const [option,attrs] of next){
+    if(!attrs.has(q+'radio-option'))continue;
+    const input=option.querySelector('input[type="radio"]');
+    const candidates=Array.from(option.querySelectorAll(visualRadio)).filter(e=>!clean(e)&&!e.querySelector('input')&&e.getBoundingClientRect().width>=8&&e.getBoundingClientRect().width<=40&&e.getBoundingClientRect().height>=8&&e.getBoundingClientRect().height<=40);
+    const view=candidates.find(e=>!candidates.some(p=>p!==e&&p.contains(e)));
+    if(view){mark(view,'radio-view');report.radioViews++;}
+    else if(input){
+     const cs=getComputedStyle(input),b=input.getBoundingClientRect();
+     if(Number(cs.opacity)>.5&&cs.visibility==='visible'&&b.width>=8&&b.width<=36&&b.height>=8&&b.height<=36)mark(input,'radio-native');
     }
    }
   }
   for(const [e,old] of styles)for(const [k,[v,p]] of old)if(!nextStyles.get(e)?.has(k)){if(v)e.style.setProperty(k,v,p);else e.style.removeProperty(k);old.delete(k);}
   for(const [e,old] of styles)if(!old.size)styles.delete(e);
   for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
-  marks=next;
+  marks=next;unitStates=nextUnits;
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(render);}
  function start(){
   if(!document.getElementById(id)){
    const style=document.createElement('style');style.id=id;
-   const base='html'+'#ecwid_html'.repeat(82)+' body#ecwid_body '+scope+' ';
+   const base='html'+'#ecwid_html'.repeat(86)+' body#ecwid_body '+scope+' ';
    const sel=k=>base+'['+q+k+']',rule=(k,b)=>sel(k)+'{'+b+'}';
    const pay=sel('payment'),inner=sel('payment-inner'),shell=sel('payment-shell'),rate=sel('rate'),group=sel('rate-group');
    const flat='background-image:none!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;text-shadow:none!important;';
@@ -6671,7 +6722,9 @@ function productLink(candidate,id){
    style.textContent=
     rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:10px 12px!important;margin:0 0 8px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;')
     +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 3px!important;')
-    +rule('unit-help','font:400 11px/1.45 Sora,Arial,sans-serif!important;color:#bfb9c4!important;margin:0 0 5px!important;')
+    +rule('unit-help','display:none!important;')
+    +rule('unit-hidden','display:none!important;')
+    +rule('unit-provided','display:none!important;')
     +rule('unit-label','font:400 12px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;')
     +sel('unit')+' input[type="radio"]{accent-color:#ff1044!important;}'
     +sel('unit')+' :is(label,.form-control--radio){font:400 12px/1.4 Sora,Arial,sans-serif!important;margin-block:3px!important;min-height:24px!important;}'
@@ -6681,7 +6734,7 @@ function productLink(candidate,id){
     +rule('apt-width','box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;margin-inline:0!important;padding-inline:0!important;align-self:stretch!important;')
     +rule('apt','box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;margin-inline:0!important;')
     +sel('apt-placeholder')+'::placeholder{font-size:12px!important;}'
-    +rule('apt-label','font-size:11px!important;white-space:normal!important;')
+    +rule('apt-label','white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;')
     +rule('stage-top','margin-block-start:0!important;padding-block-start:0!important;min-height:0!important;')
     +rule('stage-heading','margin-block:0 8px!important;padding-block-start:12px!important;')
     +rule('stage-previous','margin-block-end:4px!important;padding-block-end:8px!important;')
@@ -6715,14 +6768,51 @@ function productLink(candidate,id){
     +checked.join(',')+'{border-color:#ff1044!important;background:#251a22!important;'+flat+'}'
     +[pay,inner,shell].flatMap(x=>[x+'::before',x+'::after']).join(',')+'{background-image:none!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;}'
     +[pay,shell].flatMap(x=>[x+':not(label,[role="radio"])::before',x+':not(label,[role="radio"])::after']).join(',')+'{content:none!important;display:none!important;}'
-    +rule('payment-label','font:600 14px/1.4 Sora,Arial,sans-serif!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;')
+    +rule('payment-label','font:500 14px/1.4 Sora,Arial,sans-serif!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;')
+    +pay+' ['+q+'payment-inner]:not(label,[role="radio"])::before,'+pay+' ['+q+'payment-inner]:not(label,[role="radio"])::after{content:none!important;display:none!important;}'
+    +sel('radio-view')+','+sel('radio-native')+'{box-sizing:border-box!important;appearance:none!important;-webkit-appearance:none!important;width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;max-width:17px!important;max-height:17px!important;flex:0 0 17px!important;border:1.5px solid #ff1044!important;border-radius:50%!important;background:#17161b!important;box-shadow:none!important;align-self:center!important;}'
+    +sel('radio-view')+'::before,'+sel('radio-view')+'::after{content:none!important;display:none!important;}'
+    +sel('radio-view')+' svg{visibility:hidden!important;}'
+    +sel('radio-option')+':has(input[type="radio"]:checked) ['+q+'radio-view],'+sel('radio-option')+':has([role="radio"][aria-checked="true"]) ['+q+'radio-view],'+sel('radio-native')+':checked{background:radial-gradient(circle at center,#ff1044 0 4px,transparent 4.5px),#17161b!important;border-color:#ff1044!important;}'
+    +sel('unit-radio-option')+'{align-items:flex-start!important;gap:9px!important;}'
+    +sel('unit-radio-option')+' ['+q+'radio-view]{align-self:flex-start!important;margin-block-start:1px!important;}'
+    +'@media(forced-colors:active){'+sel('radio-native')+'{appearance:auto!important;-webkit-appearance:auto!important;}}'
     +pay+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
     +'@media(max-width:767px){'+rule('rate','padding:8px 9px!important;')+rule('rate-name','font-size:12px!important;')+rule('long-rate','font-size:clamp(10px,2.8vw,12px)!important;') +rule('payment','padding:0 12px!important;')+'}';
    document.head.appendChild(style);
   }
   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
+  // One delegated listener; never attach listeners on every render.
+  document.addEventListener('input',schedule,true);
+  document.addEventListener('change',schedule,true);
+  // If a unit was removed after the hidden native "provided" choice was
+  // selected, require the actual customer confirmation before advancing.
+  document.addEventListener('click',event=>{
+   const target=event.target?.closest?.('button,a,[role="button"]');
+   if(!target||!/^continue$/i.test(clean(target)))return;
+   for(const [cart,state] of unitStates){
+    if(!cart.contains(target)||!state.apt.isConnected||!visible(state.apt))continue;
+    if(!state.apt.value.trim()&&!state.absent.checked){
+     event.preventDefault();event.stopImmediatePropagation();
+     state.absent.focus();state.unit.scrollIntoView({block:'nearest'});return;
+    }
+   }
+  },true);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.6',diagnostics:()=>({...report})};
+ window[key]={version:'1.7',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA cart thumbnail separation — V1.7, independent of optional detail markers. */
+(function(){
+ const id='magma-cart-thumb-v17';if(document.getElementById(id))return;
+ const run=()=>{
+ if(document.getElementById(id))return;
+ const style=document.createElement('style');style.id=id;
+ const base='html'+'#ecwid_html'.repeat(86)+' body#ecwid_body .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart-item:not(.ec-cart-item--summary)';
+ const image=base+' > :is(.ec-cart-item__image,.ec-cart-item__pic,.ec-cart-item__picture)';
+ style.textContent=base+'{column-gap:12px!important;}'+image+'{box-sizing:border-box!important;position:relative!important;inset:auto!important;min-width:64px!important;max-width:64px!important;width:64px!important;flex:0 0 64px!important;height:64px!important;padding:4px 9px 4px 3px!important;overflow:hidden!important;isolation:isolate!important;margin:0!important;}'+image+' img{max-width:100%!important;max-height:100%!important;width:100%!important;height:100%!important;object-fit:contain!important;transform:none!important;scale:none!important;translate:none!important;}'+image+' :is(a,div,span):has(img){max-width:100%!important;max-height:100%!important;overflow:hidden!important;}'+base+' > .ec-cart-item__wrap{min-width:0!important;margin-inline-start:0!important;}@media(max-width:767px){'+image+'{width:58px!important;min-width:58px!important;max-width:58px!important;flex-basis:58px!important;height:58px!important;padding-inline-end:8px!important;}'+base+'{column-gap:10px!important;}}';
+ document.head.appendChild(style);
+ };if(document.head)run();else document.addEventListener('DOMContentLoaded',run,{once:true});
 })();
