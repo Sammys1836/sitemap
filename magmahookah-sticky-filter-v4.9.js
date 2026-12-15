@@ -6975,6 +6975,203 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
+/* MAGMA mobile shipping choice V1.0 — require the customer's native shipping choice.
+ * Ecwid may retain a rate estimate internally; never invent a null/zero rate.
+ * Only the shipping step is gated. Native rate calculation and payment remain intact.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaShippingChoiceV1',styleId='magma-shipping-choice-v1';
+ if(window[key])return;
+ const mobile=matchMedia('(max-width:767px)');
+ const radio='input[type="radio"][name="delivery-shipping-option"]';
+ const stepSelector='.ec-store.ec-store__checkout-page .ec-cart-step--delivery.ec-cart-step--current';
+ const attr='data-magma-shipping-choice',estimateAttr='data-magma-shipping-estimate';
+ const errorId='magma-shipping-choice-error';
+ const clean=e=>(e?.textContent||'').replace(/[\s\u00a0]+/g,' ').trim();
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]')&&getComputedStyle(e).visibility!=='hidden';
+ let choice=null,automatic=null,pageType=null,inDelivery=false,frame=0,observer,step=null,error=null;
+ let loadedEvent=null,switchEvent=null,readyEvent=null,disposed=false,keyboardStep=null,keyboardAt=0;
+ const estimates=new Map();
+ function context(){
+  if(!mobile.matches)return null;
+  for(const candidate of document.querySelectorAll(stepSelector)){
+   if(!visible(candidate))continue;
+   const inputs=Array.from(candidate.querySelectorAll(radio)).filter(e=>!e.disabled&&visible(e));
+   if(inputs.length)return {step:candidate,inputs,group:inputs[0].closest('fieldset')||candidate};
+  }
+  return null;
+ }
+ function quote(input){
+  const row=input.closest('.ec-radiogroup__item')||input.closest('label');
+  return {value:input.value,price:clean(row?.querySelector('.ec-radiogroup__data-title'))};
+ }
+ function same(a,b){return !!a&&!!b&&a.value===b.value&&a.price===b.price;}
+ function confirmed(ctx){return !!ctx&&!!choice&&ctx.inputs.some(input=>input.checked&&same(quote(input),choice));}
+ function restoreAutomatic(){
+  const saved=automatic;automatic=null;
+  if(!saved?.input.isConnected||saved.input.disabled||!same(quote(saved.input),saved.quote))return;
+  const current=saved.input.closest(stepSelector);
+  if(!current||!visible(current))return;
+  const group=saved.input.closest('fieldset')||current;
+  if(group&&!Array.from(group.querySelectorAll(radio)).some(input=>input.checked))saved.input.checked=true;
+ }
+ function clearError(){if(error){error.remove();error=null;}}
+ function showError(ctx){
+  if(!ctx)return;
+  if(!error?.isConnected){
+   error=document.createElement('p');error.id=errorId;error.setAttribute('role','alert');
+   error.textContent='Please select a shipping method to continue.';
+   ctx.group.after(error);
+  }
+  error.scrollIntoView({block:'nearest'});
+  // Focus offers the choices without selecting a radio as a side effect.
+  const group=ctx.group,hadTabindex=group.hasAttribute('tabindex');
+  if(!hadTabindex)group.setAttribute('tabindex','-1');
+  group.focus({preventScroll:true});
+  if(!hadTabindex)group.removeAttribute('tabindex');
+ }
+ function markEstimates(ctx,pending){
+  const wanted=new Set();
+  if(ctx&&pending){
+   const cart=ctx.step.closest('.ec-cart');
+   for(const title of cart?.querySelectorAll('.ec-cart-summary__row--shipping .ec-cart-summary__title,.ec-cart-summary__row--total .ec-cart-summary__title')||[]){
+    const label=clean(title);
+    if(!/^(?:shipping|total)$/i.test(label))continue;
+    wanted.add(title);
+    if(!estimates.has(title))estimates.set(title,title.getAttribute('aria-label'));
+    if(!title.hasAttribute(estimateAttr))title.setAttribute(estimateAttr,'');
+    const next='Estimated '+label.toLowerCase();
+    if(title.getAttribute('aria-label')!==next)title.setAttribute('aria-label',next);
+   }
+  }
+  for(const [title,old] of estimates)if(!wanted.has(title)){
+   title.removeAttribute(estimateAttr);
+   if(/^Estimated (?:shipping|total)$/.test(title.getAttribute('aria-label')||'')){
+    if(old===null)title.removeAttribute('aria-label');else title.setAttribute('aria-label',old);
+   }
+   estimates.delete(title);
+  }
+ }
+ function render(){
+  frame=0;if(disposed)return;attach();
+  if(!mobile.matches){
+   // Undo only our pending radio change when the viewport leaves mobile.
+   restoreAutomatic();choice=null;inDelivery=false;keyboardStep=null;
+   step?.removeAttribute(attr);step=null;markEstimates(null,false);clearError();return;
+  }
+  const ctx=context();
+  if(!ctx){
+   if(step){step.removeAttribute(attr);step=null;}
+   markEstimates(null,false);clearError();
+   // A temporary missing list during a same-step re-render does not erase intent.
+   if(document.querySelector('.ec-store.ec-store__checkout-page .ec-cart-step--current:not(.ec-cart-step--delivery)')){
+    choice=null;automatic=null;inDelivery=false;
+   }
+   return;
+  }
+  if(!inDelivery){choice=null;inDelivery=true;}
+  if(step&&step!==ctx.step)step.removeAttribute(attr);
+  step=ctx.step;
+  // A removed or repriced option requires a new deliberate choice.
+  if(choice&&!ctx.inputs.some(input=>same(quote(input),choice)))choice=null;
+  const selected=confirmed(ctx);
+  // Keep intent while a replacement list is briefly unchecked, but do not
+  // treat a different rate restored by Ecwid as the customer's choice.
+  if(choice&&!selected&&ctx.inputs.some(input=>input.checked))choice=null;
+  if(!choice){
+   // Do not dispatch change/click: this clears preselection in the controls
+   // without asking Ecwid to recalculate using a nonexistent shipping method.
+   for(const input of ctx.inputs)if(input.checked){automatic={input,quote:quote(input)};input.checked=false;}
+  }
+  const state=selected?'selected':'pending';
+  if(step.getAttribute(attr)!==state)step.setAttribute(attr,state);
+  markEstimates(ctx,!selected);
+  if(selected)clearError();
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
+ function accept(input){
+  const ctx=context();
+  if(!ctx||!ctx.inputs.includes(input)||!input.checked)return;
+  if(!inDelivery)inDelivery=true;
+  choice=quote(input);automatic=null;clearError();schedule();
+ }
+ function onChoice(event){
+  if(!event.isTrusted)return;
+  const input=event.target;
+  if(!input?.matches?.(radio))return;
+  if(event.type==='change'&&(input.closest('.ec-cart-step')!==keyboardStep||Date.now()-keyboardAt>1500))return;
+  // Native radio click covers pointer, label, keyboard and assistive activation,
+  // including choosing the same rate that Ecwid had used as its estimate.
+  accept(input);
+ }
+ function onKey(event){
+  if(!mobile.matches||!event.isTrusted||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Spacebar'].includes(event.key)||!event.target?.matches?.(radio))return;
+  keyboardStep=event.target.closest('.ec-cart-step');keyboardAt=Date.now();
+ }
+ function onContinue(event){
+  const target=event.target?.closest?.('button,a,[role="button"]');
+  if(!target||!/^continue$/i.test(clean(target)))return;
+  const ctx=context();
+  if(!ctx||!ctx.step.contains(target)||confirmed(ctx))return;
+  event.preventDefault();event.stopImmediatePropagation();showError(ctx);schedule();
+ }
+ function onSwitch(next){
+  if(!mobile.matches||next?.type!=='CHECKOUT_PAYMENT_DETAILS')return true;
+  const ctx=context();
+  if((inDelivery||pageType==='CHECKOUT_DELIVERY')&&(!choice||(ctx&&!confirmed(ctx)))){
+   showError(ctx);schedule();return false;
+  }
+  return true;
+ }
+ function onLoaded(next){
+  const nextType=next?.type||null;
+  if(!mobile.matches)restoreAutomatic();
+  if(!mobile.matches||nextType!=='CHECKOUT_DELIVERY'){
+   choice=null;automatic=null;inDelivery=false;keyboardStep=null;clearError();
+  }else if(!inDelivery){choice=null;inDelivery=true;}
+  pageType=nextType;schedule();
+ }
+ function attach(){
+  const api=window.Ecwid;if(!api)return;
+  if(!loadedEvent&&api.OnPageLoaded?.add){loadedEvent=api.OnPageLoaded;loadedEvent.add(onLoaded);}
+  if(!switchEvent&&api.OnPageSwitch?.add){switchEvent=api.OnPageSwitch;switchEvent.add(onSwitch);}
+  if(!readyEvent&&api.OnAPILoaded?.add){readyEvent=api.OnAPILoaded;readyEvent.add(schedule);}
+ }
+ function start(){
+  const style=document.createElement('style');style.id=styleId;
+  const base='html'+'#ecwid_html'.repeat(100)+' body#ecwid_body .ec-store.ec-store__checkout-page ';
+  const pending=base+'['+attr+'="pending"] .ec-radiogroup__item:has('+radio+')';
+  style.textContent='@media(max-width:767px){'+
+   pending+'{background:#17161b!important;border-color:#403943!important;box-shadow:none!important;}'
+   +pending+' .form-control__radio-view{background:#17161b!important;box-shadow:none!important;}'
+   +pending+' .form-control__radio-view-inner{opacity:0!important;}'
+   +base+'#'+errorId+'{display:block!important;margin:8px 0 12px!important;padding:0!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#ff8aa4!important;}'
+   +base+'['+estimateAttr+']::before{content:"Estimated "!important;}}';
+  document.head.appendChild(style);
+  observer=new MutationObserver(()=>{if(mobile.matches||step||automatic||estimates.size)schedule();});
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','checked','disabled','hidden','aria-hidden','value']});
+  document.addEventListener('click',onChoice,true);
+  document.addEventListener('change',onChoice,true);
+  document.addEventListener('keydown',onKey,true);
+  document.addEventListener('click',onContinue,true);
+  window.addEventListener('pageshow',schedule);
+  if(mobile.addEventListener)mobile.addEventListener('change',schedule);else mobile.addListener(schedule);
+  attach();schedule();
+ }
+ window[key]={version:'1.0-mobile',diagnostics:()=>({mobile:mobile.matches,pageType,inDelivery,selected:confirmed(context()),choice:choice?.value||null}),dispose(){
+  disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);
+  loadedEvent?.remove?.(onLoaded);switchEvent?.remove?.(onSwitch);readyEvent?.remove?.(schedule);
+  document.removeEventListener('click',onChoice,true);document.removeEventListener('change',onChoice,true);document.removeEventListener('keydown',onKey,true);document.removeEventListener('click',onContinue,true);
+  window.removeEventListener('pageshow',schedule);step?.removeAttribute(attr);markEstimates(null,false);clearError();
+  if(mobile.removeEventListener)mobile.removeEventListener('change',schedule);else mobile.removeListener(schedule);
+  restoreAutomatic();
+  document.getElementById(styleId)?.remove();delete window[key];
+ }};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+
 /* MAGMA cart thumbnail separation — V1.7, independent of optional detail markers. */
 (function(){
  const id='magma-cart-thumb-v17';if(document.getElementById(id))return;
