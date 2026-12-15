@@ -116,12 +116,49 @@
     const direct = parent === window.top;
     if (!exact('siteRevision','1205') && !(direct && exact('siteRevision','1202'))) return;
     const origin = 'https://www.magmahookah.com';
+    const mode = direct ? 'test' : 'feedback';
+    const pages = new Map([['Cart','cart'],['Favorites','account/favorites'],['Account','account']]);
+    let observer, invalid, lastOpen = 0;
+    function options() {
+      if (view && typeof window.Ecwid?.openPage === 'function')
+        parent.postMessage({type:'mh29:bound', mode}, origin);
+    }
+    function watchCatalog() {
+      if (observer || !document.body) return;
+      // A changed category can replace the entire filter before the next timer tick.
+      observer = new MutationObserver(records => {
+        if (invalid || (active && active.filter.isConnected)) return;
+        if (!active && !records.some(r => [...r.addedNodes].some(n => n.nodeType === 1 &&
+          (n.matches(SELECTOR) || n.querySelector(SELECTOR))))) return;
+        invalid = requestAnimationFrame(() => { invalid = 0; if (view) refresh(); });
+      });
+      observer.observe(document.body,{childList:true,subtree:true});
+    }
+    function endWatch() {
+      observer?.disconnect(); observer = null;
+      cancelAnimationFrame(invalid); invalid = 0;
+    }
     function receive(e) {
-      if (e.source !== parent || e.origin !== origin || e.data?.type !== 'mh28:catalog' ||
-          e.data.mode !== (direct ? 'test' : 'feedback')) return;
+      if (e.source !== parent || e.origin !== origin || e.data?.mode !== mode) return;
+      if (e.data.type === 'mh29:open') {
+        const {name,seq} = e.data;
+        if (!view || !pages.has(name) || !Number.isSafeInteger(seq) || seq <= lastOpen) return;
+        lastOpen = seq;
+        let accepted = false;
+        try {
+          if (typeof window.Ecwid?.openPage === 'function') {
+            window.Ecwid.openPage(pages.get(name));
+            accepted = true;
+          }
+        } catch (_) {}
+        parent.postMessage({type:'mh29:handled',mode,seq,accepted},origin);
+        return;
+      }
+      if (e.data.type !== 'mh28:catalog') return;
       const {top, header, height, enabled} = e.data;
       if (enabled === false) {
         if (!view) return;
+        endWatch();
         view = null;
         active?.followHeader(true);
         viewStyle?.remove();
@@ -149,10 +186,16 @@
           }`;
         document.head.appendChild(viewStyle);
       }
+      if (resized || e.data.handshake === true) {
+        options();
+        watchCatalog();
+        if (!active || !active.filter.isConnected) refresh();
+      }
       active?.followHeader(resized);
     }
     window.addEventListener('message',receive);
     disconnectView = () => {
+      endWatch();
       window.removeEventListener('message',receive);
       viewStyle?.remove();
     };
@@ -197,14 +240,21 @@
     var lastFrame = 0, raf = 0, alive = true;
     var measuring = false;
 
+    // Keep the actual controls on a separate composited layer. A paused
+    // animation can be positioned without a style mutation on every tick.
+    var motion = null;
     function clearHeader() {
+      if (motion) {
+        motion.cancel(); motion = null;
+        set('transform','translate3d(0,' + current + 'px,0)');
+      }
       filter.removeAttribute('data-mh28-panel');
       filter.style.removeProperty('--mh28-room');
       filter.style.removeProperty('--mh28-list');
     }
     function followHeader(resized) {
       if (!alive || !filter.isConnected) return;
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
       raf = lastFrame = debt = 0;
       if (!view) {
         clearHeader();
@@ -223,15 +273,28 @@
           const list = clamp(room - fixed - 2, 96, 200) + 'px';
           if (filter.style.getPropertyValue('--mh28-list') !== list) set('--mh28-list',list);
         }
+        // The grid and panel ResizeObservers, not scroll events, invalidate geometry.
+        const rect = filter.getBoundingClientRect();
+        base = rect.top - current;
+        panelHeight = rect.height;
+        travelLimit = Math.max(0,grid.getBoundingClientRect().bottom - base - panelHeight - 16);
+        if (!motion && filter.animate) {
+          try {
+            const animation = filter.animate([{transform:'translate3d(0,0,0)'},
+              {transform:'translate3d(0,1000000px,0)'}],{duration:1000000,fill:'both',easing:'linear'});
+            animation.pause();
+            animation.currentTime = current;
+            filter.style.removeProperty('transform');
+            motion = animation;
+          } catch (_) {}
+        }
       }
       iframeTop = view.top;
-      const rect = filter.getBoundingClientRect();
-      base = rect.top - current;
-      panelHeight = rect.height;
-      travelLimit = Math.max(0, grid.getBoundingClientRect().bottom - base - panelHeight - 16);
       target = clamp(view.header + TOP - iframeTop - base, 0, travelLimit);
       const next = Math.round(target * 100) / 100;
-      if (current !== next) set('transform','translate3d(0,' + next + 'px,0)');
+      if (current === next) return;
+      if (motion && next <= 1000000) motion.currentTime = next;
+      else set('transform','translate3d(0,' + next + 'px,0)');
       current = next;
     }
 
