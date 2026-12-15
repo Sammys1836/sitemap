@@ -1482,6 +1482,7 @@
 window.__mhOrderV4=(function mhModelFirst(brand,model,shisha=false,card=null){
  const full=brand+' '+model;
  if(shisha)return true;
+ if(/\bhookah\s*(?:[-–—:]\s*)?\(?stem\s*(?:&|and|\+)\s*tray\)?\s*$/i.test(model))return true;
  if(/\b(?:charcoals?|coals?|coconut|burners?|bowls?|hmds?|heat management|tongs?|bases?|vases?|hoses?|mouthpieces?|grommets?|adapters?|trays?|foil|screens?|brushes?|bags?|cases?|accessories|replacement|diffusers?|valves?|connectors?|springs?|cleaners?|mats?|wind covers?|caps?|lids?|stands?|parts?|filters?|handles?|tips?)\b/i.test(full))return false;
  if(card?.matches?.('.hookah-card,[data-category="Hookahs" i],[data-category="Shisha" i]'))return true;
  return /\bhookahs?\b/i.test(full)||/^(?:AGNI|Alpha|AEON|El ?Bomber|Union|MattPear|Conceptic Design|Misha|Don|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|MIG|Hoob|Zahrah|Khalil Mamoon|DSH|VZ|Geometry|Ocean|Blade|Regal|Mexanika Smoke|B2|Japona|Aladin|Shi Carver|Na Grani|Totem|Hooligan|Bodo|Koress|Tortuga|Avion|Karma|Shishabucks)$/i.test(brand.trim());
@@ -1582,7 +1583,7 @@ window.__magmaTitlePartsV3=(()=>{
       if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
       let model=full.slice(prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
       let line=clean;
-      if(/^aeon hookah$/i.test(brand)){line='Aeon';model=model.replace(/^vyro\s+/i,'');}
+      
       if(model)return {brand:line,model};
     }
     return null;
@@ -2423,7 +2424,7 @@ function productLink(candidate,id){
    for(const prefix of prefixes){
      if(!same(full.slice(0,prefix.length),prefix)||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
      let model=full.slice(prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim(),label=clean;
-     if(listing&&/^aeon hookah$/i.test(brand)){label='Aeon';model=model.replace(/^vyro\s+/i,'');}
+     
      if(!model)continue;
      if(listing)model=model.replace(/^(.+?)\s+(\([^()]+\))$/,'$1\n$2');
      return {brand:label,model};
@@ -8440,6 +8441,7 @@ function modelOnly(name,brand){
 function mhModelFirst(brand,model,shisha=false,card=null){
  const full=brand+' '+model;
  if(shisha)return true;
+ if(/\bhookah\s*(?:[-–—:]\s*)?\(?stem\s*(?:&|and|\+)\s*tray\)?\s*$/i.test(model))return true;
  if(/\b(?:charcoals?|coals?|coconut|burners?|bowls?|hmds?|heat management|tongs?|bases?|vases?|hoses?|mouthpieces?|grommets?|adapters?|trays?|foil|screens?|brushes?|bags?|cases?|accessories|replacement|diffusers?|valves?|connectors?|springs?|cleaners?|mats?|wind covers?|caps?|lids?|stands?|parts?|filters?|handles?|tips?)\b/i.test(full))return false;
  if(card?.matches?.('.hookah-card,[data-category="Hookahs" i],[data-category="Shisha" i]'))return true;
  return /\bhookahs?\b/i.test(full)||/^(?:AGNI|Alpha|AEON|El ?Bomber|Union|MattPear|Conceptic Design|Misha|Don|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|MIG|Hoob|Zahrah|Khalil Mamoon|DSH|VZ|Geometry|Ocean|Blade|Regal|Mexanika Smoke|B2|Japona|Aladin|Shi Carver|Na Grani|Totem|Hooligan|Bodo|Koress|Tortuga|Avion|Karma|Shishabucks)$/i.test(brand.trim());
