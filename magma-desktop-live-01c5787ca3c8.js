@@ -639,12 +639,16 @@ function wireCards(shadow){
     if(!dest)continue;
     const label=card.querySelector('.product-brand');
     const fullName=dest.textContent.trim();
-    if(label && dest.dataset.mhModel!==fullName && !dest.children.length && label.getClientRects().length && getComputedStyle(label).visibility==='visible'){
+    if(label && dest.childNodes.length===1 && dest.firstChild.nodeType===3 && label.getClientRects().length && getComputedStyle(label).visibility==='visible'){
       const model=homepageModel(fullName,label.textContent);
       if(model!==fullName){
         if(!dest.hasAttribute('aria-label'))dest.setAttribute('aria-label',fullName);
-        dest.dataset.mhModel=model;
-        dest.textContent=model;
+        const original=dest.firstChild;
+        const prefix=document.createElement('span');
+        prefix.className='mh-repeated-brand';
+        const rest=original.splitText(original.data.lastIndexOf(model));
+        prefix.append(original);
+        dest.insertBefore(prefix,rest);
       }
     }
     if(card.querySelector('.mh-save'))continue;
@@ -673,7 +677,8 @@ function homepage(w,preparing=false){
   value(section,'--mh-market',width+'px');
   if(!shadow.getElementById('mh35-premium')){
     const css=document.createElement('style');css.id='mh35-premium';
-    css.textContent='.site-shell .mh-save{display:none}'+productSkin;
+    css.textContent='.site-shell .mh-save{display:none}'+productSkin+
+      '.site-shell :is(.product-card,.hookah-card):has(.product-brand:not(:empty)) .product-name a > .mh-repeated-brand{display:none!important}';
     shadow.append(css);wireCards(shadow);
     cardObserver?.disconnect();
     cardObserver=new MutationObserver(records=>{
