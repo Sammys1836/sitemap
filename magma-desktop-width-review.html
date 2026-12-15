@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://www.magmahookah.com; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desktop width review · MAGMA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17171b;color:white;font:14px system-ui,sans-serif}
+header{padding:16px 2vw;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid #333}
+strong{letter-spacing:1.5px}strong span{color:#ff2554}
+input,button{font:inherit;background:#26262b;color:white;border:1px solid #48484d;border-radius:7px;padding:9px 13px}
+input[type=url]{width:min(450px,60vw)}
+button{cursor:pointer}button:hover,button:focus-visible,button[aria-pressed=true]{border-color:#ff174d;color:white;background:#36131f}
+section{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;align-items:center;padding:11px}
+input[type=range]{accent-color:#ff174d;width:22vw;padding:1px}
+output{font-variant-numeric:tabular-nums;color:#e9e6e7}
+main{width:100%;overflow:hidden;display:flex;justify-content:center}
+#host{overflow:hidden}
+iframe{border:0;display:block;transform-origin:0 0;background:#111}
+p{max-width:640px;margin:8vh auto;line-height:1.6;font-size:16px;color:#ccc}
+[hidden]{display:none}
+</style></head>
+<body>
+<header><strong><span>MAGMA</span>HOOKAH</strong> Desktop review
+<form><label for="url">Wix Feedback link </label>
+<input id="url" required type="url" autocomplete="off" spellcheck="false" placeholder="Full MAGMA Wix Feedback address">
+<button>Open review</button></form></header>
+<section hidden><div id="sizes"></div><label for="width">Width</label>
+<input id="width" type="range" min="980" max="2560" step="1" value="1366"><output for="width"></output></section>
+<p>Paste the full MAGMAHookah Feedback address after the Wix short link opens. Choose Navigate and then Enter fullscreen inside Wix. The controls resize the review without reloading. Larger widths are scaled down to fit this window. This page does not store the address.</p>
+<main><div id="host"></div></main>
+<script>
+const one=s=>document.querySelector(s),range=one('#width'),input=one('#url'),host=one('#host');
+let iframe;
+for (const width of [1024,1193,1280,1366,1440,1600,1920,2560]){
+ const b=document.createElement('button');b.textContent=width;
+ b.addEventListener('click',()=>{range.value=width;fit()});one('#sizes').append(b);
+}
+function fit(){
+ if(!iframe)return;
+ const w=Number(range.value),scale=Math.min(1,document.documentElement.clientWidth/w);
+ const h=Math.max(744,Math.floor((innerHeight-host.getBoundingClientRect().top)/scale));
+ host.style.width=w*scale+'px';host.style.height=h*scale+'px';
+ iframe.style.width=w+'px';iframe.style.height=h+'px';iframe.style.transform='scale('+scale+')';
+ one('output').textContent=w+' px · '+Math.round(scale*100)+'%';
+ for(const b of one('#sizes').children)b.setAttribute('aria-pressed',String(+b.textContent===w));
+}
+input.oninput=()=>input.setCustomValidity('');
+one('form').onsubmit=e=>{
+ e.preventDefault();
+ const url=new URL(input.value);
+ if(url.origin!=='https://www.magmahookah.com'||!/^\/__partners-feedback\/client\/[a-f0-9-]{36}\/?$/i.test(url.pathname)){
+  input.setCustomValidity('Use the full www.magmahookah.com Wix Feedback URL.');input.reportValidity();return;
+ }
+ iframe=document.createElement('iframe');iframe.title='MAGMA desktop feedback';iframe.referrerPolicy='no-referrer';
+ host.replaceChildren(iframe);one('section').hidden=false;one('p').hidden=true;
+ input.value='';fit();iframe.src=url.origin+url.pathname;
+};
+range.oninput=fit;window.addEventListener('resize',fit);
+</script></body></html>
