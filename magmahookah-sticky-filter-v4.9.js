@@ -1,3 +1,21 @@
+/* MAGMA native address line 2 + required unit confirmation.
+ * Set before the existing startup refreshConfig calls. No refresh during checkout.
+ */
+(function(){
+ 'use strict';
+ window.ec=window.ec||{};
+ window.ec.storefront=window.ec.storefront||{};
+ window.ec.storefront.checkout_show_address_line_2=true;
+ window.ec.order=window.ec.order||{};
+ window.ec.order.extraFields=window.ec.order.extraFields||{};
+ window.ec.order.extraFields.magma_address_unit_confirmation={
+  title:'Apartment / Suite / Unit Confirmation',
+  subtitle:'Check that your delivery address includes your unit number, if applicable.',
+  type:'radio_buttons',required:true,checkoutDisplaySection:'shipping_address',
+  orderDetailsDisplaySection:'shipping_info',
+  options:[{title:'I entered my apartment, suite or unit number'},{title:'No apartment, suite or unit applies'}]
+ };
+})();
 
 /* Native mobile list expansion, set before storefront initialization.
  * Mobile-only: no refreshConfig calls during checkout steps or cart mutations.
@@ -6300,5 +6318,134 @@ function productLink(candidate,id){
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
  window[key]={version:'1.3',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA cart and shipping V1.4 — native navigation, image containment,
+ * real address line 2, single-line shipping labels, guarded live rate ordering.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaCartShippingV14',id='magma-cart-shipping-v14';
+ if(window[key])return;
+ const cartScope='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
+ const checkoutScope='.ec-store.ec-store__checkout-page';
+ const q='data-magma-cs14-';
+ const rowSelector='[data-magma-ship-theme-row]';
+ const clean=e=>(e?.textContent||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]');
+ const action='a,button,[role="link"],[role="button"]';
+ const rateRegex=/^\$\s*([\d,]+(?:\.\d{2})?)$/;
+ const titleRegex=/^(?:UPS|USPS|FedEx|DHL|Canada Post|Royal Mail)\b(?!.*(?:estimated|arrival|delivery on|\$)).{1,55}$/i;
+ let frame=0,marks=new Map(),nav=new Map(),orders=new Map();
+ function render(){
+  frame=0;const next=new Map(),liveNav=new Set(),liveOrders=new Set();
+  function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
+  for(const root of document.querySelectorAll(cartScope)){
+   for(const row of root.querySelectorAll('.ec-cart-item:not(.ec-cart-item--summary)')){
+    const image=row.querySelector(':scope > .ec-cart-item__image,:scope > .ec-cart-item__pic,:scope > .ec-cart-item__picture');
+    const detail=row.querySelector(':scope > .ec-cart-item__wrap');
+    if(image&&detail&&image.querySelector('img')){mark(row,'cart-row');mark(image,'cart-image');mark(detail,'cart-detail');}
+   }
+  }
+  for(const root of document.querySelectorAll(checkoutScope)){
+   // Only replace the recognized native back-to-store link, using Ecwid's
+   // official cart route. Keep the original visible if the API is unavailable.
+   if(typeof window.Ecwid?.openPage==='function'){
+    for(const link of root.querySelectorAll('a,[role="link"],button')){
+     if(link.hasAttribute(q+'back')||!/^back to store$/i.test(clean(link))||!link.parentElement||link.closest('.ec-cart-item,.ec-footer'))continue;
+     if(!visible(link)&&!nav.has(link))continue;
+     liveNav.add(link);
+     let btn=nav.get(link);
+     if(!btn||!btn.isConnected){
+      btn=document.createElement('button');btn.type='button';btn.setAttribute(q+'back','');
+      btn.textContent='← Back to Cart';
+      btn.addEventListener('click',()=>window.Ecwid.openPage('cart'));
+      link.after(btn);nav.set(link,btn);
+     }
+     mark(link,'old-back');
+    }
+   }
+   // Only shorten native line-1 labels when line 2 actually exists.
+   const line2=Array.from(root.querySelectorAll('input[type="text"],input:not([type])')).filter(e=>visible(e)&&(/address-line2/i.test(e.autocomplete||'')||/^(?:address.?line.?2|street2|address2)$/i.test(e.name||'')||/^(?:apartment|apt\.?|suite|unit|address line 2)\b/i.test(e.getAttribute('placeholder')||'')));
+   if(line2.length){
+    for(const e of root.querySelectorAll('span,label,div')){
+     if(!visible(e)||e.closest('.ec-cart-item,button,a')||!/^street address,\s*apartment,\s*suite,\s*floor,\s*etc\.?$/i.test(clean(e))||Array.from(e.children).some(c=>clean(c)===clean(e)))continue;
+     // Do not replace the accessible label or customer-entered address.
+     mark(e,'line-one-label');
+    }
+    for(const e of line2)mark(e,'line-two');
+   }
+   const rows=Array.from(root.querySelectorAll(rowSelector)).filter(visible);
+   const prices=new Map();
+   for(const row of rows){
+    const leaves=Array.from(row.querySelectorAll('span,div,p,label,strong,b')).filter(e=>visible(e)&&!Array.from(e.children).some(c=>clean(c)===clean(e)));
+    const title=leaves.find(e=>titleRegex.test(clean(e))&&!e.querySelector('input,button,a,svg'));
+    if(title){mark(title,'ship-title');for(let e=title.parentElement,n=0;e&&e!==row&&n<4;e=e.parentElement,n++){if(e.querySelector('input[type="radio"],[role="radio"]')||/\$\s*\d/.test(clean(e)))break;mark(e,'ship-title-wrap');}}
+    const rates=leaves.map(e=>({e,m:rateRegex.exec(clean(e))})).filter(x=>x.m);
+    const amounts=Array.from(new Set(rates.map(x=>Number(x.m[1].replace(/,/g,'')))));
+    if(amounts.length===1&&Number.isFinite(amounts[0]))prices.set(row,amounts[0]);
+    else if(!amounts.length&&leaves.some(e=>/^free$/i.test(clean(e))))prices.set(row,0);
+    mark(row,'ship-row');
+   }
+   // Only reorder a complete, homogeneous group of native rows, with
+   // unambiguous displayed prices. No DOM moves or synthetic selection.
+   if(rows.length>1&&prices.size===rows.length){
+    let group=rows[0].parentElement;
+    while(group&&group!==root&&!rows.every(e=>group.contains(e)))group=group.parentElement;
+    if(group&&group!==root){
+     const branches=rows.map(row=>{let e=row;while(e.parentElement&&e.parentElement!==group)e=e.parentElement;return e;});
+     const children=Array.from(group.children).filter(visible);
+     if(new Set(branches).size===rows.length&&children.length===branches.length&&children.every(e=>branches.includes(e))&&branches.every(e=>!e.querySelector('iframe,select,textarea,input:not([type="radio"]):not([type="hidden"])'))){
+      mark(group,'sort-group');
+      const sorted=rows.map((row,i)=>({branch:branches[i],price:prices.get(row),i})).sort((a,b)=>a.price-b.price||a.i-b.i);
+      sorted.forEach((x,i)=>{
+       liveOrders.add(x.branch);
+       if(!orders.has(x.branch))orders.set(x.branch,{value:x.branch.style.getPropertyValue('--magma-rate-order'),priority:x.branch.style.getPropertyPriority('--magma-rate-order')});
+       if(x.branch.style.getPropertyValue('--magma-rate-order')!==String(i))x.branch.style.setProperty('--magma-rate-order',String(i));
+       mark(x.branch,'sort-branch');
+      });
+     }
+    }
+   }
+  }
+  for(const [el,btn] of nav)if(!liveNav.has(el)){btn.remove();nav.delete(el);}
+  for(const [el,old] of orders)if(!liveOrders.has(el)){if(old.value)el.style.setProperty('--magma-rate-order',old.value,old.priority);else el.style.removeProperty('--magma-rate-order');orders.delete(el);}
+  for(const [e,attrs] of marks)for(const a of attrs)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  marks=next;
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+ function start(){
+  if(!document.getElementById(id)){
+   const style=document.createElement('style');style.id=id;
+   const base='html'+'#ecwid_html'.repeat(74)+' body#ecwid_body ';
+   const sel=(scope,k)=>base+scope+' ['+q+k+']';
+   const cart=k=>sel(cartScope,k),check=k=>sel(checkoutScope,k);
+   const image=cart('cart-image'),detail=cart('cart-detail'),row=cart('cart-row'),shipping=check('ship-row'),title=check('ship-title');
+   style.textContent=
+    row+'{box-sizing:border-box!important;min-width:0!important;position:relative!important;column-gap:10px!important;}'
+    +image+'{box-sizing:border-box!important;flex:0 0 64px!important;width:64px!important;min-width:64px!important;max-width:64px!important;height:64px!important;position:relative!important;inset:auto!important;align-self:center!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:4px!important;margin:0!important;overflow:hidden!important;isolation:isolate!important;}'
+    +image+' img{display:block!important;box-sizing:border-box!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;transform:none!important;scale:none!important;translate:none!important;margin:0!important;}'
+    +image+' :is(a,span,div):has(img){max-width:100%!important;max-height:100%!important;overflow:hidden!important;}'
+    +detail+'{min-width:0!important;box-sizing:border-box!important;flex:1 1 0%!important;margin-inline-start:0!important;}'
+    +check('old-back')+'{display:none!important;}'
+    +check('back')+'{display:inline-flex!important;align-items:center!important;gap:6px!important;min-height:32px!important;border:0!important;background:transparent!important;color:#ff7796!important;font:500 13px/1.4 Sora,Arial,sans-serif!important;padding:0!important;margin:0!important;cursor:pointer!important;text-align:start!important;box-shadow:none!important;}'
+    +check('back')+':focus-visible{outline:2px solid #ff7796!important;outline-offset:3px!important;}'
+    +check('line-two')+'{text-transform:capitalize!important;}'
+    +shipping+'{padding:10px 12px!important;min-width:0!important;box-shadow:none!important;}'
+    +title+'{font:600 14px/1.4 Sora,Arial,sans-serif!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;}'
+    +check('ship-title-wrap')+'{min-width:0!important;max-width:100%!important;}'
+    +check('sort-group')+'{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;}'
+    +check('sort-branch')+'{order:var(--magma-rate-order,0)!important;min-width:0!important;margin-block:0!important;}'
+    +'@media(max-width:767px){'+row+'{column-gap:8px!important;}'+image+'{flex-basis:52px!important;width:52px!important;min-width:52px!important;max-width:52px!important;height:52px!important;}'+shipping+'{padding:9px 8px!important;}'+title+'{font-size:12px!important;}'
+    +shipping+' [data-magma-finish-inner-choice]{padding-inline:0!important;}'
+    +'}@media(max-width:359px){'+title+'{font-size:12px!important;white-space:normal!important;}}'
+    +'@media(hover:hover) and (pointer:fine){'+check('back')+':hover{color:#ff1044!important;}}';
+   document.head.appendChild(style);
+  }
+  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-magma-ship-theme-row','aria-checked','hidden']});
+  window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
+ }
+ window[key]={version:'1.4',diagnostics:()=>({sorted:orders.size,backLinks:nav.size,marks:Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
