@@ -6462,13 +6462,13 @@ function productLink(candidate,id){
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.8 — native single checkbox, explicit rate choice, compact styling.
- * Native address and shipping state remain authoritative. No auto-confirmation,
- * no synthetic shipping choices, no changes to rate calculations.
+/* MAGMA checkout V1.9 — native shipping selection, refined checkbox, single-method payment summary.
+ * Shipping selection and Continue remain entirely native. Preserve price sorting.
+ * Simplify payment presentation only when the sole native card method is checked.
  */
 (function(){
  'use strict';
- const key='__magmaCheckoutV18',id='magma-checkout-v18';
+ const key='__magmaCheckoutV19',id='magma-checkout-v19';
  if(window[key])return;
  const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
  const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
@@ -6486,10 +6486,9 @@ function productLink(candidate,id){
  function leaves(root,rx){return Array.from(root.querySelectorAll('div,span,p,label,legend,strong,b,h2,h3,h4,h5,h6')).filter(e=>visible(e)&&rx.test(clean(e))&&!Array.from(e.children).some(c=>rx.test(clean(c))));}
  function neutral(e){return e.matches('div,section')&&!e.hasAttribute('role')&&!e.hasAttribute('aria-label')&&!e.hasAttribute('aria-labelledby')&&!e.matches('.ec-cart-step,.ec-cart-step__wrap')&&!e.querySelector('iframe');}
  function decoration(e){return !clean(e)&&!e.querySelector(controls+',svg,img')&&!e.matches(controls+',svg,img');}
- let marks=new Map(),styles=new Map(),frame=0,report={},unitStates=new Map(),shippingStates=new Map(),notices=new Map();
+ let marks=new Map(),styles=new Map(),frame=0,report={},unitStates=new Map(),summaries=new Map();
  const checkboxSelector='input[type="checkbox"]';
- const checkedRate=e=>e.matches('[aria-checked="true"]')||!!e.querySelector('input[type="radio"]:checked,[role="radio"][aria-checked="true"]');
- const signature=e=>clean(e).toLowerCase();
+
  const visualRadio='.form-control__radio-view,.form-control__radio-icon,[class*="radio__view"],[class*="radio__icon"],[class*="radio-indicator"],[class*="radio__indicator"]';
  const labelFor=(input,unit)=>Array.from(input.labels||[]).find(e=>unit.contains(e))||input.closest('label');
  function optionFor(input,unit){
@@ -6500,7 +6499,7 @@ function productLink(candidate,id){
   return null;
  }
  function render(){
-  frame=0;const next=new Map(),nextStyles=new Map(),nextUnits=new Map(),nextShipping=new Map(),liveNotices=new Set();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0,unitMode:'unavailable',radioViews:0};
+  frame=0;const next=new Map(),nextStyles=new Map(),nextUnits=new Map(),liveSummaries=new Set();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0,unitMode:'unavailable',radioViews:0};
   function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
   function prop(e,k,v,priority=''){if(!nextStyles.has(e))nextStyles.set(e,new Map());nextStyles.get(e).set(k,v);if(!styles.has(e))styles.set(e,new Map());if(!styles.get(e).has(k))styles.get(e).set(k,[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)]);if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!==priority)e.style.setProperty(k,v,priority);}
   for(const cart of document.querySelectorAll(scope)){
@@ -6578,33 +6577,17 @@ function productLink(candidate,id){
      // Theme Ecwid's real checkbox artwork, not the previous hidden radios.
      const view=Array.from(unit.querySelectorAll('.form-control__checkbox-view,.form-control__checkbox-icon,[class*="checkbox__view"],[class*="checkbox__icon"]')).find(e=>!clean(e)&&!e.querySelector('input')&&e.getBoundingClientRect().width>=8&&e.getBoundingClientRect().width<=40);
      if(view)mark(view,'checkbox-view');else{const st=getComputedStyle(checkbox),b=checkbox.getBoundingClientRect();if(Number(st.opacity)>.5&&b.width>=8&&b.width<=36)mark(checkbox,'checkbox-native');}
+     const label=Array.from(checkbox.labels||[]).find(e=>unit.contains(e))||checkbox.closest('label')||checkbox.closest('.form-control--checkbox');
+     if(label&&unit.contains(label)&&/my address has no apartment/i.test(clean(label)))mark(label,'checkbox-row');
     }
    }
    for(const e of leaves(cart,/^all fields are required unless they(?:['’]re| are) explicitly marked as optional\.?$/i))mark(e,'delivery-help');
    // Independent wrapper cleanup, even if price sorting cannot be verified.
    const rows=Array.from(cart.querySelectorAll(rowSelector)).filter(visible).filter(e=>!e.querySelector(rowSelector));
    report.rates=rows.length;
-   if(rows.length){
-    const selected=rows.find(checkedRate),previous=shippingStates.get(cart);
-    const state={rows,choice:previous?.choice||'',pending:previous?.pending||''};
-    // An automatic native rate is an estimate, not a customer decision.
-    if(state.pending&&selected&&signature(selected)===state.pending){state.choice=state.pending;state.pending='';}
-    if(state.choice&&(!selected||signature(selected)!==state.choice))state.choice='';
-    nextShipping.set(cart,state);
-    const heading=leaves(cart,/^please choose a shipping method:?\s*$/i)[0];
-    if(heading){
-     let notice=notices.get(cart);
-     if(!notice||!notice.isConnected){notice=document.createElement('p');notice.setAttribute(q+'rate-notice','');notice.setAttribute('role','status');heading.after(notice);notices.set(cart,notice);}
-     liveNotices.add(cart);
-     const message=state.choice?'':'Select a shipping method to continue. The current shipping total is an estimate.';
-     if(notice.textContent!==message)notice.textContent=message;
-     notice.hidden=!!state.choice;
-    }
-    report.shippingConfirmed=!!state.choice;
-   }
    const prices=new Map();
    for(const row of rows){
-    mark(row,'rate');mark(row,'radio-option');if(!nextShipping.get(cart)?.choice)mark(row,'rate-unconfirmed');
+    mark(row,'rate');mark(row,'radio-option');
     const title=leaves(row,rateName).find(e=>!e.querySelector('input,button,a,svg'));
     if(title){mark(title,'rate-name');if(/^USPS Priority Mail Express$/i.test(clean(title)))mark(title,'long-rate');
      for(let e=title.parentElement,n=0;e&&e!==row&&n<5;e=e.parentElement,n++){
@@ -6688,10 +6671,33 @@ function productLink(candidate,id){
     if(row)paymentRows.add(row);
    }
    for(const e of cart.querySelectorAll('[data-magma-pay-theme-option]'))if(visible(e)&&debit.test(clean(e))&&!Array.from(paymentRows).some(x=>x.contains(e)))paymentRows.add(e);
+   // A checked single method can be presented as information instead of a
+   // selectable card. Keep the original native control in the DOM and expose
+   // it again automatically if another method appears or selection is lost.
+   const activePayHeading=leaves(cart,/^payment information$/i).find(e=>!e.closest('.ec-cart-step--empty'));
+   const paymentStep=activePayHeading?.closest('.ec-cart-step:not(.ec-cart-step--empty)');
+   const paymentControls=paymentStep?Array.from(paymentStep.querySelectorAll(radio)).filter(e=>!e.matches('[role="radio"]')||!e.querySelector('input[type="radio"]')):[];
    for(const row of paymentRows){
     const input=row.querySelector('input[type="radio"]'),role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
     if(!input&&!role)continue;
-    report.payment++;mark(row,'payment');mark(row,'radio-option');
+    report.payment++;mark(row,'payment');
+    const selected=!!input?.checked||role?.getAttribute('aria-checked')==='true';
+    const sole=paymentStep&&paymentStep.contains(row)&&paymentRows.size===1&&paymentControls.length===1&&selected&&row.parentElement&&!row.querySelector('button,a,iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])');
+    if(sole){
+     mark(row,'payment-single');
+     let summary=summaries.get(row);
+     if(!summary||!summary.isConnected){
+      summary=document.createElement('div');summary.setAttribute(q+'payment-summary','');
+      const title=document.createElement('span');title.setAttribute(q+'payment-summary-title','');title.textContent='Debit / Credit Card';
+      const help=document.createElement('span');help.setAttribute(q+'payment-summary-help','');help.textContent='Enter your card details on the next step.';
+      summary.append(title,help);row.after(summary);summaries.set(row,summary);
+     }
+     liveSummaries.add(row);
+     // Override any inline layout inherited from earlier checkout patches.
+     for(const [k,v] of Object.entries({'position':'absolute','width':'1px','height':'1px','min-height':'0','max-height':'1px','padding':'0','margin':'-1px','border':'0','clip-path':'inset(50%)','overflow':'hidden','white-space':'nowrap','box-shadow':'none','background-image':'none'}))prop(row,k,v,'important');
+     report.singlePaymentSummary=true;continue;
+    }
+    mark(row,'radio-option');
     const label=leaves(row,debit).find(e=>!e.querySelector('input,svg,[role="radio"]'));
     if(label)mark(label,'payment-label');
     // The outermost single-option wrapper owns the ONLY visual frame.
@@ -6720,14 +6726,14 @@ function productLink(candidate,id){
   for(const [e,old] of styles)for(const [k,[v,p]] of old)if(!nextStyles.get(e)?.has(k)){if(v)e.style.setProperty(k,v,p);else e.style.removeProperty(k);old.delete(k);}
   for(const [e,old] of styles)if(!old.size)styles.delete(e);
   for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
-  for(const [cart,notice] of notices)if(!liveNotices.has(cart)){notice.remove();notices.delete(cart);}
-  marks=next;unitStates=nextUnits;shippingStates=nextShipping;
+  for(const [row,summary] of summaries)if(!liveSummaries.has(row)){summary.remove();summaries.delete(row);}
+  marks=next;unitStates=nextUnits;
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(render);}
  function start(){
   if(!document.getElementById(id)){
    const style=document.createElement('style');style.id=id;
-   const base='html'+'#ecwid_html'.repeat(90)+' body#ecwid_body '+scope+' ';
+   const base='html'+'#ecwid_html'.repeat(92)+' body#ecwid_body '+scope+' ';
    const sel=k=>base+'['+q+k+']',rule=(k,b)=>sel(k)+'{'+b+'}';
    const pay=sel('payment'),inner=sel('payment-inner'),shell=sel('payment-shell'),rate=sel('rate'),group=sel('rate-group');
    const flat='background-image:none!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;text-shadow:none!important;';
@@ -6735,8 +6741,8 @@ function productLink(candidate,id){
    const compact='box-sizing:border-box!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;'+flat;
    const checked=[pay+':has(input[type="radio"]:checked)',pay+'[aria-checked="true"]',pay+':has([role="radio"][aria-checked="true"])'];
    style.textContent=
-    rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:10px 12px!important;margin:0 0 8px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;')
-    +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 3px!important;')
+    rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:12px 13px!important;margin:0 0 10px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;box-shadow:none!important;outline:0!important;')
+    +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 8px!important;')
     +rule('unit-help','display:none!important;')
     +rule('unit-hidden','display:none!important;')
     +rule('unit-provided','display:none!important;')
@@ -6752,18 +6758,17 @@ function productLink(candidate,id){
     +rule('apt-label','white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;')
     +rule('delivery-help','font:400 12px/1.5 Sora,Arial,sans-serif!important;color:#bfb9c4!important;margin:4px 0 12px!important;')
     +rule('stage-heading','font:700 16px/1.4 Sora,Arial,sans-serif!important;')
-    +rule('checkbox-view','box-sizing:border-box!important;width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;flex:0 0 17px!important;border:1px solid #ff1044!important;border-radius:4px!important;background:#17161b!important;box-shadow:none!important;align-self:flex-start!important;')
-    +sel('checkbox-view')+'::before,'+sel('checkbox-view')+'::after{content:none!important;}'
+    +rule('checkbox-view','box-sizing:border-box!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;flex:0 0 20px!important;border:1.5px solid #ff1044!important;border-radius:4px!important;background:#17161b!important;box-shadow:none!important;align-self:flex-start!important;margin-top:1px!important;')
+    +sel('checkbox-view')+'::before,'+sel('checkbox-view')+'::after{content:none!important;display:none!important;}'
     +sel('checkbox-view')+' svg{visibility:hidden!important;}'
-    +sel('unit')+':has(input[type="checkbox"]:checked) ['+q+'checkbox-view]{background:#ff1044!important;position:relative!important;}'
-    +sel('unit')+':has(input[type="checkbox"]:checked) ['+q+'checkbox-view]::after{content:""!important;display:block!important;position:absolute!important;left:5px!important;top:2px!important;width:4px!important;height:8px!important;border:solid white!important;border-width:0 2px 2px 0!important;transform:rotate(45deg)!important;}'
-    +rule('checkbox-native','accent-color:#ff1044!important;width:17px!important;height:17px!important;flex:0 0 17px!important;')
-    +sel('unit')+' :is(label,.form-control--checkbox){font:400 12px/1.5 Sora,Arial,sans-serif!important;align-items:flex-start!important;gap:8px!important;}'
-    +sel('unit')+':has(input:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
-    +rule('rate-notice','font:400 12px/1.5 Sora,Arial,sans-serif!important;color:#bfb9c4!important;margin:0 0 8px!important;')
-    +sel('rate-notice')+'[hidden]{display:none!important;}'
-    +rule('rate-unconfirmed','border-color:#403943!important;background:#17161b!important;')
-    +sel('rate-unconfirmed')+' ['+q+'radio-view]{background:#17161b!important;}'
+    +sel('unit')+':has(input[type="checkbox"]:checked) ['+q+'checkbox-view]{background:#ff1044 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27%3E%3Cpath d=%27M4.5 10.2 8.2 14 15.5 6%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center/17px 17px no-repeat!important;}'
+    +rule('checkbox-native','accent-color:#ff1044!important;width:20px!important;height:20px!important;flex:0 0 20px!important;')
+    +sel('unit')+' :is(label,.form-control--checkbox){font:400 12px/1.5 Sora,Arial,sans-serif!important;align-items:flex-start!important;gap:10px!important;}'
+    +rule('checkbox-row','align-items:flex-start!important;min-height:24px!important;margin:0!important;')
+    +sel('unit')+':has(input[type="checkbox"]:checked){border-color:#743447!important;}'
+    +sel('unit')+':has(input:focus-visible){outline:0!important;border-color:#ff7796!important;}'
+    +sel('unit')+':has(input:focus-visible) ['+q+'checkbox-view]{outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +sel('checkbox-native')+':focus-visible{outline:2px solid #ff7796!important;outline-offset:2px!important;}'
     +rule('rate-step-shell','border-inline:0!important;box-shadow:none!important;')
     +sel('rate-group')+' :is(fieldset,[role="radiogroup"]):has(['+q+'rate]){border:0!important;outline:0!important;box-shadow:none!important;}'
     +sel('rate-group')+' :is(fieldset,[role="radiogroup"]):has(['+q+'rate])::before,'+sel('rate-group')+' :is(fieldset,[role="radiogroup"]):has(['+q+'rate])::after{content:none!important;display:none!important;}'
@@ -6810,6 +6815,10 @@ function productLink(candidate,id){
     +sel('unit-radio-option')+' ['+q+'radio-view]{align-self:flex-start!important;margin-block-start:1px!important;}'
     +'@media(forced-colors:active){'+sel('radio-native')+'{appearance:auto!important;-webkit-appearance:auto!important;}}'
     +pay+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +rule('payment-summary','display:flex!important;flex-direction:column!important;gap:3px!important;padding:0 0 12px!important;margin:0 0 10px!important;border:0!important;background:transparent!important;box-shadow:none!important;font-family:Sora,Arial,sans-serif!important;')
+    +rule('payment-summary-title','font:600 14px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;')
+    +rule('payment-summary-help','font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#bfb9c4!important;')
+    +sel('payment-single')+':focus-within + ['+q+'payment-summary]{outline:2px solid #ff7796!important;outline-offset:3px!important;}'
     // Apply a deterministic fallback to the original proven theme marker,
     // even if the higher-level label matcher has not identified the row.
     +base+'[data-magma-pay-theme-option]{box-sizing:border-box!important;min-height:44px!important;height:44px!important;max-height:44px!important;padding:0 12px!important;display:flex!important;align-items:center!important;box-shadow:none!important;background-image:none!important;overflow:visible!important;}'
@@ -6820,21 +6829,11 @@ function productLink(candidate,id){
   }
   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
   document.addEventListener('input',schedule,true);
-  document.addEventListener('change',event=>{
-   if(event.isTrusted&&event.target?.matches?.('input[type="radio"]')){
-    for(const state of shippingStates.values()){
-     const row=state.rows.find(e=>e.contains(event.target));
-     if(row&&event.target.checked){state.pending=signature(row);schedule();}
-    }
-   }
-   schedule();
-  },true);
+  document.addEventListener('change',schedule,true);
+  // Validate only the address confirmation. Shipping rate clicks and Continue
+  // on the shipping step are never intercepted or gated by custom state.
   document.addEventListener('click',event=>{
    if(!event.isTrusted)return;
-   for(const state of shippingStates.values()){
-    const row=state.rows.find(e=>e.contains(event.target));
-    if(row){state.pending=signature(row);schedule();return;}
-   }
    const target=event.target?.closest?.('button,a,[role="button"]');
    if(!target||!/^continue$/i.test(clean(target)))return;
    for(const [cart,state] of unitStates){
@@ -6843,19 +6842,10 @@ function productLink(candidate,id){
      event.preventDefault();event.stopImmediatePropagation();state.unit.scrollIntoView({block:'nearest'});state.checkbox.focus();return;
     }
    }
-   for(const [cart,state] of shippingStates){
-    if(!cart.contains(target)||!state.rows.some(visible))continue;
-    if(!state.choice||!state.rows.some(e=>checkedRate(e)&&signature(e)===state.choice)){
-     event.preventDefault();event.stopImmediatePropagation();
-     const notice=notices.get(cart);
-     if(notice){notice.hidden=false;notice.textContent='Please select a shipping method before continuing.';notice.scrollIntoView({block:'nearest'});}
-     return;
-    }
-   }
   },true);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.8',diagnostics:()=>({...report})};
+ window[key]={version:'1.9',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
