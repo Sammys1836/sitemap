@@ -1479,15 +1479,7 @@
   const selector='.ec-store.ec-store__category-page .grid-product';
   const entries=new Map();
   const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
-window.__mhOrderV4=(function mhModelFirst(brand,model,shisha=false,card=null){
- const full=brand+' '+model;
- if(shisha)return true;
- if(/\bhookah\s*(?:[-–—:]\s*)?\(?stem\s*(?:&|and|\+)\s*tray\)?\s*$/i.test(model))return true;
- if(/\b(?:charcoals?|coals?|coconut|burners?|bowls?|hmds?|heat management|tongs?|bases?|vases?|hoses?|mouthpieces?|grommets?|adapters?|trays?|foil|screens?|brushes?|bags?|cases?|accessories|replacement|diffusers?|valves?|connectors?|springs?|cleaners?|mats?|wind covers?|caps?|lids?|stands?|parts?|filters?|handles?|tips?)\b/i.test(full))return false;
- if(card?.matches?.('.hookah-card,[data-category="Hookahs" i],[data-category="Shisha" i]'))return true;
- return /\bhookahs?\b/i.test(full)||/^(?:AGNI|Alpha|AEON|El ?Bomber|Union|MattPear|Conceptic Design|Misha|Don|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|MIG|Hoob|Zahrah|Khalil Mamoon|DSH|VZ|Geometry|Ocean|Blade|Regal|Mexanika Smoke|B2|Japona|Aladin|Shi Carver|Na Grani|Totem|Hooligan|Bodo|Koress|Tortuga|Avion|Karma|Shishabucks)$/i.test(brand.trim());
-}
-);
+window.__mhOrderV4=(brand,model)=>!!(brand&&model);
 window.__magmaTitlePartsV3=(()=>{
  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
  const stripDescriptor=s=>norm(s).replace(/\s+(?:(?:hookah\s+shisha|shisha\s+hookah|hookah|shisha)\s+tobacco)$/i,'').trim();
@@ -1553,13 +1545,19 @@ window.__magmaTitlePartsV3=(()=>{
  }
  return name;
 }
+function mhSplitName(full){
+ const pair=/^(.{1,55}?)\s+[-–—]\s+(.+)$/.exec(full.trim());
+ if(pair&&!/^\d/.test(pair[1])&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(pair[2]))return {brand:pair[1].trim(),model:pair[2].trim()};
+ const known=/^(Alpha Hookah|Union Hookah|AGNI Hookah|Conceptic Design|Aeon Hookah|El Bomber|MattPear|Crown|Cosmo|ONMO|Cocoloco|Le Orange|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|Hoob|Khalil Mamoon|DSH|Shishabucks|Kaloud|Provost|Japona|Na Grani|AEON|AGNI)(?:\s*[-–—]\s*|\s+)(.+)$/i.exec(full.trim());
+ return known&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(known[2])?{brand:known[1],model:known[2]}:null;
+}
  function parts(value,label){
    const full=norm(value);
    const parsed=parse(full,label?[label]:[]);
    if(parsed)return {brand:parsed.brand,model:parsed.flavor,shisha:true};
    const brand=stripDescriptor(label).replace(/^brand:\s*/i,'').replace(/\s+hookah charcoals$/i,'');
    const model=modelOnly(full,brand);
-   return model===full?null:{brand,model};
+   return model===full?mhSplitName(full):{brand,model};
  }
 
 
@@ -3928,12 +3926,9 @@ function productLink(candidate,id){
  const q='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .grid-product';
  const h=q+' .grid-product__title-inner['+brandAttr+']['+flavorAttr+']';
  const css=h+'{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;font-size:0!important;line-height:0!important;letter-spacing:0!important;text-align:center!important;white-space:normal!important;overflow:visible!important;-webkit-line-clamp:unset!important;}'+
- h+' > .magma-stage21-display{display:none!important;}'+
+ h+' > :is(.magma-stage21-display,span,em,strong,mark,b){display:none!important;}'+
  h+'::before{content:attr(data-mh-primary)!important;content:attr(data-mh-primary) / ""!important;display:block!important;font:700 15px/1.3 Sora,Arial,sans-serif!important;color:#f6f4f1!important;-webkit-text-fill-color:#f6f4f1!important;margin:0 0 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
  h+'::after{content:attr(data-mh-secondary)!important;content:attr(data-mh-secondary) / ""!important;display:block!important;font:600 12px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;-webkit-text-fill-color:#bfb9c4!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
- h+'[data-mh-hookah-card]{display:flex!important;flex-direction:column!important;align-items:stretch!important;}'+
- h+'[data-mh-hookah-card]::after{order:-1!important;margin:0 0 3px!important;}'+
- h+'[data-mh-hookah-card]::before{margin:0!important;}'+
  q+' .grid-product__subtitle['+dupAttr+']{display:none!important;margin:0!important;padding:0!important;min-height:0!important;}'+
  '@media(max-width:767px){'+h+'::before{font-size:13px!important;}'+h+'::after{font-size:12px!important;}}';
  const interactive='a,button,input,select,textarea,[role="button"],[role="link"]';
@@ -3944,24 +3939,21 @@ function productLink(candidate,id){
    const nextTitles=new Set(),nextSubtitles=new Set();
    for(const card of document.querySelectorAll(selector)){
      const title=card.querySelector('.grid-product__title-inner');
-     if(!title||[...title.children].some(e=>!e.matches('.magma-stage21-display')))continue;
-     const full=norm([...title.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
+     if(!title||title.querySelector?.('button,input,select,textarea,svg,img'))continue;
+     const full=norm([...title.childNodes].filter(n=>n.nodeType===3||(n.nodeType===1&&!n.matches('.magma-stage21-display'))).map(n=>n.textContent??n.nodeValue).join(''));
      const subs=[...card.querySelectorAll('.grid-product__subtitle')].filter(e=>!e.querySelector(interactive)&&!e.closest(interactive));
      const labels=subs.map(e=>e.textContent);
      let parsed=parse(full,labels);
-     if(!parsed)for(const label of labels){
-       const pair=window.__magmaTitlePartsV3.parts(full,label);
-       if(pair){parsed={brand:pair.brand,flavor:pair.model,redundant:[label]};break;}
+     if(!parsed){
+       const pair=window.__magmaTitlePartsV3.parts(full,labels[0]);
+       if(pair)parsed={brand:pair.brand,flavor:pair.model,redundant:labels.filter(x=>equal(x.replace(/^brand:\s*/i,''),pair.brand))};
      }
      if(!parsed)continue;
-     const isShisha=!!parse(full,labels);
-     const first=window.__mhOrderV4(parsed.brand,parsed.flavor,isShisha,card);
-     title.toggleAttribute('data-mh-hookah-card',first&&!isShisha);
      nextTitles.add(title);put(title,brandAttr,parsed.brand);put(title,flavorAttr,parsed.flavor);
-     put(title,'data-mh-primary',first?parsed.flavor:parsed.brand);put(title,'data-mh-secondary',first?parsed.brand:parsed.flavor);
+     put(title,'data-mh-primary',parsed.flavor);put(title,'data-mh-secondary',parsed.brand);
      for(const sub of subs)if(parsed.redundant.some(s=>equal(s,sub.textContent))){nextSubtitles.add(sub);put(sub,dupAttr,'');}
    }
-   for(const e of titles)if(!nextTitles.has(e)){e.removeAttribute('data-mh-hookah-card');e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
+   for(const e of titles)if(!nextTitles.has(e)){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
    for(const e of subtitles)if(!nextSubtitles.has(e))e.removeAttribute(dupAttr);
    titles.clear();subtitles.clear();for(const e of nextTitles)titles.add(e);for(const e of nextSubtitles)subtitles.add(e);
  }
@@ -8427,8 +8419,8 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
 })();
 
 ;(()=>{
-if(window.__mhModelFirstHome)return;
-window.__mhModelFirstHome=true;
+if(window.__mhListingOrderV5)return;
+window.__mhListingOrderV5=true;
 function modelOnly(name,brand){
  const label=brand.trim().replace(/^brand:\s*/i,'').replace(/\s+/g,' ');
  if(!label)return name;
@@ -8443,14 +8435,13 @@ function modelOnly(name,brand){
  }
  return name;
 }
-function mhModelFirst(brand,model,shisha=false,card=null){
- const full=brand+' '+model;
- if(shisha)return true;
- if(/\bhookah\s*(?:[-–—:]\s*)?\(?stem\s*(?:&|and|\+)\s*tray\)?\s*$/i.test(model))return true;
- if(/\b(?:charcoals?|coals?|coconut|burners?|bowls?|hmds?|heat management|tongs?|bases?|vases?|hoses?|mouthpieces?|grommets?|adapters?|trays?|foil|screens?|brushes?|bags?|cases?|accessories|replacement|diffusers?|valves?|connectors?|springs?|cleaners?|mats?|wind covers?|caps?|lids?|stands?|parts?|filters?|handles?|tips?)\b/i.test(full))return false;
- if(card?.matches?.('.hookah-card,[data-category="Hookahs" i],[data-category="Shisha" i]'))return true;
- return /\bhookahs?\b/i.test(full)||/^(?:AGNI|Alpha|AEON|El ?Bomber|Union|MattPear|Conceptic Design|Misha|Don|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|MIG|Hoob|Zahrah|Khalil Mamoon|DSH|VZ|Geometry|Ocean|Blade|Regal|Mexanika Smoke|B2|Japona|Aladin|Shi Carver|Na Grani|Totem|Hooligan|Bodo|Koress|Tortuga|Avion|Karma|Shishabucks)$/i.test(brand.trim());
+function mhSplitName(full){
+ const pair=/^(.{1,55}?)\s+[-–—]\s+(.+)$/.exec(full.trim());
+ if(pair&&!/^\d/.test(pair[1])&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(pair[2]))return {brand:pair[1].trim(),model:pair[2].trim()};
+ const known=/^(Alpha Hookah|Union Hookah|AGNI Hookah|Conceptic Design|Aeon Hookah|El Bomber|MattPear|Crown|Cosmo|ONMO|Cocoloco|Le Orange|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|Hoob|Khalil Mamoon|DSH|Shishabucks|Kaloud|Provost|Japona|Na Grani|AEON|AGNI)(?:\s*[-–—]\s*|\s+)(.+)$/i.exec(full.trim());
+ return known&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(known[2])?{brand:known[1],model:known[2]}:null;
 }
+
 const seen=new WeakSet();
 function attach(){
  for(const host of document.querySelectorAll('magma-shopping')){
@@ -8459,18 +8450,20 @@ function attach(){
  const style=document.createElement('style');
  style.textContent=`
  .site-shell :is(.product-card,.hookah-card) .product-name .mh-repeated-brand{display:none!important}
- .site-shell [data-mh-model-first] :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
- .site-shell [data-mh-model-first] :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
+ .site-shell [data-mh-listing-order] :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
+ .site-shell [data-mh-listing-order] :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
  `;
  function render(){
  if(!style.isConnected)root.append(style);
  for(const card of root.querySelectorAll('.product-card,.hookah-card')){
- const label=card.querySelector('.product-brand'),dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
- if(dest&&label){
- const brand=label.textContent.trim(),name=dest.textContent.trim();
- const shisha=/\b\d+\s*g\b/i.test(name)&&/shisha|tobacco|sarma|tangiers|darkside|al fakher|adalya|starway|musthave|element|fumari/i.test(brand);
- card.toggleAttribute('data-mh-model-first',shisha);
+ let label=card.querySelector('.product-brand');
+ const dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
+ if(dest&&(!label||!label.textContent.trim())){
+   const pair=mhSplitName(dest.textContent);
+   const info=dest.closest('.product-info,.hookah-info');
+   if(pair&&info){if(!label){label=document.createElement('div');label.className='product-brand';info.prepend(label)}label.textContent=pair.brand;}
  }
+ if(dest&&label)card.toggleAttribute('data-mh-listing-order',!!label.textContent.trim());
  if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
  const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
  if(model===full)continue;
