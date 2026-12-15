@@ -5919,3 +5919,130 @@ function productLink(candidate,id){
  window[key]={version:'1.0',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
+
+/* MAGMA checkout payment information — desktop/mobile signature theme v1.0.
+ * Presentation only: native payment choice, billing edit, notes and submit remain intact.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaPaymentThemeV1',id='magma-payment-theme-v1';
+ if(window[key])return;
+ const scope='.ec-store.ec-store__checkout-page',prefix='data-magma-pay-theme-';
+ const action='button,a,[role="button"],[role="link"],.form-control__button';
+ const radios='input[type="radio"],[role="radio"]';
+ const clean=e=>(e?.textContent||'').replace(/\s+/g,' ').trim();
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]');
+ const leaves=(root,rx)=>Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6,div,span,p,label,legend')).filter(e=>visible(e)&&rx.test(clean(e))&&!Array.from(e.children).some(c=>rx.test(clean(c))));
+ const controls=root=>Array.from(root.querySelectorAll(radios)).filter(e=>!e.matches('[role="radio"]')||!e.querySelector('input[type="radio"]')).filter(e=>!e.closest('[hidden],[aria-hidden="true"]'));
+ let marks=new Map(),frame=0;
+ function render(){
+  frame=0;const next=new Map();
+  function mark(e,k){
+   if(!e)return;
+   const a=prefix+k;
+   if(!next.has(e))next.set(e,new Set());
+   next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');
+  }
+  for(const root of document.querySelectorAll(scope)){
+   const cart=root.querySelector('.ec-cart')||root;
+   const actions=Array.from(cart.querySelectorAll(action)).filter(e=>visible(e)&&!e.querySelector(action));
+   const pay=actions.find(e=>/^go to payment$/i.test(clean(e)));
+   if(!pay)continue;
+   const headings=leaves(cart,/^payment information$/i).filter(e=>!e.closest('.ec-cart-step--empty,'+action));
+   const heading=headings.find(e=>e.compareDocumentPosition(pay)&Node.DOCUMENT_POSITION_FOLLOWING);
+   if(!heading)continue;
+   mark(heading,'heading');mark(pay,'submit');
+   let section=heading.closest('.ec-cart-step:not(.ec-cart-step--empty)');
+   if(!section||!section.contains(pay)){
+    section=heading.parentElement;
+    while(section&&section!==cart&&!section.contains(pay))section=section.parentElement;
+   }
+   if(!section)section=cart;
+   const between=e=>!!(heading.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(e.compareDocumentPosition(pay)&Node.DOCUMENT_POSITION_FOLLOWING)&&!e.contains(pay)&&!e.contains(heading);
+   // Style only the actual payment method choices, not billing address controls.
+   for(const radio of controls(section)){
+    let row=radio.closest('.ec-radiogroup__item,.ec-radio-group__item,.ec-radiogroup__option,.ec-radio-group__option,.form-control--radio,label,[role="radio"]')||radio.parentElement;
+    if(!row||!section.contains(row)||controls(row).length!==1)row=radio.parentElement;
+    if(!row||!between(row))continue;
+    for(let p=row.parentElement,n=0;p&&p!==section&&n<5;p=p.parentElement,n++){
+     if(!between(p)||controls(p).length!==1||p.querySelector(action+',iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])')||/billing address|special requests|order note/i.test(clean(p)))break;
+     row=p;
+    }
+    if(!/debit|credit card|paypal|payment|bank transfer/i.test(clean(row)))continue;
+    mark(row,'option');mark(radio,'radio');
+   }
+   function summary(link,kind,rx,stop){
+    mark(link,kind+'-edit');
+    for(let e=link.parentElement,n=0;e&&e!==cart&&n<6;e=e.parentElement,n++){
+     const t=clean(e).replace(rx,'').trim();
+     if(e.contains(heading)||e.contains(pay)||e.querySelector('input,select,textarea,iframe')||t.length>420||stop.test(t)||Array.from(e.querySelectorAll(action)).some(a=>a!==link&&!a.contains(link)&&!link.contains(a)))break;
+     if(t.length>7){mark(e,kind);break;}
+    }
+   }
+   for(const link of actions){
+    const text=clean(link);
+    if(/^change address$/i.test(text)&&link.compareDocumentPosition(heading)&Node.DOCUMENT_POSITION_FOLLOWING)
+     summary(link,'delivery',/change address/i,/change method|change email|billing address/i);
+    else if(/^change method$/i.test(text)&&link.compareDocumentPosition(heading)&Node.DOCUMENT_POSITION_FOLLOWING)
+     summary(link,'shipping',/change method/i,/change address|change email|billing address/i);
+    else if(/^use other address$/i.test(text)&&between(link))
+     summary(link,'billing',/use other address/i,/special requests|order note|debit\s*\/?\s*credit card/i);
+   }
+   for(const e of leaves(section,/^billing address is the same as shipping$/i))if(between(e))mark(e,'billing-heading');
+   for(const e of leaves(section,/^any special requests on your order\??$/i))if(between(e))mark(e,'note-heading');
+   const notes=Array.from(section.querySelectorAll('textarea')).filter(e=>visible(e)&&between(e));
+   for(const field of notes){
+    const fieldCell=field.closest('.ec-form__cell,.form-control')||field.parentElement;
+    const label=clean(fieldCell),placeholder=field.getAttribute('placeholder')||'';
+    if(!/special requests|order note|leave us a note/i.test(label+' '+placeholder)&&notes.length!==1)continue;
+    mark(field,'note');
+   }
+  }
+  for(const [e,attrs] of marks)for(const a of attrs)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  marks=next;
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+ function start(){
+  if(!document.getElementById(id)){
+   const style=document.createElement('style');style.id=id;
+   const base='html'+'#ecwid_html'.repeat(66)+' body#ecwid_body '+scope+' ';
+   const sel=k=>base+'['+prefix+k+']';
+   const rule=(k,body)=>sel(k)+'{'+body+'}';
+   const option=sel('option'),note=sel('note'),submit=sel('submit');
+   const checked=[option+':has(input[type="radio"]:checked)',option+'[aria-checked="true"]',option+':has([role="radio"][aria-checked="true"])'];
+   const customRadio=' :is(.form-control__radio-view,.form-control__radio-icon)';
+   const cards=['delivery','shipping','billing'];
+   const links=cards.map(k=>sel(k+'-edit'));
+   const enabled=':not(:disabled):not([aria-disabled="true"]):not(.form-control--disabled *):not(.form-control--loading *)';
+   const cardBody='box-sizing:border-box!important;min-width:0!important;max-width:100%!important;background:#17161b!important;border:1px solid #403943!important;border-radius:10px!important;padding:13px 15px!important;margin:0 0 10px!important;font:400 13px/1.55 Sora,Arial,sans-serif!important;color:#f6f4f1!important;overflow-wrap:anywhere!important;';
+   style.textContent=
+    rule('heading','font:700 19px/1.35 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 12px!important;')
+    +cards.map(k=>rule(k,cardBody)).join('')
+    +links.join(',')+'{color:#ff7796!important;font:500 12px/1.45 Sora,Arial,sans-serif!important;text-decoration:none!important;transition:color 200ms ease!important;}'
+    +links.map(x=>x+':focus-visible').join(',')+'{outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +rule('billing-heading','font:600 14px/1.45 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 5px!important;')
+    +rule('option','box-sizing:border-box!important;min-width:0!important;max-width:100%!important;background:#17161b!important;border:1px solid #403943!important;border-radius:9px!important;margin:0 0 12px!important;padding:13px 15px!important;color:#f6f4f1!important;font-family:Sora,Arial,sans-serif!important;box-shadow:none!important;transition:background-color 200ms ease,border-color 200ms ease!important;')
+    +checked.join(',')+'{background:#251a22!important;border-color:#ff1044!important;box-shadow:none!important;}'
+    +rule('radio','accent-color:#ff1044!important;')
+    +option+customRadio+'{border-color:#857d89!important;color:#857d89!important;}'
+    +checked.map(x=>x+customRadio).join(',')+'{border-color:#ff1044!important;color:#ff1044!important;}'
+    +checked.map(x=>x+' .form-control__radio-view::after').join(',')+'{border-color:#ff1044!important;}'
+    +option+':has(input[type="radio"]:focus-visible),'+option+':has([role="radio"]:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +rule('note-heading','font:600 14px/1.45 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 7px!important;')
+    +rule('note','box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-height:88px!important;background:#17161b!important;color:#f6f4f1!important;border:1px solid #403943!important;border-radius:9px!important;padding:11px 12px!important;font:400 13px/1.5 Sora,Arial,sans-serif!important;resize:vertical!important;transition:border-color 200ms ease!important;')
+    +note+'::placeholder{color:#a9a3ae!important;opacity:1!important;}'
+    +note+':focus{border-color:#ff1044!important;outline:2px solid #ff7796!important;outline-offset:1px!important;}'
+    +submit+enabled+'{background:#ff1044!important;border-color:#ff1044!important;color:#fff!important;border-radius:9px!important;min-height:46px!important;transition:background-color 200ms ease,border-color 200ms ease!important;}'
+    +submit+enabled+' .form-control__button-text{color:#fff!important;}'
+    +'@media(hover:hover) and (pointer:fine){'+option+':hover{border-color:#ad4561!important;}'+checked.map(x=>x+':hover').join(',')+'{border-color:#ff1044!important;}'+links.map(x=>x+':hover').join(',')+'{color:#ff1044!important;}'+submit+enabled+':hover{background:#e50e3d!important;border-color:#e50e3d!important;}}'
+    +submit+enabled+':active{background:#cf0b36!important;border-color:#cf0b36!important;}'
+    +'@media(max-width:767px){'+rule('heading','font-size:16px!important;')+cards.map(k=>rule(k,'padding:11px 12px!important;margin-bottom:9px!important;')).join('')+rule('option','padding:11px 12px!important;')+rule('note','font-size:16px!important;min-height:84px!important;')+'}'
+    +'@media(prefers-reduced-motion:reduce){'+[option,note,submit,...links].join(',')+'{transition:none!important;}}';
+   document.head.appendChild(style);
+  }
+  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-checked','aria-hidden','hidden']});
+  window.addEventListener('pageshow',schedule);schedule();
+ }
+ window[key]={version:'1.0',diagnostics:()=>Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
