@@ -8496,3 +8496,219 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  }`;
  (document.head||document.documentElement).appendChild(style);
 })();
+
+// MAGMA live desktop. The signed-in Ecwid profile is the only identity source.
+// Do not cache email, sign a guest in, or ever write the marketing control.
+;(()=>{
+  'use strict';
+  const u=new URL(location.href), q=u.searchParams;
+  if(u.origin!=='https://wix.ecwid.com'||parent!==top||parent===window||
+     !/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||q.get('compId')!=='TPASection_mhdutxbi'||
+     q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||window.__mhAccount49)return;
+  window.__mhAccount49=true;
+  const field='#ec-cart-email-input',step='.ec-cart-step--email.ec-cart-step--current';
+  let changed=false,owner=0,rev=0,attempt=0,api,bound=false,timer;
+  const sent=new WeakSet();
+  function note(){
+    if(!document.head||document.getElementById('mh49-opt-in'))return;
+    const css=document.createElement('style');css.id='mh49-opt-in';
+    css.textContent='.ec-cart__agreement .form-control:has(#form-control__checkbox-accept-marketing:not([required]):not([aria-required=true])) .form-control__inline-label::after{content:" (optional)";font-weight:400;white-space:nowrap;color:#c8c5cc}';
+    document.head.append(css);
+  }
+  function eligible(el){
+    return el&&el.isConnected&&el.closest(step)&&el.type==='email'&&!el.disabled&&!el.readOnly&&
+      !el.value.trim()&&!changed&&!sent.has(el)&&document.activeElement!==el&&el.getClientRects().length>0;
+  }
+  function sync(){
+    note();
+    const input=document.querySelector(field);
+    if(!input?.closest(step)||!api?.Customer?.get||!api?.Cart?.setCustomerEmail)return;
+    const ticket=++rev;
+    api.Customer.get(c=>{
+      if(ticket!==rev||!c||!(Number(c.id)>0)||typeof c.email!=='string'||!c.email.includes('@')||
+        (owner&&Number(c.id)!==owner)||!input.isConnected||changed)return;
+      if(input.value){
+        if(input.value.trim().toLowerCase()===c.email.trim().toLowerCase()){
+          const panel=input.closest('.ec-cart__email');
+          if(!panel)return;
+          for(const node of panel.querySelectorAll('div,p,span')){
+            if(!node.children.length&&/^enter your email address\. this address will be used to send you order status updates\.$/i.test(node.textContent.trim().replace(/\s+/g,' ')))
+              node.textContent='We’ll send order updates to this email.';
+          }
+        }
+        return;
+      }
+      if(!eligible(input))return;
+      sent.add(input);
+      owner=Number(c.id);
+      api.Cart.setCustomerEmail(c.email,afterRender,()=>{});
+    });
+  }
+  function afterRender(){
+    clearTimeout(timer);
+    timer=setTimeout(sync,180);
+  }
+  function bind(){
+    api=window.Ecwid;
+    if(api?.OnPageLoaded?.add&&api?.OnSetProfile?.add&&!bound){
+      bound=true;
+      api.OnSetProfile.add(c=>{
+        rev++;owner=Number(c?.id)||0;changed=!owner;
+        if(owner)afterRender();
+      });
+      api.OnPageLoaded.add(page=>{
+        rev++;
+        if(page.type==='CART')afterRender();
+        else changed=false;
+      });
+    }
+    if(!bound&&++attempt<60)setTimeout(bind,400);
+    afterRender();
+  }
+  document.addEventListener('input',e=>{if(e.target?.matches?.(field)&&e.isTrusted){changed=true;rev++}},true);
+  document.addEventListener('focusout',e=>{if(e.target?.matches?.(field))afterRender()},true);
+  window.addEventListener('pagehide',()=>{rev++;clearTimeout(timer)});
+  window.addEventListener('pageshow',afterRender);
+  bind();
+
+  // Only public, visible hookah model data is passed back to the homepage.
+  const emit=()=>{
+    if(!/\/Hookahs-c191486349(?:[/?#]|$)/i.test(location.href))return;
+    const items=[];
+    for(const row of document.querySelectorAll('.grid-product__wrap-inner')){
+      const link=row.querySelector('a.grid-product__title[href*="-p"]');
+      const brand=row.querySelector('.grid-product__subtitle')?.textContent.trim();
+      const image=row.querySelector('.grid-product__image img')?.src;
+      const priceText=row.querySelector('.grid-product__price')?.innerText.match(/\$[\d,]+\.\d\d/)?.[0];
+      if(link&&brand&&image&&priceText&&link.offsetWidth)items.push({url:link.href,brand,image,priceText,
+        name:link.textContent.trim(),inStock:!row.closest('.grid-product--out-of-stock')&&!/out of stock/i.test(row.innerText)});
+    }
+    if(items.length)parent.postMessage({type:'mh48:hookahs',items},'https://www.magmahookah.com');
+  };
+  addEventListener('message',e=>{
+    if(e.source===parent&&e.origin==='https://www.magmahookah.com'&&e.data?.type==='mh35:live'){
+      clearTimeout(emit.timer);emit.timer=setTimeout(emit,350);
+    }
+  });
+})();
+
+// MAGMA desktop homepage hearts. Use the actual Ecwid Favorite control for
+// the requested product inside a separate Ecwid ProductBrowser. Its native
+// session stays in the Ecwid origin. No checkout, login or local favorites list.
+;(()=>{
+  'use strict';
+  const u=new URL(location.href),q=u.searchParams,shop='https://www.magmahookah.com';
+  if(u.origin!=='https://wix.ecwid.com'||u.pathname!=='/wix/app/search'||parent!==top||
+     parent===window||q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||
+     q.get('compId')!=='comp-mi6mning'||window.__mhQuick49)return;
+  window.__mhQuick49=true;
+  let widget,request,ready=false,lastPage,busy,watchdog,lastStamp='',lastSelection=0;
+  const tell=(type,payload)=>parent.postMessage({type:'mh49:'+type,...payload},shop);
+  const api=()=>widget?.contentWindow?.Ecwid;
+  function finish(status,extra={}){
+    if(!request)return;
+    const {id,seq}=request;request=null;
+    clearTimeout(watchdog);clearTimeout(busy);
+    tell('result',{id,seq,status,...extra});
+  }
+  function dispose(){
+    ready=false;lastPage=null;lastStamp='';
+    if(widget){widget.remove();widget=null}
+  }
+  function run(){
+    if(!ready||!request||!api())return;
+    const r=request;
+    if(!r.opened){
+      r.opened=true;
+      if(!(lastPage?.type==='PRODUCT'&&String(lastPage.productId)===r.id)){
+        try{api().openPage('product',{id:Number(r.id)});}catch(_){finish('unavailable')}
+        return;
+      }
+    }
+    if(lastPage?.type!=='PRODUCT'||String(lastPage.productId)!==r.id)return;
+    const doc=widget.contentDocument;
+    const native=cls=>[...doc.querySelectorAll('.favorite-product .favorite-product__button-'+cls+' button')]
+      .find(b=>b.offsetWidth&&!b.disabled);
+    const add=native('add'),remove=native('saved');
+    if(!!add!==!!remove){
+      if(!!remove===r.save){
+        if(!r.first)r.first=Date.now();
+        if(Date.now()-r.first>=280){
+          const txt=doc.querySelector('.ec-footer .footer__link--favorites')?.textContent||'';
+          const count=txt.match(/\((\d+)\)/)?.[1];
+          finish('done',{saved:r.save,count:count==null?null:Number(count)});return;
+        }
+      }else if(!r.clicked){
+        r.clicked=true;
+        (r.save?add:remove).click();
+      }else r.first=0;
+    }
+    if(r===request){clearTimeout(busy);busy=setTimeout(run,110)}
+  }
+  function readCategory(){
+    if(!widget||lastPage?.type!=='CATEGORY'||String(lastPage.categoryId)!=='191486349')return;
+    const items=[];
+    for(const row of widget.contentDocument.querySelectorAll('.grid-product__wrap-inner')){
+      const link=row.querySelector('a.grid-product__title'),name=link?.textContent.trim();
+      const id=link?.href?.match(/(?:-p|\/p\/)(\d+)(?:\D|$)/)?.[1]||
+        row.closest('[data-product-id]')?.getAttribute('data-product-id');
+      const text=row.querySelector('.grid-product__price')?.innerText||'';
+      const priceText=text.match(/\$[\d,]+\.\d\d/)?.[0];
+      if(!name||!id||!priceText||!/^\d+$/.test(id))continue;
+      items.push({id,priceText,inStock:!row.closest('.grid-product--out-of-stock')&&!/out of stock/i.test(row.innerText)});
+    }
+    if(items.length>=4){
+      const stamp=JSON.stringify(items);
+      if(stamp!==lastStamp){lastStamp=stamp;tell('prices',{items})}
+    }
+  }
+  function boot(){
+    if(widget||!document.body)return;
+    const fr=document.createElement('iframe');
+    fr.tabIndex=-1;fr.title='Magma store card actions';
+    fr.setAttribute('aria-hidden','true');fr.inert=true;
+    fr.style.cssText='position:fixed;left:0;top:0;width:1050px;height:760px;opacity:0;pointer-events:none;z-index:-1;border:0';
+    document.body.appendChild(fr);
+    widget=fr;
+    const w=fr.contentWindow,d=fr.contentDocument;
+    const root=d.createElement('div');root.id='mh-home-catalog';d.body.append(root);
+    w.ecwid_script_defer=true;
+    w.ec={config:{navigation_scrolling:'DISABLED',baseUrl:shop+'/online-store'}};
+    w._xnext_initialization_scripts=[{widgetType:'ProductBrowser',id:root.id,
+      arg:['id='+root.id,'views=grid(1,60)','defaultCategoryId=191486349']}];
+    const script=d.createElement('script');
+    script.src='https://app.ecwid.com/script.js?126092259&data_platform=code';
+    script.onerror=()=>{if(fr===widget){finish('offline');dispose()}};
+    script.onload=()=>{
+      if(fr!==widget)return;
+      const ec=w.Ecwid;
+      if(!ec?.init){finish('unavailable');dispose();return}
+      const loaded=p=>{
+        if(fr!==widget)return;
+        lastPage=p;ready=true;
+        if(p.type==='CATEGORY'){readCategory();setTimeout(readCategory,550)}
+        if(request)run();
+      };
+      try{
+        if(ec.OnPageLoaded?.add){ec.OnPageLoaded.add(loaded);ec.init()}
+        else{ec.init();ec.OnPageLoaded.add(loaded)}
+      }catch(_){finish('unavailable');dispose()}
+    };
+    d.head.append(script);
+  }
+  addEventListener('message',event=>{
+    if(event.origin!==shop||event.source!==parent||!event.data)return;
+    const {type,id,seq,save}=event.data;
+    if(type==='mh49:hello'){tell('ready',{});return}
+    if(type==='mh49:prepare'){boot();return}
+    if(type==='mh49:away'){if(!request)dispose();return}
+    if(type!=='mh49:favorite'||!Number.isSafeInteger(seq)||seq<=lastSelection||
+       typeof id!=='string'||!/^\d{6,13}$/.test(id)||typeof save!=='boolean')return;
+    lastSelection=seq;
+    if(request){tell('result',{id,seq,status:'busy'});return}
+    request={id,seq,save};
+    watchdog=setTimeout(()=>{finish('timeout');dispose()},18500);
+    try{boot();run()}catch(_){finish('unavailable');dispose()}
+  });
+  tell('ready',{});
+})();
