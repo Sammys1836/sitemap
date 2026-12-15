@@ -3931,6 +3931,9 @@ function productLink(candidate,id){
  h+' > .magma-stage21-display{display:none!important;}'+
  h+'::before{content:attr(data-mh-primary)!important;content:attr(data-mh-primary) / ""!important;display:block!important;font:700 15px/1.3 Sora,Arial,sans-serif!important;color:#f6f4f1!important;-webkit-text-fill-color:#f6f4f1!important;margin:0 0 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
  h+'::after{content:attr(data-mh-secondary)!important;content:attr(data-mh-secondary) / ""!important;display:block!important;font:600 12px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;-webkit-text-fill-color:#bfb9c4!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
+ h+'[data-mh-hookah-card]{display:flex!important;flex-direction:column!important;align-items:stretch!important;}'+
+ h+'[data-mh-hookah-card]::after{order:-1!important;margin:0 0 3px!important;}'+
+ h+'[data-mh-hookah-card]::before{margin:0!important;}'+
  q+' .grid-product__subtitle['+dupAttr+']{display:none!important;margin:0!important;padding:0!important;min-height:0!important;}'+
  '@media(max-width:767px){'+h+'::before{font-size:13px!important;}'+h+'::after{font-size:12px!important;}}';
  const interactive='a,button,input,select,textarea,[role="button"],[role="link"]';
@@ -3951,12 +3954,14 @@ function productLink(candidate,id){
        if(pair){parsed={brand:pair.brand,flavor:pair.model,redundant:[label]};break;}
      }
      if(!parsed)continue;
-     const first=window.__mhOrderV4(parsed.brand,parsed.flavor,!!parse(full,labels),card);
+     const isShisha=!!parse(full,labels);
+     const first=window.__mhOrderV4(parsed.brand,parsed.flavor,isShisha,card);
+     title.toggleAttribute('data-mh-hookah-card',first&&!isShisha);
      nextTitles.add(title);put(title,brandAttr,parsed.brand);put(title,flavorAttr,parsed.flavor);
      put(title,'data-mh-primary',first?parsed.flavor:parsed.brand);put(title,'data-mh-secondary',first?parsed.brand:parsed.flavor);
      for(const sub of subs)if(parsed.redundant.some(s=>equal(s,sub.textContent))){nextSubtitles.add(sub);put(sub,dupAttr,'');}
    }
-   for(const e of titles)if(!nextTitles.has(e)){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
+   for(const e of titles)if(!nextTitles.has(e)){e.removeAttribute('data-mh-hookah-card');e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
    for(const e of subtitles)if(!nextSubtitles.has(e))e.removeAttribute(dupAttr);
    titles.clear();subtitles.clear();for(const e of nextTitles)titles.add(e);for(const e of nextSubtitles)subtitles.add(e);
  }
@@ -8464,7 +8469,7 @@ function attach(){
  if(dest&&label){
  const brand=label.textContent.trim(),name=dest.textContent.trim();
  const shisha=/\b\d+\s*g\b/i.test(name)&&/shisha|tobacco|sarma|tangiers|darkside|al fakher|adalya|starway|musthave|element|fumari/i.test(brand);
- card.toggleAttribute('data-mh-model-first',mhModelFirst(brand,modelOnly(name,brand),shisha,card));
+ card.toggleAttribute('data-mh-model-first',shisha);
  }
  if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
  const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
