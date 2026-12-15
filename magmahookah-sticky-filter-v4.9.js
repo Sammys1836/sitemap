@@ -5754,7 +5754,7 @@ function productLink(candidate,id){
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA empty shopping cart — desktop Browse Store hover v1.0. */
+/* MAGMA empty shopping cart — Browse Store hover and touch feedback v1.1. */
 (function () {
   'use strict';
   const id='magma-empty-cart-browse-hover-v1';
@@ -5762,13 +5762,12 @@ function productLink(candidate,id){
   window.__magmaEmptyCartBrowseHoverV1=true;
   const scope='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page)';
   const attr='data-magma-empty-cart-browse';
-  const desktop=matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)');
   let frame=0;
   const marked=new Set();
   function render(){
     frame=0;
     const next=new Set();
-    if(desktop.matches){
+    {
       for(const root of document.querySelectorAll(scope)){
         for(const el of root.querySelectorAll('button,a,[role="button"],.form-control__button')){
           if(el.closest('.ec-footer')||el.matches(':disabled,[aria-disabled="true"]'))continue;
@@ -5789,15 +5788,17 @@ function productLink(candidate,id){
       const style=document.createElement('style');style.id=id;
       const target='html'+'#ecwid_html'.repeat(64)+' body#ecwid_body '+scope+' ['+attr+']';
       const hover=target+':hover:not(:disabled):not([aria-disabled="true"])';
-      style.textContent='@media(min-width:768px) and (hover:hover) and (pointer:fine){'
-        +target+'{transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease!important;}'
-        +hover+'{background-color:#ff1044!important;border-color:#ff1044!important;color:#fff!important;cursor:pointer;}'
-        +hover+' .form-control__button-text{color:#fff!important;}'
-        +'@media(prefers-reduced-motion:reduce){'+target+'{transition:none!important;}}}';
+      const active=target+':active:not(:disabled):not([aria-disabled="true"])';
+      const red='{background-color:#ff1044!important;border-color:#ff1044!important;color:#fff!important;}';
+      const white=' .form-control__button-text{color:#fff!important;}';
+      style.textContent=target+'{transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease!important;}'
+        +'@media(hover:hover) and (pointer:fine){'+hover+red+hover+white+hover+'{cursor:pointer;}}'
+        +active+red+active+white
+        +'@media(hover:none),(pointer:coarse){'+active+'{transition-duration:60ms!important;}}'
+        +'@media(prefers-reduced-motion:reduce){'+target+','+active+'{transition:none!important;}}';
       document.head.appendChild(style);
     }
     new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-disabled','disabled']});
-    if(desktop.addEventListener)desktop.addEventListener('change',schedule);else desktop.addListener(schedule);
     window.addEventListener('pageshow',schedule);schedule();
   }
   if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
