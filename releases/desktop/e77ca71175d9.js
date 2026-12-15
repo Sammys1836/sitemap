@@ -40,7 +40,7 @@ function attach(){
  if(dest&&label){
  const brand=label.textContent.trim(),name=dest.textContent.trim();
  const shisha=/\b\d+\s*g\b/i.test(name)&&/shisha|tobacco|sarma|tangiers|darkside|al fakher|adalya|starway|musthave|element|fumari/i.test(brand);
- card.toggleAttribute('data-mh-model-first',mhModelFirst(brand,modelOnly(name,brand),shisha,card));
+ card.toggleAttribute('data-mh-model-first',shisha);
  }
  if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
  const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
