@@ -1,3 +1,49 @@
+;(()=>{
+if(window.__mhModelFirstHome)return;
+window.__mhModelFirstHome=true;
+function modelOnly(name,brand){
+ const label=brand.trim().replace(/^brand:\s*/i,'').replace(/\s+/g,' ');
+ if(!label)return name;
+ const prefixes=[label];
+ if(/ hookah$/i.test(label))prefixes.push(label.slice(0,-7));
+ for(const prefix of prefixes){
+   if(!prefix||name.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase())continue;
+   const rest=name.slice(prefix.length);
+   if(!/^(?:\s|[-–—])/.test(rest))continue;
+   const model=rest.replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+   if(model&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(model))return model;
+ }
+ return name;
+}
+const seen=new WeakSet();
+function attach(){
+ for(const host of document.querySelectorAll('magma-shopping')){
+ const root=host.shadowRoot;if(!root||seen.has(root))continue;
+ seen.add(root);
+ const style=document.createElement('style');
+ style.textContent=`
+ .site-shell :is(.product-card,.hookah-card) .product-name .mh-repeated-brand{display:none!important}
+ .site-shell :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
+ .site-shell :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
+ `;
+ function render(){
+ if(!style.isConnected)root.append(style);
+ for(const card of root.querySelectorAll('.product-card,.hookah-card')){
+ const label=card.querySelector('.product-brand'),dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
+ if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
+ const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
+ if(model===full)continue;
+ if(!dest.hasAttribute('aria-label'))dest.setAttribute('aria-label',full);
+ const original=dest.firstChild,span=document.createElement('span');
+ span.className='mh-repeated-brand';
+ const rest=original.splitText(original.data.lastIndexOf(model));span.append(original);dest.insertBefore(span,rest);
+ }
+ }
+ new MutationObserver(render).observe(root,{childList:true,subtree:true,characterData:true});render();
+ }
+}
+customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(attach).observe(document.documentElement,{childList:true,subtree:true});attach()});
+})();
 /* MAGMAHookah · live desktop header and Premium homepage. Native Wix navigation and Ecwid data. */
 ;(() => {
 'use strict';
