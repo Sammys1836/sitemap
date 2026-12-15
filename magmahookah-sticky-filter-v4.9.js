@@ -8478,3 +8478,21 @@ function attach(){
 }
 customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(attach).observe(document.documentElement,{childList:true,subtree:true});attach()});
 })();
+
+/* One focus edge on text fields. Preserve system focus in forced colors. */
+;(()=>{
+ const id='mh-single-field-focus';
+ if(document.getElementById(id))return;
+ const style=document.createElement('style');style.id=id;
+ const root='html'+'#ecwid_html'.repeat(120)+' body#ecwid_body .ec-store';
+ const field=':is(input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="tel"],input[type="password"],input[type="number"],input[type="url"],textarea,select)';
+ const edge='outline:none!important;outline-offset:0!important;border-color:#ff1044!important;box-shadow:inset 0 0 0 1px #ff1044!important';
+ style.textContent=`@media (forced-colors:none){
+ ${root} ${field}:focus,
+ ${root} .form-control--select:has(${field}:focus){${edge}}
+ ${root} .form-control--select ${field}:focus{outline:none!important;box-shadow:none!important;border-color:transparent!important}
+ ${root} :is(.form-control:not(.form-control--select),.ec-filters__search-block,.ec-text-field):has(${field}:focus){outline:none!important}
+ ${root} :has(> :is([data-magma-mobile-phrase-input],[data-magma-desktop-phrase-input],input[name="keyword"],input[name="keywords"]):focus){outline:none!important}
+ }`;
+ (document.head||document.documentElement).appendChild(style);
+})();
