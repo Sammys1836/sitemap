@@ -9,11 +9,11 @@
  window.ec.order=window.ec.order||{};
  window.ec.order.extraFields=window.ec.order.extraFields||{};
  window.ec.order.extraFields.magma_address_unit_confirmation={
-  title:'Apartment / Suite / Unit Confirmation',
-  subtitle:'Check that your delivery address includes your unit number, if applicable.',
+  title:'Apartment / Suite / Unit',
+  subtitle:'Confirm your unit number, if applicable.',
   type:'radio_buttons',required:true,checkoutDisplaySection:'shipping_address',
   orderDetailsDisplaySection:'shipping_info',
-  options:[{title:'I entered my apartment, suite or unit number'},{title:'No apartment, suite or unit applies'}]
+  options:[{title:'Unit Number Entered'},{title:'No Unit Number'}]
  };
 })();
 
@@ -6460,5 +6460,210 @@ function productLink(candidate,id){
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
  window[key]={version:'1.4',diagnostics:()=>({sorted:orders.size,backLinks:nav.size,marks:Array.from(marks.values()).reduce((o,as)=>{for(const a of as)o[a]=(o[a]||0)+1;return o;},{})})};
+ if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
+/* MAGMA checkout V1.5 — verified native fields, compact rate/payment cards.
+ * Presentation only; never move native form nodes, replay clicks, change
+ * selected rates, address values, required validation or payment behavior.
+ */
+(function(){
+ 'use strict';
+ const key='__magmaCheckoutV15',id='magma-checkout-v15';
+ if(window[key])return;
+ const scope='.ec-store.ec-store__checkout-page .ec-cart',q='data-magma-v15-';
+ const clean=e=>(e?.textContent||'').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g,' ').trim();
+ const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden="true"]')&&getComputedStyle(e).visibility!=='hidden';
+ const radio='input[type="radio"],[role="radio"]';
+ const controls='input,textarea,select,button,a,[role="button"],[role="link"],iframe';
+ const rowSelector='[data-magma-ship-theme-row]';
+ const unitTitle=/^apartment\s*\/\s*suite\s*\/\s*unit(?: confirmation)?\s*\*?$/i;
+ const unitOption=/^(?:unit number entered|no unit number|i entered my apartment, suite or unit number|no apartment, suite or unit applies)$/i;
+ const debit=/^debit\s*\/\s*credit\s+card$/i;
+ const rateName=/^(?:UPS|USPS|FedEx|DHL|Canada Post|Royal Mail)\b(?!.*(?:estimated|arrival|delivery on|\$)).{1,70}$/i;
+ const amounts=t=>Array.from(new Set(Array.from(t.matchAll(/\$\s*([\d,]+(?:\.\d{2})?)(?![\d.])/g),m=>Number(m[1].replace(/,/g,''))))).filter(Number.isFinite);
+ const branch=(root,e)=>{while(e&&e.parentElement!==root)e=e.parentElement;return e;};
+ function common(items,stop){let e=items[0]?.parentElement;while(e&&e!==stop&&!items.every(x=>e.contains(x)))e=e.parentElement;return e&&e!==stop?e:null;}
+ function leaves(root,rx){return Array.from(root.querySelectorAll('div,span,p,label,legend,strong,b,h2,h3,h4,h5,h6')).filter(e=>visible(e)&&rx.test(clean(e))&&!Array.from(e.children).some(c=>rx.test(clean(c))));}
+ function neutral(e){return e.matches('div,section')&&!e.hasAttribute('role')&&!e.hasAttribute('aria-label')&&!e.hasAttribute('aria-labelledby')&&!e.matches('.ec-cart-step,.ec-cart-step__wrap')&&!e.querySelector('iframe');}
+ function decoration(e){return !clean(e)&&!e.querySelector(controls+',svg,img')&&!e.matches(controls+',svg,img');}
+ let marks=new Map(),styles=new Map(),frame=0,report={};
+ function render(){
+  frame=0;const next=new Map(),nextStyles=new Map();report={unitPlacement:false,rates:0,sorted:0,payment:0,addresses:0};
+  function mark(e,k){if(!e)return;const a=q+k;if(!next.has(e))next.set(e,new Set());next.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
+  function prop(e,k,v){if(!nextStyles.has(e))nextStyles.set(e,new Map());nextStyles.get(e).set(k,v);if(!styles.has(e))styles.set(e,new Map());if(!styles.get(e).has(k))styles.get(e).set(k,[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)]);if(e.style.getPropertyValue(k)!==v)e.style.setProperty(k,v);}
+  for(const cart of document.querySelectorAll(scope)){
+   if(!visible(cart))continue;
+   // Locate the real required extra field and its two native radio options.
+   const unitHeading=leaves(cart,unitTitle).find(e=>!e.closest('.ec-cart-item'));
+   if(unitHeading){
+    let unit=null;
+    for(let e=unitHeading.parentElement,n=0;e&&e!==cart&&n<8;e=e.parentElement,n++){
+     if(e.querySelector('input:not([type="radio"]):not([type="hidden"]),textarea,select,iframe,button'))break;
+     const radios=Array.from(e.querySelectorAll('input[type="radio"]'));
+     if(radios.length===2&&leaves(e,unitOption).length>=2){unit=e;break;}
+    }
+    if(unit){
+     mark(unit,'unit');mark(unitHeading,'unit-heading');
+     for(const e of leaves(unit,/^(?:confirm your unit number, if applicable\.|check that your delivery address includes your unit number, if applicable\.)$/i))mark(e,'unit-help');
+     for(const e of leaves(unit,unitOption))mark(e,'unit-label');
+     const apt=Array.from(cart.querySelectorAll('input[type="text"],input:not([type])')).find(e=>visible(e)&&(/address-line2/i.test(e.autocomplete||'')||/^(?:address.?line.?2|street2|address2)$/i.test(e.name||'')||/^(?:apartment|apt\.?|suite|unit|address line 2)\b/i.test(e.getAttribute('placeholder')||'')||e.hasAttribute('data-magma-cs14-line-two')));
+     if(apt){
+      mark(apt,'apt');
+      if((apt.getAttribute('placeholder')||'').length>25&&!apt.value)mark(apt,'apt-placeholder');
+      let field=apt.closest('.ec-form__cell')||apt.closest('.form-control')||apt.parentElement;
+      if(field&&!field.contains(unit)){
+       const host=common([field,unit],cart);
+       // Flatten only anonymous layout wrappers along the two paths. This
+       // preserves every native field, its validation, and event handlers.
+       if(host&&!host.querySelector('iframe')&&!host.matches('label,fieldset,table')&&host.querySelectorAll('input[type="radio"]').length===2){
+        const flatten=new Set();let valid=true;
+        for(const item of [field,unit])for(let p=item.parentElement;p&&p!==host;p=p.parentElement){if(!neutral(p)){valid=false;break;}flatten.add(p);}
+        const layout=[];
+        function walk(p){for(const c of p.children){if(flatten.has(c))walk(c);else if(visible(c)||c===field||c===unit)layout.push(c);}}
+        if(valid){walk(host);if(layout.includes(field)&&layout.includes(unit)&&layout.length<=24&&layout.length>=2){
+         mark(host,'unit-layout');for(const e of flatten)mark(e,'unit-contents');
+         const ordered=layout.filter(e=>e!==unit);ordered.splice(ordered.indexOf(field)+1,0,unit);
+         ordered.forEach((e,i)=>{mark(e,'unit-branch');prop(e,'--magma-unit-order',String(i));});
+         report.unitPlacement=true;
+        }}
+       }
+      }
+     }
+    }
+   }
+   // Independent wrapper cleanup, even if price sorting cannot be verified.
+   const rows=Array.from(cart.querySelectorAll(rowSelector)).filter(visible).filter(e=>!e.querySelector(rowSelector));
+   report.rates=rows.length;
+   const prices=new Map();
+   for(const row of rows){
+    mark(row,'rate');
+    const title=leaves(row,rateName).find(e=>!e.querySelector('input,button,a,svg'));
+    if(title){mark(title,'rate-name');if(/^USPS Priority Mail Express$/i.test(clean(title)))mark(title,'long-rate');
+     for(let e=title.parentElement,n=0;e&&e!==row&&n<5;e=e.parentElement,n++){
+      if(e.querySelector(radio)||amounts(clean(e)).length)break;mark(e,'rate-text-wrap');
+     }
+    }
+    const a=amounts(clean(row));
+    if(a.length===1)prices.set(row,a[0]);
+    else if(!a.length&&/\bfree\b/i.test(clean(row)))prices.set(row,0);
+    for(const e of leaves(row,/^\$\s*[\d,]+(?:\.\d{2})?$/))mark(e,'rate-price');
+    for(const e of row.querySelectorAll('[data-magma-finish-inner-choice]'))mark(e,'rate-inner');
+   }
+   if(rows.length>1){
+    const group=common(rows,cart);
+    if(group&&!group.querySelector('iframe')){
+     const branches=rows.map(e=>branch(group,e));
+     const unique=new Set(branches);
+     if(unique.size===rows.length&&branches.every(Boolean)){
+      const extra=Array.from(group.children).filter(e=>!unique.has(e)&&visible(e));
+      const safe=extra.every(decoration)&&branches.every(e=>!e.querySelector('textarea,select,input:not([type="radio"]):not([type="hidden"])'));
+      if(safe){
+       mark(group,'rate-group');for(const e of extra)mark(e,'rate-decoration');
+       for(const b of branches)if(!rows.includes(b))mark(b,'rate-branch');
+       // Accept spacer nodes and duplicate price markup; sort only when each
+       // visible rate has one unambiguous amount. Keep native selection intact.
+       if(prices.size===rows.length){
+        mark(group,'rate-sort');
+        rows.map((row,i)=>({b:branches[i],p:prices.get(row),i})).sort((a,b)=>a.p-b.p||a.i-b.i).forEach((v,i)=>{mark(v.b,'rate-order');prop(v.b,'--magma-v15-order',String(i));});
+        report.sorted=rows.length;
+       }
+       for(let e=group.parentElement,n=0;e&&e!==cart&&n<4;e=e.parentElement,n++){
+        if(clean(e)!==clean(group)||e.querySelector('button,a,iframe,textarea,select'))break;mark(e,'rate-group-shell');
+       }
+      }
+     }
+    }
+   }
+   // Capitalize the displayed address card itself AND its actual text
+   // children, which can have native text-transform:none overrides.
+   for(const link of cart.querySelectorAll('a,button,[role="button"],[role="link"]')){
+    if(!visible(link)||!/^change address$/i.test(clean(link)))continue;
+    for(let e=link.parentElement,n=0;e&&e!==cart&&n<6;e=e.parentElement,n++){
+     const t=clean(e).replace(/change address/i,'').trim();
+     if(e.querySelector('input,textarea,select,iframe')||t.length>420||/change (?:method|email)|payment information|shipping method/i.test(t)||Array.from(e.querySelectorAll('a,button,[role="button"],[role="link"]')).some(a=>a!==link&&!a.contains(link)&&!link.contains(a)))break;
+     if(t.length>8){mark(e,'address');report.addresses++;break;}
+    }
+    mark(link,'edit-address');
+   }
+   for(const e of cart.querySelectorAll('[data-magma-pay-theme-delivery],[data-magma-ship-theme-address],[data-magma-pay-theme-billing]'))mark(e,'address');
+   const h=leaves(cart,/^payment information$/i).find(e=>!e.closest('.ec-cart-step--empty'));
+   if(h)mark(h,'payment-heading');
+   for(const row of cart.querySelectorAll('[data-magma-pay-theme-option]')){
+    if(!visible(row)||!debit.test(clean(row)))continue;
+    const input=row.querySelector('input[type="radio"]'),role=row.matches('[role="radio"]')?row:row.querySelector('[role="radio"]');
+    if(!input&&!role)continue;
+    report.payment++;mark(row,'payment');
+    // Compact every actual choice wrapper, including empty layout wrappers.
+    for(const e of row.querySelectorAll('div,span,label,section')){
+     if(e.matches('[class*="radio-view"],[class*="radio-icon"],[class*="radio__view"],[class*="radio__icon"]')||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))continue;
+     if(debit.test(clean(e))||e.contains(input)||e.contains(role))mark(e,'payment-inner');
+    }
+    const label=leaves(row,debit).find(e=>!e.querySelector('input,svg,[role="radio"]'));
+    if(label)mark(label,'payment-label');
+    for(let e=row.parentElement,n=0;e&&e!==cart&&n<5;e=e.parentElement,n++){
+     if(!debit.test(clean(e))||e.querySelector('iframe,textarea,select,input:not([type="radio"]):not([type="hidden"])'))break;mark(e,'payment-shell');
+    }
+   }
+  }
+  for(const [e,old] of styles)for(const [k,[v,p]] of old)if(!nextStyles.get(e)?.has(k)){if(v)e.style.setProperty(k,v,p);else e.style.removeProperty(k);old.delete(k);}
+  for(const [e,old] of styles)if(!old.size)styles.delete(e);
+  for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  marks=next;
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+ function start(){
+  if(!document.getElementById(id)){
+   const style=document.createElement('style');style.id=id;
+   const base='html'+'#ecwid_html'.repeat(78)+' body#ecwid_body '+scope+' ';
+   const sel=k=>base+'['+q+k+']',rule=(k,b)=>sel(k)+'{'+b+'}';
+   const pay=sel('payment'),inner=sel('payment-inner'),shell=sel('payment-shell'),rate=sel('rate'),group=sel('rate-group');
+   const flat='background-image:none!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;text-shadow:none!important;';
+   const transparent='border:0!important;outline:0!important;background:transparent!important;'+flat;
+   const compact='box-sizing:border-box!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;'+flat;
+   const checked=[pay+':has(input[type="radio"]:checked)',pay+'[aria-checked="true"]',pay+':has([role="radio"][aria-checked="true"])'];
+   style.textContent=
+    rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:10px 12px!important;margin:0 0 8px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;')
+    +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 3px!important;')
+    +rule('unit-help','font:400 11px/1.45 Sora,Arial,sans-serif!important;color:#bfb9c4!important;margin:0 0 5px!important;')
+    +rule('unit-label','font:400 12px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;')
+    +sel('unit')+' input[type="radio"]{accent-color:#ff1044!important;}'
+    +sel('unit')+' :is(label,.form-control--radio){font:400 12px/1.4 Sora,Arial,sans-serif!important;margin-block:3px!important;min-height:24px!important;}'
+    +rule('unit-layout','display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;')
+    +rule('unit-contents','display:contents!important;')
+    +rule('unit-branch','order:var(--magma-unit-order,0)!important;min-width:0!important;')
+    +sel('apt-placeholder')+'::placeholder{font-size:13px!important;}'
+    +rule('rate-group',transparent+'padding:0!important;margin-inline:0!important;')
+    +rule('rate-group-shell',transparent+'padding:0!important;')
+    +[group,sel('rate-group-shell')].flatMap(x=>[x+'::before',x+'::after']).join(',')+'{border:0!important;box-shadow:none!important;background:transparent!important;content:none!important;}'
+    +rule('rate-decoration','display:none!important;')
+    +rule('rate-branch',transparent+'padding:0!important;margin:0!important;min-width:0!important;')
+    +rule('rate-sort','display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;')
+    +rule('rate-order','order:var(--magma-v15-order,0)!important;margin-block:0!important;min-width:0!important;')
+    +rule('rate','box-sizing:border-box!important;padding:10px 12px!important;min-width:0!important;min-height:48px!important;'+flat)
+    +rule('rate-inner','padding-block:0!important;min-height:0!important;height:auto!important;'+flat)
+    +rule('rate-name','font:600 14px/1.35 Sora,Arial,sans-serif!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important;')
+    +sel('rate-name')+' br{display:none!important;}'
+    +rule('rate-text-wrap','min-width:0!important;')
+    +rule('rate-price','white-space:nowrap!important;font-variant-numeric:tabular-nums!important;')
+    +rule('address','text-transform:capitalize!important;')
+    +sel('address')+' :is(div,span,p,strong,b,a,button){text-transform:capitalize!important;}'
+    +rule('edit-address','text-transform:capitalize!important;')
+    +rule('payment-heading','padding-block-start:14px!important;margin-block:0 10px!important;')
+    +rule('payment-shell',compact+transparent)
+    +rule('payment-inner',compact+'border:0!important;background:transparent!important;')
+    +pay+'{box-sizing:border-box!important;min-height:48px!important;height:auto!important;max-height:none!important;padding:10px 12px!important;margin:0 0 10px!important;border-radius:9px!important;background:#17161b!important;border:1px solid #403943!important;position:relative!important;isolation:isolate!important;overflow:clip!important;'+flat+'}'
+    +checked.join(',')+'{border-color:#ff1044!important;background:#251a22!important;'+flat+'}'
+    +[pay,inner,shell].flatMap(x=>[x+'::before',x+'::after']).join(',')+'{background-image:none!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;}'
+    +[pay,shell].flatMap(x=>[x+':not(label,[role="radio"])::before',x+':not(label,[role="radio"])::after']).join(',')+'{content:none!important;display:none!important;}'
+    +rule('payment-label','font:600 14px/1.4 Sora,Arial,sans-serif!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;')
+    +pay+':has(:focus-visible){outline:2px solid #ff7796!important;outline-offset:2px!important;}'
+    +'@media(max-width:767px){'+rule('rate','padding:8px 9px!important;')+rule('rate-name','font-size:12px!important;')+rule('long-rate','font-size:clamp(10px,2.8vw,12px)!important;')+rule('payment','padding:9px 12px!important;')+'}';
+   document.head.appendChild(style);
+  }
+  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
+  window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
+ }
+ window[key]={version:'1.5',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
