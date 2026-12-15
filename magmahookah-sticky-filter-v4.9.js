@@ -1479,6 +1479,71 @@
   const selector='.ec-store.ec-store__category-page .grid-product';
   const entries=new Map();
   const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+window.__magmaTitlePartsV3=(()=>{
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const stripDescriptor=s=>norm(s).replace(/\s+(?:(?:hookah\s+shisha|shisha\s+hookah|hookah|shisha)\s+tobacco)$/i,'').trim();
+ const families=[
+   ['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],
+   ['Element',['Element Air','Element Earth','Element Water','Element Fire','Element']],
+   ['SATYR',['SATYR Aroma Collection','SATYR']],
+   ['Sarma',['Sarma Soft Line','Sarma Classic Line','Sarma Hard Line','Sarma 360° Soft Line','Sarma Classic']],
+   ['Sarma',['Sarma']],
+   ['Sebero Black Line',['Sebero Black Line']],['Sebero Classic Line',['Sebero Classic Line']],['Sebero',['Sebero']],
+   ['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside']],
+   ['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],
+   ['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],
+   ['Starway',['Starway']],['Starline',['Starline']],['Deus',['Deus']],['Banger',['Banger']],
+   ['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],
+   ['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Xperience',['Xperience']],['Severniy',['Severniy']]
+ ];
+ const starts=(text,prefix)=>text.slice(0,prefix.length).toLowerCase()===prefix.toLowerCase()&&/^[\s–—-]/.test(text.slice(prefix.length));
+ const equal=(a,b)=>norm(a).toLowerCase()===norm(b).toLowerCase();
+ const all=families.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix,aliases}))).sort((a,b)=>b.prefix.length-a.prefix.length);
+ const related=(a,b)=>equal(a,b)||starts(a,b)||starts(b,a);
+ function parse(full,subtitles=[]){
+   full=norm(full);
+   if(!/\b\d+(?:[.,]\d+)?\s*(?:g|gr|grams)\b/i.test(full))return null;
+   const descriptions=subtitles.map(norm).filter(Boolean);
+   for(const item of all){
+     if(!starts(full,item.prefix))continue;
+     const model=full.slice(item.prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+     if(!model||/^\d+(?:[.,]\d+)?\s*(?:g|gr|grams)$/i.test(model))continue;
+     // With a known brand prefix and gram weight, retain the original title's
+     // full flavor wording, including parenthetical descriptions and weight.
+     const redundant=descriptions.filter(sub=>{
+       const short=stripDescriptor(sub);
+       return item.aliases.some(alias=>equal(short,alias)||equal(short,alias+' Hookah'))||
+         (related(short,item.brand)&&/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))||
+         item.aliases.some(alias=>equal(short.replace(/\s+\d+\s*(?:g|gr|grams)$/i,''),alias));
+     });
+     // A descriptive non-brand subtitle is never hidden.
+     return {brand:full.slice(0,item.prefix.length),flavor:model,redundant};
+   }
+   // Future brands can be inferred from a confirmed tobacco subtitle only
+   // when the cleaned brand is an exact prefix of the actual product name.
+   for(const sub of descriptions){
+     if(!/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))continue;
+     const brand=stripDescriptor(sub);
+     if(!brand||!starts(full,brand))continue;
+     const flavor=full.slice(brand.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+     if(flavor&&!/^\d+\s*g$/i.test(flavor))return {brand,flavor,redundant:[sub]};
+   }
+   return null;
+ }
+ const models=[
+ ['Cocoloco',['Cocoloco','Coco Loco']],['Le Orange',['Le Orange']],
+ ['AGNI Hookah',['AGNI Hookah','AGNI']],['Alpha Hookah',['Alpha Hookah','Alpha']],['AEON',['AEON Hookah','AEON']],['El Bomber',['El Bomber Hookah','El Bomber','ElBomber']],['Union',['Union Hookah','Union']],['MattPear',['MattPear Hookah','MattPear']],['Conceptic Design',['Conceptic Design Hookah','Conceptic Design']],['Misha',['Misha Hookah','Misha']],['Don',['Don Hookah','Don']],['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],['Element',['Element Air','Element Water','Element Earth','Element Fire','Element']],['SATYR',['SATYR Aroma Collection','SATYR Brilliant Collection','SATYR Old School','SATYR']],['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside Hookah','Darkside']],['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],['Banger',['Banger']],['Deus',['Deus']],['Starway',['Starway']],['Starline',['Starline']],['Sarma',['Sarma Classic Line','Sarma Hard Line','Sarma 360° Soft Line','Sarma']],['Sebero',['Sebero Black Line','Sebero Classic Line','Sebero Arctic Mix','Sebero']],['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Vadra',['Vadra']],['Xperience',['Xperience']],['Severniy',['Severniy']]
+ ].flatMap(([,aliases])=>aliases).sort((a,b)=>b.length-a.length);
+ function parts(value,label){
+   const full=norm(value), parsed=parse(full,label?[label]:[]);
+   if(parsed)return {brand:parsed.brand,model:parsed.flavor};
+   const prefix=[stripDescriptor(label),...models].filter(p=>p&&starts(full,p)).sort((a,b)=>b.length-a.length)[0];
+   if(!prefix)return null;
+   const model=full.slice(prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+   return model&&!/^\d+\s*(?:g|gr|grams)$/i.test(model)?{brand:full.slice(0,prefix.length),model}:null;
+ }
+ return {parse,parts,equal};
+})();
   function displayName(full,brand){
     full=norm(full);brand=norm(brand);
     if(!full||!brand)return null;
@@ -1521,7 +1586,7 @@
       const full=norm(title.textContent),brand=norm(subtitle.textContent);
       const parsed=displayName(full,brand);
       if(!parsed)continue;
-      const split=splitDetails(parsed,version);
+      const split={brand:parsed.model,model:parsed.brand};
       const visual=document.createElement('span');
       visual.className='magma-stage21-display';
       visual.setAttribute('aria-hidden','true');
@@ -2003,11 +2068,12 @@ function productLink(candidate,id){
   function scan(store,wanted,wantedLabels){
     const h=store.querySelector('.product-details__sidebar .product-details__product-title');
     const full=norm(h?.textContent), brand=brandFor(store);
-    if(full&&brand){
-      const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(full);
-      if(m&&norm(m[1]).toLowerCase()===brand.toLowerCase()&&m[2]){
+    const pair=window.__magmaTitlePartsV3.parts(full,brand);
+    if(pair){
+
+      {
         for(const e of [h,...store.querySelectorAll('.product-details__description .magma-layout-v81 > section > h2')]){
-          if(e&&e.children.length===0&&norm(e.textContent)===full)wanted.set(e,{brand:m[1],model:m[2]});
+          if(e&&e.children.length===0&&norm(e.textContent)===full)wanted.set(e,pair);
         }
       }
     }
@@ -2365,7 +2431,7 @@ function productLink(candidate,id){
    node.nodeValue=value;
    if(parts){
      for(const part of ['brand','model']){
-       const span=document.createElement('span');span.className='magma-desktop-review-'+part;span.textContent=parts[part];
+       const span=document.createElement('span');span.className='magma-desktop-review-'+part;span.textContent=parts[part==='brand'?'model':'brand'];
        const space=document.createTextNode(' ');parent.insertBefore(space,anchor);parent.insertBefore(span,anchor);added.push(space,span);
      }
    }
@@ -2416,7 +2482,7 @@ function productLink(candidate,id){
        }
      }
      for(const store of document.querySelectorAll(product)){
-       const h=store.querySelector('.product-details__sidebar .product-details__product-title'),full=norm(h?.textContent),brand=brandFor(store),parts=split(full,brand,false);
+       const h=store.querySelector('.product-details__sidebar .product-details__product-title'),full=norm(h?.textContent),brand=brandFor(store),parts=window.__magmaTitlePartsV3.parts(full,brand)||split(full,brand,false);
        if(parts){
          title(h,parts,wanted);
          for(const sub of store.querySelectorAll('.product-details__sidebar :is(.product-details__subtitle,.product-details__product-subtitle,.details-product-subtitle,.product-details-module--subtitle)')){
@@ -3828,61 +3894,13 @@ function productLink(candidate,id){
  const key='__magmaShishaCardNames';if(window[key])return;
  const selector='.ec-store .grid-product',brandAttr='data-magma-card-brand',flavorAttr='data-magma-card-flavor',dupAttr='data-magma-card-brand-subtitle';
  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
- const stripDescriptor=s=>norm(s).replace(/\s+(?:(?:hookah\s+shisha|shisha\s+hookah|hookah|shisha)\s+tobacco)$/i,'').trim();
- const families=[
-   ['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],
-   ['Element',['Element Air','Element Earth','Element Water','Element Fire','Element']],
-   ['SATYR',['SATYR Aroma Collection','SATYR']],
-   ['Sarma Soft Line',['Sarma Soft Line']],['Sarma Classic',['Sarma Classic']],
-   ['Sarma',['Sarma']],
-   ['Sebero Black Line',['Sebero Black Line']],['Sebero Classic Line',['Sebero Classic Line']],['Sebero',['Sebero']],
-   ['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside']],
-   ['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],
-   ['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],
-   ['Starway',['Starway']],['Starline',['Starline']],['Deus',['Deus']],['Banger',['Banger']],
-   ['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],
-   ['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Xperience',['Xperience']],['Severniy',['Severniy']]
- ];
- const starts=(text,prefix)=>text.slice(0,prefix.length).toLowerCase()===prefix.toLowerCase()&&/^[\s–—-]/.test(text.slice(prefix.length));
- const equal=(a,b)=>norm(a).toLowerCase()===norm(b).toLowerCase();
- const all=families.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix,aliases}))).sort((a,b)=>b.prefix.length-a.prefix.length);
- const related=(a,b)=>equal(a,b)||starts(a,b)||starts(b,a);
- function parse(full,subtitles=[]){
-   full=norm(full);
-   if(!/\b\d+(?:[.,]\d+)?\s*(?:g|gr|grams)\b/i.test(full))return null;
-   const descriptions=subtitles.map(norm).filter(Boolean);
-   for(const item of all){
-     if(!starts(full,item.prefix))continue;
-     const model=full.slice(item.prefix.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
-     if(!model||/^\d+(?:[.,]\d+)?\s*(?:g|gr|grams)$/i.test(model))continue;
-     // With a known brand prefix and gram weight, retain the original title's
-     // full flavor wording, including parenthetical descriptions and weight.
-     const redundant=descriptions.filter(sub=>{
-       const short=stripDescriptor(sub);
-       return item.aliases.some(alias=>equal(short,alias)||equal(short,alias+' Hookah'))||
-         (related(short,item.brand)&&/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))||
-         item.aliases.some(alias=>equal(short.replace(/\s+\d+\s*(?:g|gr|grams)$/i,''),alias));
-     });
-     // A descriptive non-brand subtitle is never hidden.
-     return {brand:item.brand,flavor:model,redundant};
-   }
-   // Future brands can be inferred from a confirmed tobacco subtitle only
-   // when the cleaned brand is an exact prefix of the actual product name.
-   for(const sub of descriptions){
-     if(!/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))continue;
-     const brand=stripDescriptor(sub);
-     if(!brand||!starts(full,brand))continue;
-     const flavor=full.slice(brand.length).replace(/^\s*(?:[-–—]\s*)?/,'').trim();
-     if(flavor&&!/^\d+\s*g$/i.test(flavor))return {brand,flavor,redundant:[sub]};
-   }
-   return null;
- }
+ const {parse,equal}=window.__magmaTitlePartsV3;
  const q='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .grid-product';
  const h=q+' .grid-product__title-inner['+brandAttr+']['+flavorAttr+']';
  const css=h+'{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;font-size:0!important;line-height:0!important;letter-spacing:0!important;text-align:center!important;white-space:normal!important;overflow:visible!important;-webkit-line-clamp:unset!important;}'+
  h+' > .magma-stage21-display{display:none!important;}'+
- h+'::before{content:attr('+brandAttr+')!important;content:attr('+brandAttr+') / ""!important;display:block!important;font:700 15px/1.3 Sora,Arial,sans-serif!important;color:#f6f4f1!important;-webkit-text-fill-color:#f6f4f1!important;margin:0 0 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
- h+'::after{content:attr('+flavorAttr+')!important;content:attr('+flavorAttr+') / ""!important;display:block!important;font:600 12px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;-webkit-text-fill-color:#bfb9c4!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
+ h+'::before{content:attr('+flavorAttr+')!important;content:attr('+flavorAttr+') / ""!important;display:block!important;font:700 15px/1.3 Sora,Arial,sans-serif!important;color:#f6f4f1!important;-webkit-text-fill-color:#f6f4f1!important;margin:0 0 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
+ h+'::after{content:attr('+brandAttr+')!important;content:attr('+brandAttr+') / ""!important;display:block!important;font:600 12px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;-webkit-text-fill-color:#bfb9c4!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;}'+
  q+' .grid-product__subtitle['+dupAttr+']{display:none!important;margin:0!important;padding:0!important;min-height:0!important;}'+
  '@media(max-width:767px){'+h+'::before{font-size:13px!important;}'+h+'::after{font-size:12px!important;}}';
  const interactive='a,button,input,select,textarea,[role="button"],[role="link"]';
@@ -3896,7 +3914,7 @@ function productLink(candidate,id){
      if(!title||[...title.children].some(e=>!e.matches('.magma-stage21-display')))continue;
      const full=norm([...title.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''));
      const subs=[...card.querySelectorAll('.grid-product__subtitle')].filter(e=>!e.querySelector(interactive)&&!e.closest(interactive));
-     const parsed=parse(full,subs.map(e=>e.textContent));
+     const parsed=parse(full,subs.map(e=>e.textContent))||(()=>{const p=window.__magmaTitlePartsV3.parts(full);return p&&{brand:p.brand,flavor:p.model,redundant:[p.brand]};})();
      if(!parsed)continue;
      nextTitles.add(title);put(title,brandAttr,parsed.brand);put(title,flavorAttr,parsed.flavor);
      for(const sub of subs)if(parsed.redundant.some(s=>equal(s,sub.textContent))){nextSubtitles.add(sub);put(sub,dupAttr,'');}
@@ -3908,7 +3926,17 @@ function productLink(candidate,id){
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){
    if(disposed)return;
-   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css;document.head.appendChild(style);
+   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css+`\nhtml#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model]:not([data-magma-card-flavor])::before{content:attr(data-magma-desktop-model)!important;content:attr(data-magma-desktop-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model]:not([data-magma-card-flavor])::after{content:attr(data-magma-desktop-brand)!important;content:attr(data-magma-desktop-brand) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]::before{content:attr(data-magma-stage36-model)!important;content:attr(data-magma-stage36-model) / ""!important;font:700 20px/1.25 Sora,Arial,sans-serif!important;color:#f6f4f1!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]::after{content:attr(data-magma-stage36-brand)!important;content:attr(data-magma-stage36-brand) / ""!important;font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-cart15-brand][data-magma-cart15-model]::before{content:attr(data-magma-cart15-model)!important;content:attr(data-magma-cart15-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-cart15-brand][data-magma-cart15-model]::after{content:attr(data-magma-cart15-brand)!important;content:attr(data-magma-cart15-brand) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-checkout-brand][data-magma-checkout-model]::before{content:attr(data-magma-checkout-model)!important;content:attr(data-magma-checkout-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-checkout-brand][data-magma-checkout-model]::after{content:attr(data-magma-checkout-brand)!important;content:attr(data-magma-checkout-brand) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model]::before{content:attr(data-magma-desktop-checkout-model)!important;content:attr(data-magma-desktop-checkout-model) / ""!important;}
+html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model]::after{content:attr(data-magma-desktop-checkout-brand)!important;content:attr(data-magma-desktop-checkout-brand) / ""!important;}
+`;document.head.appendChild(style);
    observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
    window.addEventListener('pageshow',schedule);schedule();
  }
@@ -4038,6 +4066,7 @@ function productLink(candidate,id){
  ];
  const prefixes=brands.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix}))).sort((a,b)=>b.prefix.length-a.prefix.length);
  function splitTitle(value){
+   const pair=window.__magmaTitlePartsV3.parts(value);if(pair)return pair;
    const full=norm(value);
    for(const {brand,prefix} of prefixes){
      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
@@ -4467,6 +4496,7 @@ function productLink(candidate,id){
  ];
  const prefixes=brands.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix}))).sort((a,b)=>b.prefix.length-a.prefix.length);
  function splitTitle(value){
+   const pair=window.__magmaTitlePartsV3.parts(value);if(pair)return pair;
    const full=norm(value);
    for(const {brand,prefix} of prefixes){
      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
@@ -4759,6 +4789,7 @@ function productLink(candidate,id){
  ];
  const prefixes=brands.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix}))).sort((a,b)=>b.prefix.length-a.prefix.length);
  function splitTitle(value){
+   const pair=window.__magmaTitlePartsV3.parts(value);if(pair)return pair;
    const full=norm(value);
    for(const {brand,prefix} of prefixes){
      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
