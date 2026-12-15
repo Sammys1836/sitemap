@@ -8323,6 +8323,26 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
   return Array.from(m.addedNodes||[]).some(n=>n.nodeType===1&&(n.matches(panel)||n.querySelector(panel)));
  }
  function start(){
+  // Ecwid hides the native h2 on desktop and paints a separate label before it.
+  const style=document.createElement('style');
+  const panelCSS='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .ec-filters.ec-filters--inline';
+  const field=panelCSS+' .ec-filter--search .ec-filter__keyword-wrap';
+  style.textContent=`
+   @media(min-width:768px){
+    ${panelCSS}.ec-filters--left .ec-filters__top::before {
+     content:"Filter By"!important;text-transform:none!important;
+    }
+    ${field}:focus-within,
+    ${field} .form-control:has(input:focus),
+    ${field} input:focus {
+     outline:none!important;box-shadow:none!important;border-color:transparent!important;
+    }
+    ${field}:focus-within {
+     box-shadow:inset 0 0 0 1px #ff1044!important;
+    }
+   }
+  `;
+  document.head.appendChild(style);
   new MutationObserver(ms=>{if(ms.some(relevant))queue();}).observe(document.body,{subtree:true,childList:true,characterData:true});
   queue();
  }
