@@ -8684,7 +8684,10 @@ function attach(){
  .site-shell [data-mh-listing-order] :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
  `;
  function render(){
- if(!style.isConnected)root.append(style);
+ // Wix may detach the homepage before the last card mutation runs.
+ // An attached style in a detached shadow tree is still owned by this root.
+ if(style.parentNode!==root)root.append(style);
+ if(!root.host.isConnected)return;
  for(const card of root.querySelectorAll('.product-card,.hookah-card')){
  let label=card.querySelector('.product-brand');
  const dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
