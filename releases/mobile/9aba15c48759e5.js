@@ -1,0 +1,461 @@
+(()=>{
+'use strict';
+const by=id=>document.getElementById(id),phone=()=>!!by('mh-mobile-v1')&&top===window&&location.origin==='https://www.magmahookah.com'&&(document.body.classList.contains('device-mobile-optimized')||document.documentElement.classList.contains('device-mobile-optimized'));
+if(!phone()||by('mh-phone-home'))return;
+const theme=document.createElement('style');theme.id='mh-phone-home';
+theme.textContent="#comp-mw3uy104[data-mh-hero] :is(#comp-mwkr0buw,#comp-mwkr35sc,#comp-mwkr4p02),#bgLayers_comp-mw3uy104:has(.mh-volcano)>:not(.mh-volcano){visibility:hidden!important;pointer-events:none!important}\n#comp-mw3uy104 :is(#comp-mw3ve30e,#comp-mw3vjcqx) a{display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;min-height:44px!important;border-radius:8px!important;touch-action:manipulation;box-shadow:0 4px 15px #0004}\n#comp-mw3uy104 #comp-mw3ve30e a{background:#ff1044!important;border:1px solid #ff1044!important}\n#comp-mw3uy104 #comp-mw3vjcqx a{background:#100c10d9!important;border:1px solid #ff315a!important}\n#comp-mw3uy104 :is(#comp-mw3ve30e,#comp-mw3vjcqx) a:active{background:#bc0b34!important}\n#comp-mw3uy104 .mh-volcano{position:absolute;inset:0;z-index:1;overflow:hidden;background:#030102;pointer-events:none;isolation:isolate}\n#comp-mw3uy104 .mh-volcano::before{content:\"\";position:absolute;inset:0;background:linear-gradient(#000 1%,#060103 31%,#0d010400 68%,transparent 88%,#060607 100%),url(https://static.wixstatic.com/media/0415ee_7f96b0d8b7e84125a969392a91cb485c~mv2.webp) 84% bottom/auto 65% no-repeat}\n#comp-mw3uy104 .mh-art{position:absolute;inset:auto 0 0;height:49%;display:flex;justify-content:center;align-items:end;container-type:size}\n#comp-mw3uy104 .composition{position:relative;width:min(100%,138cqh);aspect-ratio:1.38}\n#comp-mw3uy104 .piece{position:absolute;filter:drop-shadow(0 5px 3px #0009)}\n#comp-mw3uy104 .piece img{display:block;width:100%;height:auto;object-fit:contain}\n#comp-mw3uy104 .piece.pipe{width:51%;left:9%;bottom:10%}\n#comp-mw3uy104 .piece.xkah{width:41%;left:40%;bottom:6%}\n#comp-mw3uy104 .piece.cup{width:30%;left:2%;bottom:1%}\n#comp-mw3uy104 .piece.cosmo{width:25%;left:72%;bottom:6%}\n#comp-mw3uy104 .piece.onmo{width:17.5%;left:72.175%;bottom:6%;transform:translateY(-60.82417377407762%)}\n#comp-lsvsgiwx{background:linear-gradient(#060607,#111114 24%,#0d0d10 68%,#050506)!important}\n@supports not (width:1cqh){#comp-mw3uy104 .composition{width:100%;max-width:320px}}";document.head.append(theme);
+const ecwid='https://wix.ecwid.com', counts={}, assets=["https://static.wixstatic.com/media/0415ee_7f96b0d8b7e84125a969392a91cb485c~mv2.webp","https://static.wixstatic.com/media/0415ee_a412a0e6105c461ca79d46d3ace49701~mv2.png","https://static.wixstatic.com/media/0415ee_a8d8279370234c338f242019af5fb07f~mv2.webp","https://static.wixstatic.com/media/0415ee_dc1fbbb10f21459faba40712e6ba2f91~mv2.webp","https://static.wixstatic.com/media/0415ee_f6611fee33ac434d80cf13adf6438c89~mv2.png","https://static.wixstatic.com/media/0415ee_0fe9547339824c1f97a8fdc855a6958f~mv2.png"];
+;(()=>{
+if(window.__mhModelFirstHome)return;
+window.__mhModelFirstHome=true;
+function modelOnly(name,brand){
+ const label=brand.trim().replace(/^brand:\s*/i,'').replace(/\s+/g,' ');
+ if(!label)return name;
+ const prefixes=[label];
+ if(/ hookah$/i.test(label))prefixes.push(label.slice(0,-7));
+ for(const prefix of prefixes){
+   if(!prefix||name.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase())continue;
+   const rest=name.slice(prefix.length);
+   if(!/^(?:\s|[-–—])/.test(rest))continue;
+   const model=rest.replace(/^\s*(?:[-–—]\s*)?/,'').trim();
+   if(model&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(model))return model;
+ }
+ return name;
+}
+function mhModelFirst(brand,model,shisha=false,card=null){
+ const full=brand+' '+model;
+ if(shisha)return true;
+ if(/\b(?:charcoals?|coals?|coconut|burners?|bowls?|hmds?|heat management|tongs?|bases?|vases?|hoses?|mouthpieces?|grommets?|adapters?|trays?|foil|screens?|brushes?|bags?|cases?|accessories|replacement|diffusers?|valves?|connectors?|springs?|cleaners?|mats?|wind covers?|caps?|lids?|stands?|parts?|filters?|handles?|tips?)\b/i.test(full))return false;
+ if(card?.matches?.('.hookah-card,[data-category="Hookahs" i],[data-category="Shisha" i]'))return true;
+ return /\bhookahs?\b/i.test(full)||/^(?:AGNI|Alpha|AEON|El ?Bomber|Union|MattPear|Conceptic Design|Misha|Don|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|MIG|Hoob|Zahrah|Khalil Mamoon|DSH|VZ|Geometry|Ocean|Blade|Regal|Mexanika Smoke|B2|Japona|Aladin|Shi Carver|Na Grani|Totem|Hooligan|Bodo|Koress|Tortuga|Avion|Karma|Shishabucks)$/i.test(brand.trim());
+}
+const seen=new WeakSet();
+function attach(){
+ for(const host of document.querySelectorAll('magma-shopping')){
+ const root=host.shadowRoot;if(!root||seen.has(root))continue;
+ seen.add(root);
+ const style=document.createElement('style');
+ style.textContent=`
+ .site-shell :is(.product-card,.hookah-card) .product-name .mh-repeated-brand{display:none!important}
+ .site-shell [data-mh-model-first] :is(.product-info,.hookah-info):has(> .product-brand:not(:empty)) > .product-name{order:-2!important;grid-row:1/2!important;min-height:0!important;margin:0 0 5px!important}
+ .site-shell [data-mh-model-first] :is(.product-info,.hookah-info):has(> .product-name) > .product-brand{order:-1!important;grid-row:2/3!important;margin:0 0 6px!important}
+ `;
+ function render(){
+ if(!style.isConnected)root.append(style);
+ for(const card of root.querySelectorAll('.product-card,.hookah-card')){
+ const label=card.querySelector('.product-brand'),dest=card.querySelector('.product-name a')||card.querySelector('.product-name');
+ if(dest&&label){
+ const brand=label.textContent.trim(),name=dest.textContent.trim();
+ const shisha=/\b\d+\s*g\b/i.test(name)&&/shisha|tobacco|sarma|tangiers|darkside|al fakher|adalya|starway|musthave|element|fumari/i.test(brand);
+ card.toggleAttribute('data-mh-model-first',mhModelFirst(brand,name,shisha,card));
+ }
+ if(!dest||!label||!label.textContent.trim()||dest.childNodes.length!==1||dest.firstChild.nodeType!==3||!label.getClientRects().length||getComputedStyle(label).visibility!=='visible')continue;
+ const full=dest.textContent.trim(),model=modelOnly(full,label.textContent);
+ if(model===full)continue;
+ if(!dest.hasAttribute('aria-label'))dest.setAttribute('aria-label',full);
+ const original=dest.firstChild,span=document.createElement('span');
+ span.className='mh-repeated-brand';
+ const rest=original.splitText(original.data.lastIndexOf(model));span.append(original);dest.insertBefore(span,rest);
+ }
+ }
+ new MutationObserver(render).observe(root,{childList:true,subtree:true,characterData:true});render();
+ }
+}
+customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(attach).observe(document.documentElement,{childList:true,subtree:true});attach()});
+})();
+
+let artPromise, heroTarget, storeRoot, cardObserver;
+const imageFor=src=>new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.alt='';img.decoding='async';img.fetchPriority='high';
+  img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
+});
+function applyHero(host){
+  if(!host||heroTarget===host)return;
+  if(host.querySelector('.mh-volcano')){
+    const hero=host.closest('#comp-mw3uy104');
+    if(hero&&!hero.hasAttribute('data-mh-hero'))hero.setAttribute('data-mh-hero','volcano');
+    return;
+  }
+  heroTarget=host;
+  if(host.closest('#comp-mw3uy104')?.clientHeight<300){heroTarget=null;return}
+  if(!artPromise)artPromise=Promise.all(assets.map(imageFor));
+  artPromise.then(([,xkah,pipe,cup,cosmo,onmo])=>{
+    if(!host.isConnected||heroTarget!==host||!phone())return;
+    const hero=host.closest('#comp-mw3uy104');if(!hero)return;
+    const stage=document.createElement('div');
+    stage.className='mh-volcano';stage.setAttribute('aria-hidden','true');
+    const rail=document.createElement('div'),art=document.createElement('div');
+    rail.className='mh-art';art.className='composition';rail.append(art);stage.append(rail);
+    for(const [name,img] of Object.entries({xkah,pipe,cup,cosmo,onmo})){
+      const piece=document.createElement('div');piece.className='piece '+name;
+      piece.append(img.cloneNode());art.append(piece);
+    }
+    host.append(stage);hero.setAttribute('data-mh-hero','volcano');hero.removeAttribute('data-art-failed');
+  }).catch(()=>{
+    // Keep the native Wix image on a failed download.
+    setTimeout(()=>{artPromise=null},30000);
+  }).finally(()=>{if(heroTarget===host)heroTarget=null});
+}
+// Use the Wix page router for the shopping component's ordinary internal links.
+// Outside the shadow tree a click targets <magma-shopping>, so Wix otherwise
+// never sees the link and the browser follows target="_top" with a page load.
+function openHomeCard(ev){
+  const shadow=ev.currentTarget;
+  if(ev.defaultPrevented || ev.button!==0 || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey ||
+     shadow!==storeRoot || !shadow.host.isConnected || !phone())return;
+  const origin=ev.target;
+  if(!origin.closest?.('.site-shell') ||
+     origin.closest('button,input,select,textarea,[contenteditable],[role="button"],[download]'))return;
+  let a=origin.closest('a[href]');
+  if(!a){
+    // The price, padding, and brand are part of the card as well.
+    if(!window.getSelection()?.isCollapsed)return;
+    a=origin.closest('.product-card,.hookah-card,.category')?.querySelector('.product-name a[href],a.category-image-link[href]');
+  }
+  if(!a || (a.target && !['_top','_self'].includes(a.target)) ||
+     !/^https:\/\/(www\.)?magmahookah\.com$/.test(a.origin) ||
+     !/^\/(online-store|catering)(?:\/|$)/.test(a.pathname))return;
+  // Keep explicit HMD, Bowl, View All, and product links distinct.
+  const route=document.createElement('a');
+  route.href=location.origin+a.pathname+a.search+a.hash;
+  route.target='_self';
+  route.hidden=true;
+  route.tabIndex=-1;
+  route.setAttribute('aria-hidden','true');
+  document.body.append(route);
+  ev.preventDefault();
+  ev.stopPropagation();
+  try{route.click()}finally{route.remove()}
+}
+
+const crownPhoto='https://static.wixstatic.com/media/0415ee_35964f99d93a4d6ab9f676562b208f65~mv2.png/v1/fit/w_480,h_480,q_90,enc_auto/Crown-25mm.png';
+function applyCrown(shadow){
+  const image=shadow.querySelector('a.category[href*="Charcoals-c191487083"] .category-photo img.catalog-photo');
+  if(!image || image.hasAttribute('data-mh-original-charcoal'))return;
+  image.dataset.mhOriginalCharcoal=image.getAttribute('src');
+  image.addEventListener('error',()=>{
+    if(image.getAttribute('src')===crownPhoto && image.dataset.mhOriginalCharcoal)
+      image.src=image.dataset.mhOriginalCharcoal;
+  },{once:true});
+  image.src=crownPhoto;
+}
+
+const hookahSeed=[["AGNI-Hookah-Rock-Premium-p800926155","5439154310","AGNI Hookah - Rock Premium","179.00","AGNI Hookah"],
+["AGNI-PacMan-Hookah-PacM-p800926165","5439026246","AGNI PacMan Hookah (PacM)","99.00","AGNI Hookah"],
+["Aeon-Vyro-Penta-Hookah-p800987003","5438903459","Aeon - Vyro Penta Hookah","199.00","Aeon Hookah"],
+["Aeon-Vyro-Versa-Hookah-Stem-&-Tray-p800926151","5438937317","Aeon - Vyro Versa Hookah (Stem & Tray)","179.00","Aeon Hookah"],
+["Alpha-Hookah-ORO-Light-p800916796","5437587958","Alpha Hookah - ORO Light","349.99","Alpha Hookah"],
+["Alpha-Hookah-ORO-Prime-Gold-Edition-p800826074","5437689293","Alpha Hookah - ORO Prime (Gold Edition)","389.00","Alpha Hookah"],
+["Alpha-Hookah-SMART-EXZO-p799103655","5410363563","Alpha Hookah - SMART + EXZO","330.00","Alpha Hookah"],
+["Alpha-Hookah-Echo-p800826075","5437587868","Alpha Hookah – Echo","360.00","Alpha Hookah"],
+["Alpha-Hookah-Echo-GOLD-p800926035","5437610346","Alpha Hookah – Echo GOLD","399.99","Alpha Hookah"],
+["Alpha-Hookah-Model-X-p797060722","5404537868","Alpha Hookah – Model X","269.99","Alpha Hookah"],
+["Alpha-Hookah-Model-X-REVERSE-p800936567","5437656242","Alpha Hookah – Model X REVERSE","299.00","Alpha Hookah"],
+["Amotion-Roam-Hookah-Kit-p800916850","5438105983","Amotion Roam Hookah + Kit","239.00","Amotion Hookah"],
+["Conceptic-Design-Conceptual-Hookah-p849815777","6411617952","Conceptic Design - Conceptual Hookah","299.99","Conceptic Design"],
+["Darkside-Hookah-Intro-p800783246","5438831995","Darkside Hookah - Intro","269.99","Darkside Hookah"],
+["Darkside-Hookah-Neo-p800784489","5438920000","Darkside Hookah - Neo","299.00","Darkside Hookah"],
+["Don-Hookah-Stem-p800926150","5439122938","Don Hookah – Stem","99.00","Don Hookah"],
+["El-Bomber-Hookah-24-Hours-p800826081","5437859169","El Bomber Hookah - 24 Hours","290.00","El Bomber Hookah"],
+["El-Bomber-Hookah-DJ-p800784479","5437831696","El Bomber Hookah - DJ","320.00","El Bomber Hookah"],
+["El-Bomber-Hookah-Dust-2-p800826079","5437874194","El Bomber Hookah - Dust 2","320.00","El Bomber Hookah"],
+["El-Bomber-Hookah-Moto-p800784480","5437859236","El Bomber Hookah - Moto","320.00","El Bomber Hookah"],
+["El-Bomber-Hookah-Off-Roard-4x4-p800783223","5437874176","El Bomber Hookah - Off Roard 4x4","290.00","El Bomber Hookah"],
+["El-Bomber-Igla-Hookah-Aztec-p800784484","5437831726","El Bomber Igla Hookah - Aztec","259.00","El Bomber Hookah"],
+["El-Bomber-Igla-Hookah-Machine-p800784481","5437968766","El Bomber Igla Hookah - Machine","249.00","El Bomber Hookah"],
+["El-Bomber-Igla-Hookah-Mihendi-p800826189","6411616188","El Bomber Igla Hookah - Mihendi","260.00","El Bomber Hookah"],
+["El-Bomber-Igla-Hookah-Poker-Club-p800784482","5437933548","El Bomber Igla Hookah - Poker Club","259.00","El Bomber Hookah"],
+["El-Bomber-Midnight-Hookah-p800783224","5437714922","El Bomber Midnight Hookah","320.00","El Bomber Hookah"],
+["Hoob-Hookah-Go-p800916904","5438163863","Hoob Hookah - Go","239.00","Hoob Hookah"],
+["Hoob-Hookah-Mars-p800916905","5438135668","Hoob Hookah - Mars","260.00","Hoob Hookah"],
+["Misha-Hookah-Revolt-p799714453","5423309322","Misha Hookah - Revolt","175.00","Misha Hookah"],
+["Misha-Hookah-Revolt-Hero-p800151798","5428094929","Misha Hookah - Revolt Hero","185.00","Misha Hookah"],
+["Misha-Hookah-Revolt-Rebel-p800143322","5428139479","Misha Hookah - Revolt Rebel","145.00","Misha Hookah"],
+["Union-Hookah-Argument-p800826086","5439382128","Union Hookah - Argument","345.00","Union Hookah"],
+["Union-Hookah-Argument-3X-p801042751","5439440757","Union Hookah - Argument 3X","399.99","Union Hookah"],
+["Union-Hookah-Argument-PVD-p801015129","5439422615","Union Hookah - Argument PVD","429.99","Union Hookah"],
+["Union-Hookah-Sleek-Coffee-p800916753","5437975168","Union Hookah - Sleek Coffee","199.00","Union Hookah"],
+["Union-Hookah-Sleek-Volt-p800783234","5437968944","Union Hookah - Sleek Volt","199.00","Union Hookah"],
+["Y-K-A-P-Hookah-Eco-p800936616","5438135606","Y.K.A.P. Hookah - Eco","89.00","Y.K.A.P. Hookah"],
+["Y-K-A-P-Hookah-Neo-Mod-p800926152","5438137851","Y.K.A.P. Hookah - Neo Mod","99.00","Y.K.A.P. Hookah"]];
+const catalogPhotos='https://d2j6dbq0eux0bg.cloudfront.net/images/126092259/';
+const hookahChoices=new WeakMap();
+const brandKey48=b=>String(b||'').normalize('NFKC').toLowerCase().replace(/&/g,'and')
+  .replace(/(?:[\s-]+(?:hookahs?|shisha|tobacco))+$/ig,'').replace(/[^a-z0-9]+/g,'')
+  .replace(/^concepticdesign$/,'conceptic');
+function publicModel(item){
+  if(!item||!item.brand||!item.name||!item.priceText||!item.image)return;
+  try{
+    const url=new URL(item.url,location.origin),photo=new URL(item.image);
+    const id=url.pathname.match(/^\/online-store\/[^/]+-p(\d+)\/?$/)?.[1];
+    const key=brandKey48(item.brand);
+    if(!id||!key||url.origin!==location.origin||photo.protocol!=='https:'||
+      ![catalogPhotos.split('/')[2],'static.wixstatic.com','images-cdn.ecwid.com'].includes(photo.hostname))return;
+    return {id,key,url:url.origin+url.pathname,image:photo.href,name:String(item.name),brand:String(item.brand),
+      priceText:String(item.priceText),inStock:item.inStock!==false};
+  }catch(_){}
+}
+const initialPool=hookahSeed.map(([slug,photo,name,price,brand])=>{
+  const id=slug.split('-p').pop(),dir=['797060722','800916850','849815777'].includes(id)?'products/'+id+'/':'';
+  return publicModel({url:'/online-store/'+slug,image:catalogPhotos+dir+photo+'.png',brand,name,priceText:'$'+price});
+}).filter(Boolean);
+const observedPool=new Map();
+let activeCatalog;
+function randomFour(products,excluded){
+  const brands=new Map();
+  for(const p of products){
+    if(!p?.inStock||!p.key)continue;
+    if(!brands.has(p.key))brands.set(p.key,[]);
+    brands.get(p.key).push(p);
+  }
+  const groups=[...brands.values()];
+  for(let i=groups.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [groups[i],groups[j]]=[groups[j],groups[i]];
+  }
+  const fresh=groups.map(items=>items.filter(p=>!excluded.has(p.id))).filter(items=>items.length);
+  const selected=fresh.length>=4?fresh:groups;
+  return selected.slice(0,4).map(items=>items[Math.floor(Math.random()*items.length)]);
+}
+function hookahTile(host,grid,item){
+  if(typeof host._makeProductCard==='function')return host._makeProductCard(item,true);
+  const card=grid.querySelector('.hookah-card').cloneNode(true);
+  card.querySelectorAll('.mh-save,.catalog-stock').forEach(el=>el.remove());
+  for(const a of card.querySelectorAll('a')){
+    a.href=item.url;
+    if(a.classList.contains('mini-cart'))a.setAttribute('aria-label','View '+item.name);
+  }
+  const name=card.querySelector('.product-name a'),img=card.querySelector('img');
+  name.textContent=name.title=item.name;
+  name.removeAttribute('aria-label');
+  card.querySelector('.product-brand').textContent=item.brand;
+  card.querySelector('.ecwid-price').textContent=item.priceText;
+  img.removeAttribute('srcset');img.alt=item.name;img.src=item.image;
+  return card;
+}
+function rotateHookahs(shadow){
+  const host=shadow.host,grid=shadow.querySelector('#hookahs .hookah-grid');
+  if(!grid||!grid.querySelector('.hookah-card')||
+     grid.firstElementChild?.hasAttribute('data-mh48-hookah'))return;
+  let feed;
+  try{feed=JSON.parse(host.getAttribute('ecwid-products'))}catch(_){return}
+  if(!Array.isArray(feed?.hookahs)||!feed.hookahs.length||feed.error)return;
+  const products=new Map(initialPool.map(p=>[p.id,p]));
+  const featured=new Set();
+  for(const p of observedPool.values())products.set(p.id,p);
+  for(const item of (Array.isArray(feed.featured)?feed.featured:[])){
+    const p=publicModel(item);
+    if(p){featured.add(p.id);if(products.has(p.id))products.set(p.id,p)}
+  }
+  for(const item of feed.hookahs){
+    const p=publicModel(item);
+    if(p)products.set(p.id,p);
+  }
+  if(activeCatalog)for(const p of initialPool)if(!activeCatalog.has(p.id))products.delete(p.id);
+  const prior=hookahChoices.get(grid);
+  let selection=prior?.map(id=>products.get(id));
+  if(!selection||selection.some(p=>!p?.inStock)||new Set(selection.map(p=>p.key)).size!==4){
+    const feedItems=feed.hookahs.map(publicModel).filter(p=>p?.inStock&&(!activeCatalog||products.has(p.id)));
+    selection=randomFour(feedItems,featured);
+    if(selection.length<4)selection=randomFour(products.values(),featured);
+  }
+  if(selection.length!==4)return;
+  const cards=selection.map(item=>{
+    const card=hookahTile(host,grid,item);
+    card.setAttribute('data-mh48-hookah',item.key);
+    return card;
+  });
+  hookahChoices.set(grid,selection.map(p=>p.id));
+  grid.replaceChildren(...cards);
+}
+
+// Intent is explicit, idempotent and always tied to the visible product link.
+// Show a filled heart only after native Ecwid confirmation.
+const savedIds=new Set();
+let actionFrame,readyFrame,inFlight,requestSerial=0,previousScope,alertTimer,prepareObserver;
+const cardId=a=>a?.pathname.match(/-p(\d{6,13})\/?$/)?.[1];
+function announce49(message){
+  let box=by('mh49-notice');
+  if(!box){
+    box=document.createElement('div');box.id='mh49-notice';box.setAttribute('role','status');
+    box.style.cssText='position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483000;pointer-events:none;max-width:90vw;box-sizing:border-box;background:#18181deF;color:#fff;font:500 14px/1.5 Sora,Arial,sans-serif;border-radius:12px;padding:13px 21px;box-shadow:0 6px 26px #0009;border:1px solid #ffffff29';
+    document.body.append(box);
+  }
+  box.textContent=message;
+  clearTimeout(alertTimer);alertTimer=setTimeout(()=>box.remove(),3500);
+}
+function paint49(){
+  if(!storeRoot?.host.isConnected)return;
+  for(const button of storeRoot.querySelectorAll('button.mh-save')){
+    const {product,caption}=button.dataset;
+    const saved=savedIds.has(product),sending=inFlight?.id===product;
+    button.setAttribute('aria-pressed',String(saved));
+    button.setAttribute('aria-busy',String(sending));
+    button.title=sending?'Updating Favorites…':saved?'Remove '+caption+' from Favorites':'Add '+caption+' to Favorites';
+    button.setAttribute('aria-label',button.title);
+  }
+}
+let helper,cleanup;
+const findWidget=doc=>[...doc?.querySelectorAll('iframe[src^="https://wix.ecwid.com/wix/app/"]')||[]].find(f=>{
+ const u=new URL(f.src),q=u.searchParams;
+ return q.get('viewMode')==='site'&&q.get('deviceType')==='mobile'&&['comp-mi6mning','comp-mjackm91','TPASection_mhdutxbi'].includes(q.get('compId'));
+});
+function startSession(){
+ clearTimeout(cleanup);
+ if(channel49()||helper?.isConnected)return;
+ // If Wix has omitted the mobile widget, mount the shop's own category
+ // on first explicit tap only. No account or checkout values are copied.
+ helper=document.createElement('iframe');
+ helper.title='Store favorites';helper.inert=true;helper.tabIndex=-1;helper.setAttribute('aria-hidden','true');
+ helper.style.cssText='position:fixed;top:0;left:0;width:320px;height:560px;opacity:0;z-index:-1;pointer-events:none;border:0';
+ helper.src='/online-store/Hookahs-c191486349';
+ document.body.append(helper);
+}
+function release(){
+ if(inFlight)return;
+ ask49('away');helper?.remove();helper=null;readyFrame=null;
+}
+function channel49(){
+  let fr=findWidget(document);
+  if(!fr&&helper?.isConnected){
+    try{fr=findWidget(helper.contentDocument)}catch{}
+  }
+  if(!fr?.contentWindow)return;
+  if(fr!==actionFrame){actionFrame=fr;readyFrame=null}
+  return fr;
+}
+function ask49(type,body={}){
+  const fr=channel49();if(!fr)return;
+  fr.contentWindow.postMessage({type:'mh49:'+type,...body},ecwid);
+}
+function sendFavorite49(){
+  const job=inFlight;
+  if(!job||job.sent)return;
+  if(!readyFrame||channel49()!==readyFrame){ask49('hello');return}
+  job.sent=true;
+  ask49('favorite',{id:job.id,seq:job.seq,save:job.save});
+}
+function settle49(saved,count,reason){
+  const job=inFlight;if(!job)return;
+  cleanup=setTimeout(release,45000);clearTimeout(job.feedback);clearTimeout(job.end);clearInterval(job.poll);inFlight=null;
+  if(typeof saved==='boolean'){
+    if(saved)savedIds.add(job.id);else savedIds.delete(job.id);
+    if(Number.isSafeInteger(count)&&count>=0)counts.favorites=count;
+    else if(counts.favorites!=null)counts.favorites=Math.max(0,counts.favorites+(saved?1:-1));
+    else if(saved)counts.favorites=savedIds.size;
+
+    announce49(saved?'Added to Favorites':'Removed from Favorites');
+  }else if(!reason||reason!=='away'){
+    announce49('Couldn’t update Favorites. Please try again.');
+  }
+  paint49();
+}
+function favorite49(ev){
+  ev.stopPropagation();ev.preventDefault();
+  const button=ev.currentTarget,card=button.closest('.product-card,.hookah-card');
+  const id=cardId(card?.querySelector('.product-name a[href]'));
+  if(!id||id!==button.dataset.product||!card.isConnected)return;
+  if(inFlight){if(inFlight.id!==id)announce49('Updating Favorites…');return}
+  inFlight={id,seq:++requestSerial,save:!savedIds.has(id)};
+  startSession();paint49();sendFavorite49();
+  inFlight.feedback=setTimeout(()=>{if(inFlight?.id===id)announce49('Updating Favorites…')},900);
+  inFlight.poll=setInterval(sendFavorite49,700);
+  inFlight.end=setTimeout(()=>settle49(),38000);
+}
+addEventListener('message',event=>{
+  if(event.origin!==ecwid||!event.data||typeof event.data.type!=='string'||!event.data.type.startsWith('mh49:'))return;
+  const fr=channel49(),d=event.data;
+  if(!fr||event.source!==fr.contentWindow)return;
+  if(d.type==='mh49:ready'){readyFrame=fr;sendFavorite49();if(!inFlight&&previousScope?.host.isConnected&&previousScope.querySelector('#arrivals')?.getBoundingClientRect().top<innerHeight+170)ask49('prepare');return}
+  if(d.type==='mh49:prices'&&Array.isArray(d.items)){
+    const visible=[];
+    for(const item of d.items.slice(0,100)){
+      const base=initialPool.find(p=>p.id===item.id);
+      if(!base||typeof item.inStock!=='boolean'||!/^\$[\d,]+\.\d\d$/.test(item.priceText))continue;
+      const live={...base,priceText:item.priceText,inStock:item.inStock};
+      observedPool.set(live.id,live);visible.push(live);
+    }
+    if(visible.length>=4&&storeRoot?.host.isConnected){
+      const grid=storeRoot.querySelector('#hookahs .hookah-grid');
+      if(!grid)return;
+      if(visible.length>=Math.ceil(initialPool.length*.85))activeCatalog=new Set(visible.map(p=>p.id));
+      const ids=hookahChoices.get(grid);
+      if(ids?.some(id=>observedPool.get(id)?.inStock===false||(activeCatalog&&!activeCatalog.has(id)))){
+        grid.firstElementChild?.removeAttribute('data-mh48-hookah');
+        hookahChoices.delete(grid);wireCards(storeRoot);
+      }else for(const c of grid.querySelectorAll('.hookah-card')){
+        const p=observedPool.get(cardId(c.querySelector('.product-name a'))),price=c.querySelector('.ecwid-price');
+        if(p?.inStock&&price&&price.textContent!==p.priceText)price.textContent=p.priceText;
+      }
+    }
+    return;
+  }
+  if(d.type!=='mh49:result'||!inFlight||d.seq!==inFlight.seq||d.id!==inFlight.id)return;
+  settle49(d.status==='done'&&d.saved===inFlight.save?d.saved:undefined,d.count,d.status);
+});
+function watchHome49(shadow){
+  if(previousScope===shadow)return;
+  prepareObserver?.disconnect();
+  if(previousScope&&!shadow)ask49('away');
+  previousScope=shadow;
+  if(!shadow)return;
+  ask49('hello');
+  const target=shadow.querySelector('#arrivals');
+  if(!target||!window.IntersectionObserver||navigator.connection?.saveData)return;
+  prepareObserver=new IntersectionObserver(entries=>{
+    if(!entries.some(e=>e.isIntersecting))return;
+    prepareObserver.disconnect();ask49('prepare');
+  },{rootMargin:'170px'});
+  prepareObserver.observe(target);
+}
+function wireCards(shadow){
+  rotateHookahs(shadow);
+  for(const card of shadow.querySelectorAll('.product-card,.hookah-card')){
+    const dest=card.querySelector('.product-name a[href]'),id=cardId(dest);
+    if(!id)continue;
+    const prior=card.querySelector('.mh-save');
+    if(prior?.dataset.product===id)continue;
+    prior?.remove();
+    const a=document.createElement('button');a.type='button';a.className='mh-save';
+    a.dataset.product=id;a.dataset.caption=dest.title||dest.textContent.trim();
+    a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M20.4 5.7a5.5 5.5 0 0 0-7.9-.2L12 6l-.5-.5a5.5 5.5 0 0 0-7.9 7.7L12 21l8.4-7.8a5.4 5.4 0 0 0 0-7.5Z"/></svg>';
+    a.addEventListener('click',favorite49);
+    card.append(a);
+  }
+  watchHome49(shadow);
+  paint49();
+}
+
+const skin=".site-shell{width:100%!important;box-sizing:border-box!important;background:linear-gradient(#060607,#111114 24%,#0d0d10 68%,#050506)!important;box-shadow:none!important;font-family:Sora,Arial,sans-serif}\n.site-shell .site-main{background:transparent!important;padding-inline:12px!important}\n.site-shell :is(.category,.brand-tile){background:linear-gradient(145deg,#1b1b1e,#101013)!important;border:1px solid #303036!important;border-radius:11px!important;box-sizing:border-box;color:#fff}\n.site-shell .category .category-photo{background:radial-gradient(ellipse at 50% 35%,#29292e,#141416 80%)!important}\n.site-shell .category img{object-fit:contain;filter:drop-shadow(0 4px 5px #0005)}\n.site-shell :is(.section-link,.category-label svg){color:#ff4565!important}\n.site-shell :is(#arrivals,#hookahs) :is(.product-card,.hookah-card){background:linear-gradient(125deg,#1a1a1e,#111114)!important;border:1px solid #343439!important;border-radius:13px!important;isolation:isolate;min-width:0;position:relative!important;overflow:hidden!important;box-shadow:0 6px 12px #0003!important;transform:none!important;box-sizing:border-box!important}\n.site-shell :is(#arrivals,#hookahs) :is(.product-photo,.hookah-photo){background:radial-gradient(ellipse at 45% 32%,#36363b,#252529 39%,#19191d 77%,#161619)!important;border-bottom:1px solid #ffffff0e;position:relative;min-height:132px!important;box-sizing:border-box!important;overflow:hidden!important;padding:15px 8px 8px!important}\n.site-shell :is(.hookah-photo,.product-photo):before{content:\"\";position:absolute;inset:81% 15% 3%;background:radial-gradient(ellipse,#000b,transparent 70%);pointer-events:none}\n.site-shell :is(.hookah-photo,.product-photo) img.catalog-photo{position:relative;filter:drop-shadow(0 5px 4px #0006);object-fit:contain!important;max-width:100%!important;max-height:100%!important;transform:none!important}\n.site-shell :is(#arrivals,#hookahs) :is(.hookah-info,.product-info){background:none!important;min-width:0}\n.site-shell :is(#arrivals,#hookahs) :is(.hookah-info,.product-info) .product-brand{font-size:10px!important;letter-spacing:.07em!important;line-height:1.4!important;text-transform:uppercase;color:#bcbac2!important;font-weight:600!important;white-space:normal!important;overflow-wrap:anywhere!important;height:auto!important}\n.site-shell :is(#arrivals,#hookahs) :is(.hookah-info,.product-info) .product-name,.site-shell :is(#arrivals,#hookahs) :is(.hookah-info,.product-info) .product-name a{font-size:13px!important;line-height:1.4!important;letter-spacing:-.02em!important;color:#faf9fb!important;font-weight:500!important;white-space:normal!important;height:auto!important;max-height:none!important;overflow-wrap:anywhere!important;-webkit-line-clamp:unset!important}\n.site-shell :is(#arrivals,#hookahs) :is(.price,.ecwid-price){font-size:14px!important;font-weight:600!important;letter-spacing:-.03em;color:white!important}\n.site-shell :is(#arrivals,#hookahs) .mini-cart{min-width:44px!important;min-height:44px!important;display:grid!important;place-items:center;color:white;background:radial-gradient(circle,#ffffff0a 48%,#ffffff4a 49%,#ffffff4a 51%,transparent 53%)!important;border:0!important}\n.site-shell button.mh-save{appearance:none;display:grid!important;place-items:center;position:absolute!important;box-sizing:border-box;z-index:5!important;top:0;right:0;padding:0!important;margin:0!important;width:44px!important;height:44px!important;touch-action:manipulation;cursor:pointer;background:radial-gradient(circle,#111115ee 47%,#ffffff28 49%,transparent 52%);color:white;border:0!important;border-radius:50%}\n.site-shell button.mh-save svg{width:17px;height:17px;pointer-events:none}\n.site-shell button.mh-save[aria-pressed=true] svg{fill:#ff1044;stroke:#ff1044}\n.site-shell button.mh-save[aria-busy=true] svg{opacity:.45}\n.site-shell button.mh-save[aria-busy=true]::after{content:\"\";position:absolute;inset:6px;border:2px solid #ff104454;border-top-color:#ff1044;border-radius:50%;animation:mh-spin .85s linear infinite}\n@keyframes mh-spin{to{transform:rotate(360deg)}}\n.site-shell :is(.product-card,.hookah-card,.category,.brand-tile):active{border-color:#ff1044!important}\n.site-shell :is(a,button):focus-visible{outline:2px solid #ff4565!important;outline-offset:-2px}\n@media(prefers-reduced-motion:reduce){.site-shell button.mh-save::after{animation:none!important}}";
+let tick=0;
+function queue(){if(!tick)tick=requestAnimationFrame(draw)}
+function draw(){
+ tick=0;if(!phone())return;
+ const host=by('bgLayers_comp-mw3uy104');
+ if(host)applyHero(host);
+ const shadow=document.querySelector("magma-shopping")?.shadowRoot;
+ if(storeRoot!==shadow){
+  cardObserver?.disconnect();
+  storeRoot?.removeEventListener('click',openHomeCard);
+  storeRoot=shadow;
+  if(!shadow){watchHome49(null);release();return}
+  cardObserver=new MutationObserver(queue);
+  cardObserver.observe(shadow,{subtree:true,childList:true});
+  shadow.addEventListener('click',openHomeCard);
+ }
+ if(!shadow?.querySelector('.site-shell'))return;
+ if(!shadow.querySelector('#mh-premium')){
+  const style=document.createElement('style');style.id='mh-premium';style.textContent=skin;shadow.append(style);
+ }
+ applyCrown(shadow);wireCards(shadow);
+ shadow.host._syncHeight?.();
+}
+new MutationObserver(records=>{
+ if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches('magma-shopping,#comp-mw3uy104,#bgLayers_comp-mw3uy104')||n.querySelector?.('magma-shopping,#bgLayers_comp-mw3uy104')))))queue()
+}).observe(document.body,{subtree:true,childList:true});
+customElements.whenDefined('magma-shopping').then(queue);
+addEventListener('resize',queue);addEventListener('pageshow',queue);
+addEventListener('pagehide',release);
+queue();[600,2200,5500].forEach(t=>setTimeout(queue,t));
+})();
