@@ -1,4 +1,4 @@
-/* MAGMA desktop catalog startup, v2. Only the full store needs the
+/* MAGMA desktop catalog startup, v3. Only the full store needs the
  * product, account and checkout modules. The two Wix header widget routes
  * still run their own native widgets and all the dedicated bridges below.
  */
@@ -1432,8 +1432,13 @@
       let roots = Array.from(document.querySelectorAll('.ec-store'));
       const catalog = el => el.matches(grid) && !el.matches(other);
       let seen = roots.some(catalog);
-      const useGrid = () => roots.length ? roots.every(el => catalog(el) ||
-          (!seen && direct && el.matches('.ec-store--no-transition') && !el.matches(other))) : !seen && direct;
+      // Ecwid also creates a .ec-store for notifications. Only page roots
+      // decide the stylesheet, and cart or account always take priority.
+      const useGrid = () => {
+        if (roots.some(el => el.matches(other))) return false;
+        if (roots.some(catalog)) return true;
+        return !seen && direct && roots.every(el => el.matches('.ec-store--no-transition'));
+      };
       let active = useGrid();
       // Keep both links at the original cascade position. The full sheet already includes all grid rules.
       alternate = document.createElement('link');
@@ -1455,7 +1460,7 @@
         if (lite.media !== showLite) lite.media = showLite;
         if (liteReady && active && !reported && roots.some(catalog)) {
           reported = true;
-          console.info('[MAGMA] Catalog v2 stylesheet active');
+          console.info('[MAGMA] Catalog v3 stylesheet active');
         }
       }
       const watch = new MutationObserver(records => {
@@ -2788,7 +2793,7 @@ function productLink(candidate,id){
  function createLink(card,detail,native){
    const parent=native.parentElement;
    const link=document.createElement('a');link.className='magma-signature-view';link.href=detail.href;
-   link.dataset.mhLayout='batch-v2';
+   link.dataset.mhLayout='batch-v3';
    const target=detail.a.getAttribute('target');if(target)link.setAttribute('target',target);
    const rel=detail.a.getAttribute('rel');if(rel)link.setAttribute('rel',rel);
    link.textContent='View Product';
