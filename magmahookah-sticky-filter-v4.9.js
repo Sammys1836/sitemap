@@ -1505,19 +1505,19 @@ window.__magmaTitlePartsV3=(()=>{
    full=norm(full);
    if(!/\b\d+(?:[.,]\d+)?\s*(?:g|gr|grams)\b/i.test(full))return null;
    const descriptions=subtitles.map(norm).filter(Boolean);
-   // Sebero uses one brand across all lines. Keep the catalog title untouched.
+   // Show the Sebero collection with the brand. Keep the catalog title untouched.
    const sebero=/^Sebero\s+(?:[-–—]\s*)?(.+?)\s+(\d+(?:[.,]\d+)?)\s*(?:g|gr|grams)$/i.exec(full);
    if(sebero){
-     const lines={'black':'Black Line','classic':'Classic Line','arctic mix':'Arctic Mix Line'};
+     const lines={'black':'Black Line','classic':'Classic Line','arctic mix':'Arctic Mix'};
      const label=descriptions.map(stripDescriptor).map(x=>/^Sebero\s+(Black|Classic|Arctic Mix)(?: Line)?$/i.exec(x)).find(Boolean);
      const prefix=/^(Black|Classic|Arctic Mix)(?: Line)?\s+(?:[-–—]\s*)?(.+)$/i.exec(sebero[1]);
      const suffix=/^(.+?)\s+(Black|Classic|Arctic Mix) Line$/i.exec(sebero[1]);
      const key=(suffix?.[2]||label?.[1]||prefix?.[1]||'').toLowerCase();
      const name=suffix?.[1]||(prefix&&prefix[1].toLowerCase()===key?prefix[2]:sebero[1]);
      const line=lines[key];
-     const flavor=[name,line,sebero[2]+'G'].filter(Boolean).join(' ');
+     const flavor=[name,sebero[2]+'G'].filter(Boolean).join(' ');
      const redundant=descriptions.filter(x=>/^Sebero(?: (?:Black|Classic|Arctic Mix)(?: Line)?)?$/i.test(stripDescriptor(x)));
-     return {brand:'Sebero',flavor,redundant};
+     return {brand:line?'Sebero '+line:'Sebero',flavor,redundant};
    }
    for(const item of all){
      if(!starts(full,item.prefix))continue;
