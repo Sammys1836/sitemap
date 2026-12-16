@@ -8351,8 +8351,33 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
   const style=document.createElement('style');
   const panelCSS='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .ec-filters.ec-filters--inline';
   const field=panelCSS+' .ec-filter--search .ec-filter__keyword-wrap';
+  // Only the single-line brand pages linked from Shisha. Match the rendered
+  // category, never a product title, brand name, or number of filtered rows.
+  const singleBrands=[
+   191487105,192257947,191485832,191485071,191485087, // Adalya, Al Fakher, Banger, Blackburn, Bonche
+   191140823,191486332,194473779,202794501,            // Darkside, Shake, Xperience, Deus
+   192242651,191485857,191486318,192268634,            // Eternal Smoke, Fumari, MustHave, Nakhla
+   193602771,191485088,192286381,                     // Sapphire Crown, Serbetli, Severnyi
+   192212502,209706299,192289080                      // Starline, Starway, Vadra
+  ];
+  const single='.ec-store.ec-store__category-page:is('+
+   singleBrands.map(id=>'.ec-store__category-page--'+id).join(',')+
+   '):not(.ec-store__search-page,[data-magma-search32])';
   style.textContent=`
    @layer mhFilterPanel {
+    /* Products are the other flex child of .grid__filters. Removing just
+       the inline sidebar lets the store use the full row automatically. */
+    ${single} .ec-filters--inline,
+    ${single} .grid__sort :is(.grid-sort__item--filter,.magma-mobile31b-filter) {
+     display:none!important;
+    }
+    ${single} .grid__sort[data-magma-mobile31b-toolbar] {
+     grid-template-columns:minmax(0,1fr)!important;
+    }
+    ${single} .grid__sort[data-magma-mobile31b-toolbar] > [data-magma-mobile31b-sort-slot] {
+     grid-column:1 / -1!important;grid-row:1!important;
+    }
+
     .ec-filters--inline .ec-filters__top::after,
     .ec-filters--popup .ec-filters__title::before {
      content:none!important;display:none!important;
