@@ -3174,7 +3174,7 @@ function productLink(candidate,id){
  const wixPhone=parent===top && parent!==window && location.origin==='https://wix.ecwid.com' &&
     /^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) &&
     ['deviceType=mobile','viewMode=site','compId=TPASection_mhdutxbi'].every(s=>location.search.slice(1).split('&').includes(s));
- if(wixPhone)css=css.replace(/max-width:\s*767px/g,'max-width:1100px');
+ if(wixPhone)css=css.replace(/max-width:\s*767px/g,'max-width:1100px')+"/* Phone landscape: the native filter stays above the results. */\n@media(min-width:471px) and (max-width:1100px){\n @layer mhWidePhone {\n  .ec-store__category-page .grid__filters:has(>.ec-filters--inline){display:block!important}\n  .ec-store__category-page .grid__filters>.ec-filters--inline,.ec-store__category-page .grid__filters>.ec-filters__products{\n    float:none!important;min-width:0!important;width:100%!important;max-width:none!important;padding:0!important;box-sizing:border-box!important\n  }\n  .ec-store__category-page .grid__filters>.ec-filters--inline:not(.ec-filters--opened){display:none!important}\n  .ec-store__category-page .ec-filters--inline.ec-filters--opened .ec-filters__wrap{\n    width:100%!important;max-width:none!important;box-sizing:border-box!important;\n    margin:12px 0 4px!important;border-radius:14px!important;border:1px solid #ffffff23!important;\n    background:linear-gradient(120deg,#222027,#15141a)!important;padding:8px 14px 13px!important\n  }\n  .ec-store__category-page .magma-mobile31b-filter[aria-expanded=true]::after{content:\"×\";margin-left:7px;font:500 20px/1 Arial}\n }\n}\n@media(min-width:595px){\n @layer mhWidePhone {\n  .ec-store__category-page .ec-filters--inline.ec-filters--opened .ec-filters__body>div:has(>.ec-filter--attribute-Brand):has(>.ec-filter--price){\n   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;column-gap:20px!important;align-items:start!important\n  }\n  .ec-store__category-page .ec-filters--inline .ec-filters__body>div:has(>.ec-filter--price)>.ec-filter--attribute-Brand{grid-row:1/span 2!important}\n }\n}";
  const mq=matchMedia(wixPhone?'(max-width:1100px)':'(max-width:767px)'),category='.ec-store.ec-store__category-page';
  const marker='data-magma-mobile31b-toolbar',bodyMark='data-magma-mobile31b';
  const labels={'':'Recommended',purchaseQuantityDesc:'Bestsellers',addedTimeDesc:'Newest Arrivals',priceAsc:'Price: Low to High',priceDesc:'Price: High to Low',nameAsc:'Alphabetical (A–Z)',nameDesc:'Alphabetical (Z–A)'};
@@ -3323,7 +3323,7 @@ function productLink(candidate,id){
      filter.addEventListener('click',()=>{
        if(!mq.matches)return;
        if(wixPhone && innerWidth>470 && !store.querySelector('.ec-filters--popup')){
-          const toggle=bar.querySelector('.grid-sort__item--filter :is(a,button,[role="button"]),.grid-sort__item--filter:is(a,button,[role="button"])');
+          const toggle=bar.querySelector('.grid-sort__item--filter');
           if(toggle){toggle.click();return}
        }
        if(typeof window.Ecwid?.showProductFilters==='function')window.Ecwid.showProductFilters();
@@ -3331,6 +3331,11 @@ function productLink(candidate,id){
      bar.insertBefore(filter,bar.firstChild);
    }else if(!canOpen&&filter){filter.remove();filter=null;}
    const active=chips(panels);
+   if(filter&&wixPhone){
+     const inline=store.querySelector('.ec-filters--inline');
+     if(inline && innerWidth>470)filter.setAttribute('aria-expanded',String(inline.classList.contains('ec-filters--opened')));
+     else filter.removeAttribute('aria-expanded');
+   }
    if(filter){const label='Filter ('+activeFilterCount(store,panels)+')';const span=filter.querySelector('span');if(span.textContent!==label)span.textContent=label;}
    for(const opt of select.options){const label=labels[opt.value];if(label&&opt.textContent!==label){remember(options,opt,opt.textContent,label);opt.textContent=label;}}
    const nextRoute=(location.pathname+' '+location.hash).match(/(?:-c|category\/|category=)(\d+)/i)?.[1]||location.pathname;
