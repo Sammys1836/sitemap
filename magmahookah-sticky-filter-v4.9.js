@@ -7521,7 +7521,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  const key='__magmaShippingChoiceV1',styleId='magma-shipping-choice-v1';
  if(window[key])return;
  const url=new URL(location.href),q=url.searchParams;
- const site=url.origin==='https://wix.ecwid.com'&&parent===top&&parent!==window&&/^\/wix\/app\/store(?:\/|$)/.test(url.pathname)&&
+ const site=url.origin==='https://wix.ecwid.com'&&parent===top&&parent!==window&&(/^\/wix\/app\/store(?:\/|$)/.test(url.pathname)||(q.get('deviceType')==='mobile'&&/^\/wix\/app\/mobile(?:\/|$)/.test(url.pathname)))&&
   q.get('viewMode')==='site'&&q.get('compId')==='TPASection_mhdutxbi'&&['desktop','mobile'].includes(q.get('deviceType'));
  const enabled=matchMedia(site?'all':'(max-width:767px)');
  const radio='input[type="radio"][name="delivery-shipping-option"]';
@@ -8788,7 +8788,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   const u=new URL(location.href),q=u.searchParams,shop='https://www.magmahookah.com';
   const search=u.pathname==='/wix/app/search'&&q.get('compId')==='comp-mi6mning';
   const cart=u.pathname==='/wix/app/cart_v2'&&q.get('compId')==='comp-mjackm91';
-  const store=/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)&&q.get('compId')==='TPASection_mhdutxbi';
+  const store=(/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||(q.get('deviceType')==='mobile'&&/^\/wix\/app\/mobile(?:\/|$)/.test(u.pathname)))&&q.get('compId')==='TPASection_mhdutxbi';
   const mobile=q.get('deviceType')==='mobile';
   if(u.origin!=='https://wix.ecwid.com'||parent===window||q.get('viewMode')!=='site'||window.__mhQuick49)return;
   if(mobile ? !(search||cart||store) : !(search&&q.get('deviceType')==='desktop'&&parent===top))return;
@@ -9075,7 +9075,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
 ;(()=>{
   const u=new URL(location.href),q=u.searchParams;
   if(parent!==top||parent===window||u.origin!=='https://wix.ecwid.com'||
-    !/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||q.get('compId')!=='TPASection_mhdutxbi'||
+    !(/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||(q.get('deviceType')==='mobile'&&/^\/wix\/app\/mobile(?:\/|$)/.test(u.pathname)))||q.get('compId')!=='TPASection_mhdutxbi'||
     !['desktop','mobile'].includes(q.get('deviceType'))||q.get('viewMode')!=='site'||document.getElementById('mh56-estimate'))return;
   const style=document.createElement('style');
   style.id='mh56-estimate';
@@ -9092,4 +9092,16 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
    '}';
   if(q.get('deviceType')==='mobile')style.textContent+='@layer magmaCartEstimate{'+scope+'::after{padding:8px 10px!important;font-size:12px!important;overflow-wrap:anywhere!important}}';
   (document.head||document.documentElement).append(style);
+})();
+
+// MAGMA • glass surfaces, Wix mobile storefront only
+;(()=>{
+ 'use strict';
+ const url=new URL(location.href),params=url.searchParams;
+ if(parent!==top||parent===window||url.origin!=='https://wix.ecwid.com'||
+    !/^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(url.pathname)||params.get('compId')!=='TPASection_mhdutxbi'||
+    params.get('deviceType')!=='mobile'||params.get('viewMode')!=='site'||document.getElementById('mh-store-glass'))return;
+ const css=document.createElement('style');css.id='mh-store-glass';
+ css.textContent="/* Only mount in the Wix mobile Ecwid storefront frame. */\n@layer magmaMobileGlass {\n  @media screen and (forced-colors:none) {\n    :root {\n      --mh-store-panel:\n        linear-gradient(148deg,rgba(255,255,255,.068),transparent 42%),\n        radial-gradient(ellipse at 95% 0,rgba(255,38,88,.057),transparent 58%),\n        linear-gradient(166deg,rgba(26,25,32,.92),rgba(15,15,20,.96));\n      --mh-store-edge:rgba(240,237,255,.155);\n      --mh-store-gleam:inset 0 1px 0 rgba(255,255,255,.065),0 4px 12px rgba(0,0,0,.13);\n    }\n    .ec-store .grid-category .grid-category__wrap-inner,\n    .ec-store .grid-product .grid-product__wrap-inner,\n    .ec-store .grid__description .magma-category-v81,\n    .ec-store.ec-store__product-page :is(.product-details__sidebar,.product-details__description .magma-layout-v81,.magma-stage351-trail,.magma-stage35-reviews),\n    .ec-store[data-magma-account63] :is([data-magma-account63-left],[data-magma-account63-right],[data-magma-account63-order]),\n    .ec-store [data-magma-favorites61-empty],\n    .ec-store .ec-footer[data-magma-favorites61-nav],\n    .ec-store .ec-cart.ec-cart--empty,\n    .ec-store .ec-cart :is(.ec-cart__products,[data-magma-cart17-step-group],[data-magma-cart16-step-group],[data-magma-mobile-order-v20]),\n    .ec-store .ec-cart .ec-cart-step--current > .ec-cart-step__wrap,\n    .ec-store .ec-cart .ec-cart-step--done:not(.ec-cart-step--current) > .ec-cart-step__wrap > .ec-cart-step__block {\n      background:var(--mh-store-panel) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    .ec-store :is(.grid-category__wrap-inner,.grid-product__wrap-inner):not(:focus-within,:active,:hover),\n    .ec-store :is(.magma-stage351-trail,.magma-stage35-reviews,[data-magma-account63-left],[data-magma-account63-right],.ec-cart--empty) {\n      box-shadow:var(--mh-store-gleam) !important;\n    }\n    .ec-store :is(.grid-category__wrap-inner,.grid-product__wrap-inner):is(:active,:focus-within) {\n      border-color:#e73860 !important;\n    }\n    .ec-store .grid-product .grid-product__image,\n    .ec-store .grid-category .grid-category__image,\n    .ec-store[data-magma-favorites61] .grid-product .grid-product__image {\n      background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.085),rgba(255,255,255,.015) 75%) !important;\n      border-color:rgba(255,255,255,.095) !important;\n    }\n    .ec-store .ec-cart .ec-cart-summary {\n      background:linear-gradient(165deg,#19181f,#101015) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    .ec-store .ec-cart .ec-cart-summary :is(td,th) {\n      background-color:transparent !important;\n    }\n    .ec-store .magma-mobile31b-filter:not(:active,:focus-visible,:disabled),\n    .ec-filters.ec-filters--popup.ec-filters--opened .ec-filters__top {\n      background:var(--mh-store-panel) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    @media (prefers-reduced-transparency:reduce) {\n      :root { --mh-store-panel:#17161c; --mh-store-edge:#393740; --mh-store-gleam:none }\n    }\n  }\n}\n";
+ (document.head||document.documentElement).append(css);
 })();
