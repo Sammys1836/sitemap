@@ -1,0 +1,15 @@
+{
+  "name": "MAGMA Shipping",
+  "short_name": "MAGMA Shipping",
+  "description": "Open MagmaHookah.com shipping orders in Pirate Ship.",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./#orders",
+  "display": "standalone",
+  "background_color": "#0b0b0e",
+  "theme_color": "#0b0b0e",
+  "icons": [
+    {"src": "./magma-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "./magma-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}
