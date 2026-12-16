@@ -10053,3 +10053,563 @@ style.textContent+=`
   (document.head||document.documentElement).append(style);
 })();
 // MAGMA desktop ice end
+
+// MAGMA My Account · customer dashboard for the Ecwid store frame
+;(() => {
+  'use strict';
+  if (location.origin !== 'https://wix.ecwid.com' || window === parent ||
+      !/^\/wix\/app\/(?:store|mobile)(?:\/|$)/.test(location.pathname)) return;
+  const accountTheme="*{box-sizing:border-box}\n:host,.magPage{--accent:#ff2753;--text:#f7f5f8;--secondary:#c3bdc7;--soft:#ada6b2;--line:#ffffff20;--in:#100f14;color:var(--text);font:400 14px/1.55 Sora,Arial,sans-serif;text-align:left;color-scheme:dark}\n:host{display:block;width:100%;max-width:100%;margin:6px 0 28px}\n.mast{background:#0e0b10db;border-bottom:1px solid #49202c}.mast>div,.row,.head,.buttons,button,.switch,.ident,.orderhead,.line,.align{display:flex;align-items:center;gap:12px}\nh1,h2,h3,p{margin:0}h1,h2,h3{letter-spacing:-.035em;line-height:1.3;font-weight:700}h1{font-size:clamp(26px,3vw,34px)}h2{font-size:20px}h3{font-size:16px}p{color:var(--secondary)}.desc{font-size:13px;color:var(--secondary);margin-top:4px}.small{font-size:12px}.quiet{color:var(--soft)}.row,.head,.orderhead,.line{justify-content:space-between}\nsvg{flex:none;width:19px;height:19px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}\nbutton,input,select{font:inherit;color:inherit}button{border:0;cursor:pointer;border-radius:10px;font-weight:600;background:none;justify-content:center;gap:8px;padding:0;min-height:38px;line-height:1.35;transition:background .16s,border-color .16s,color .16s}button:disabled{opacity:.6;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ff5476;outline-offset:3px}\n.outline,.accent,.square,.ghost{font-size:13px;min-height:42px;padding:9px 16px;border:1px solid #ffffff2e;background:linear-gradient(#ffffff0a,#ffffff03)}\n.accent{background:linear-gradient(165deg,#af163e,#76112b 70%,#4d111e);border-color:#f63160;color:white;box-shadow:inset 0 1px 0 #ffffff1a}\n.square{padding:0;width:42px;flex-shrink:0;border-radius:12px}.ghost{border-color:transparent;background:none;color:var(--secondary)}.text{min-height:34px;font-size:13px;color:#ff6585;gap:3px}.text svg{width:16px}.mini{font-size:12px}.danger{color:#ff6b89}\n@media(hover:hover){.outline:hover,.square:hover,.ghost:hover{background:#ff234b13;border-color:#eb3b5c92;color:#fff}.accent:hover{background:linear-gradient(165deg,#c61e4b,#920e31 75%,#681729)}.text:hover{color:white}.switch button:hover{background-color:#ffffff09;color:white}}\n.pageTitle{margin:0 0 24px}.pageTitle h1:after{content:'';display:block;margin-top:10px;width:50px;height:3px;background:#ff184a;border-radius:3px}\n.stage{display:grid;grid-template-columns:248px minmax(0,1fr);gap:22px;align-items:start}\n.panel{background:radial-gradient(ellipse 370px 192px at 105% -25%,#6c12293d,transparent),linear-gradient(140deg,#1c191f,#141218 62%);border:1px solid #40323b;border-radius:19px;padding:22px;min-width:0;box-shadow:0 9px 24px #00000020,inset 0 1px #ffffff06}\n.sidebar{padding:10px;background:radial-gradient(ellipse 265px 235px at 15% -11%,#84273f66,transparent),linear-gradient(148deg,#211b22,#131117 70%)}.ident{gap:12px;padding:14px 9px 21px;min-width:0;border-bottom:1px solid var(--line)}.ident b{font-size:15px;letter-spacing:-.025em}.ellipsis{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.email{font-size:11px;color:var(--secondary);margin-top:3px}.avatar,.stamp{display:flex;align-items:center;justify-content:center;flex-shrink:0;background:linear-gradient(140deg,#66192e,#300e1d);border:1px solid #a73a55;color:#ffd9e4;border-radius:100%;width:46px;height:46px;font-weight:600;font-size:16px}\n.switch{flex-direction:column;gap:6px;padding:15px 0 4px}.switch button{width:100%;font-size:13px;letter-spacing:-.01em;min-height:48px;color:#d6d1d9;justify-content:flex-start;padding:0 14px;gap:13px;border:1px solid transparent;border-radius:11px;font-weight:500}.switch button[aria-current]{color:white;font-weight:600;border-color:#c33256;background:linear-gradient(100deg,#721a32,#39111f)}.switch button[aria-current] svg{color:#ff7090}.counter{margin-left:auto;padding:2px 7px;background:#ffffff0f;border-radius:8px;font-size:11px;color:#e8e2ea}.switch button[aria-current] .counter{color:#fff}.mobile{display:none}\n.well{min-width:0;display:grid;gap:18px}.banner{position:relative;overflow:hidden;background:radial-gradient(ellipse 325px 260px at 92% 80%,#a80e39a8,transparent),linear-gradient(108deg,#251d26,#260e18 64%,#470f21);border-color:#733043;min-height:128px;display:flex;align-items:center;padding:24px 28px}.banner h2{font-size:clamp(21px,2.1vw,28px);margin-bottom:6px}.banner p{font-size:13px;color:#e2ced7}.banner>div{position:relative;z-index:1;max-width:82%}.banner .motif{width:290px;position:absolute;right:-8px;top:0;bottom:0;height:100%;stroke-width:1;opacity:.74;pointer-events:none}\n.head{margin-bottom:17px;min-height:33px;gap:8px}.head h2,.sect{display:flex;align-items:center;gap:11px}.head h2:before{content:'';width:3px;height:20px;background:#ff2452;border-radius:10px}\n.twocol,.productGrid,.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.productGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.twocol .panel{display:flex;flex-direction:column}.tags,.status,.badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500}.badge,.status{border:1px solid #ffffff2b;background:#ffffff08;border-radius:30px;line-height:20px;padding:2px 10px;color:#e4dce7}.status{background:#163d32a6;border-color:#36806580;color:#8be7c3}.status:before{content:'';background:currentColor;width:6px;height:6px;border-radius:50%}.status.shipped{color:#97c6ff;background:#18345696;border-color:#38639096}.badge.default{color:#ffacc1;background:#a7113a24;border-color:#94273f}\n.line{border-top:1px solid var(--line);padding:15px 0}.line:first-child{border:none}.orderhead{justify-content:flex-start;gap:13px;margin:0 0 14px;flex-wrap:wrap;font-size:13px}.orderhead time{color:var(--secondary);font-size:12px}.orderhead .status{margin-left:auto}.orderbody{display:flex;align-items:center;border-block:1px solid var(--line);gap:15px;padding:16px 0;margin-bottom:15px}.orderbody>div:nth-child(2){flex:1;min-width:0}.cost{font-size:17px;font-weight:650;white-space:nowrap}.cost .quiet{display:block;font-weight:400;text-align:right;font-size:12px}\n.photos{display:flex;gap:7px}.thumb{width:70px;height:70px;background:radial-gradient(ellipse 115% 125% at 94% -15%,#551329,transparent 85%),linear-gradient(130deg,#332d34,#0f0e13 79%);border:1px solid #ffffff20;border-radius:13px;display:grid;place-items:center;overflow:hidden;flex:none}.thumb img{display:block;object-fit:contain;width:100%;height:100%;max-height:inherit;min-height:0;min-width:0;padding:5px}.thumb{grid-template:minmax(0,1fr)/minmax(0,1fr)}.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;align-items:start}.strip .thumb{width:100%;height:auto;aspect-ratio:1}.strip b,.productGrid h3{display:block;font-size:12px;line-height:1.4;margin:9px 0 3px;letter-spacing:-.02em}.strip span{font-size:12px;color:var(--secondary)}.strip .thumb img{padding:7px}.strip>div{min-width:0}\n.address{margin-top:12px;overflow-wrap:anywhere;font-size:13px;line-height:1.75}.address strong{font-size:14px;color:white;display:block;margin-bottom:4px}.addr-icon{color:#ff728f}.bottom{margin-top:auto;padding-top:14px}.buttons{gap:9px;flex-wrap:wrap}.right{justify-content:flex-end}.buttons .accent svg{width:17px}\n.productGrid .panel{padding:12px}.productGrid .thumb{width:100%;height:auto;aspect-ratio:1.25}.productGrid .thumb img{padding:12px}.productGrid .cost{font-size:16px}.productGrid .outline{width:100%;margin-top:10px}.productGrid h3{font-size:15px;margin-top:3px}.productGrid .quiet{font-size:11px;margin-top:11px}.productGrid article{display:flex;flex-direction:column}.productGrid article div:last-child{margin-top:auto}.productGrid .square{border:none;width:37px;min-height:37px;background:none;color:#ff436b}.productGrid .square svg{fill:currentColor}\n@media(max-width:1000px){.stage{grid-template-columns:207px minmax(0,1fr);gap:15px}.panel{padding:17px}.sidebar{padding:8px}.ident{gap:9px;padding:11px 7px 16px}.avatar{width:39px;height:39px;font-size:14px}.head h2{font-size:17px}.head .text{font-size:12px}.twocol{gap:12px}.strip{gap:6px}.switch button{padding:0 11px;gap:8px}.strip b{font-size:11px}.orderbody .thumb{width:58px;height:58px}.orderbody{gap:10px}.banner{min-height:112px}}\n@media(max-width:835px){.stage{display:block}.sidebar{margin-bottom:18px;padding:6px 4px;border-radius:14px}.ident,.counter,.desktop{display:none}.mobile{display:inline}.switch{flex-direction:row;padding:0;gap:1px}.switch button{flex:1;flex-direction:column;padding:7px 0;gap:5px;font-size:11px;min-width:0}.switch svg{width:19px;height:19px}.mast>div{height:66px;gap:9px}.mast img{width:172px;height:31px}.mast .tag{font-size:10px}.magPage main{padding-top:23px}.pageTitle{margin-bottom:15px}.pageTitle h1:after{margin-top:7px}.banner h2{font-size:23px}.banner{padding:20px}.head{margin-bottom:12px}.well{gap:14px}}\n@media(max-width:620px){.magPage main,.mast>div,.foot{width:93%}.mast>div{gap:7px}.mast img{width:139px;height:26px}.mast .divider,.mast .marker{display:none}.mast .tag{letter-spacing:.4px;font-size:9px}.mast button,.pageTitle button{font-size:12px;padding:6px;min-height:38px}.mast button{min-width:45px}.mast button svg{width:17px}.pageTitle h1{font-size:25px}.pageTitle .buttons{gap:4px}.switch button{font-size:10.5px;min-height:57px;gap:5px}.twocol{grid-template-columns:1fr;gap:14px}.banner{min-height:105px;padding:17px}.banner h2{font-size:21px;max-width:100%;overflow-wrap:anywhere}.banner p{font-size:12px}.banner .motif{width:170px;right:-39px;opacity:.55}.banner>div{max-width:86%}.orderbody .thumb{width:52px;height:52px}.orderbody h3{font-size:14px}.orderbody .desc{font-size:12px}.orderbody .thumb:not(:first-child){display:none}.orderbody .cost{font-size:15px}.orderhead{gap:6px 11px}.orderhead time{font-size:11px;order:3;width:100%}.buttons{gap:7px}.buttons :is(.outline,.accent){padding:9px 12px;font-size:12px}.panel{border-radius:15px;padding:16px}.sidebar{padding:5px 3px}.strip b{font-size:12px}.productGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.productGrid .panel{padding:9px}.productGrid .thumb{aspect-ratio:1}.productGrid h3{font-size:13px}.productGrid .outline{font-size:12px;padding:7px}.productGrid .cost{font-size:14px}.formgrid{gap:12px}.formgrid .widePhone{grid-column:1/-1}input,select{font-size:16px}.foot{font-size:11px;align-items:flex-start}.foot svg{width:15px}.square{min-height:40px;width:40px}.text{min-height:38px}.cost{font-size:15px}.line{gap:8px}.line h3{font-size:13px}.formend button{font-size:12px;padding:9px 10px}dialog .formgrid{gap:10px}dialog .panel{padding:15px}.orderbody .photos{gap:0}}\n@media(max-width:365px){.switch button{font-size:9.5px}.orderbody .thumb{width:44px;height:44px}.orderbody .cost{font-size:13px}.panel{padding:12px}.sidebar{padding:4px 2px}.mast .tag{font-size:8px}.mast img{width:125px}.mast .small,.head .text{font-size:11px}.productGrid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr}.buttons .accent svg{display:none}.head h2{font-size:16px}.orderbody h3{font-size:13px}}\n@media(prefers-reduced-motion:reduce){*{transition:none!important}}\n\n.notice{color:#ff9db1;margin-top:6px}.notice:empty{display:none}.formend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding-top:16px}.sample{margin:12px 0;font-size:13px}.banner h2{overflow-wrap:anywhere}:host{min-width:0;grid-column:1/-1;flex:0 0 100%;align-self:stretch;}";
+const symbols = {
+  home:'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
+  wishlist:'M20.84 5.61a5.5 5.5 0 0 0-7.78 0L12 6.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 22.2l8.84-8.81a5.5 5.5 0 0 0 0-7.78z',
+  orders:'m12 2 9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
+  addresses:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  details:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2',
+  logout:'M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5 M15 7l5 5-5 5 M20 12H9',
+  cart:'M2 4h3l2.5 11h11.7L22 7H6 M10 19a1 1 0 1 0-2 0 1 1 0 1 0 2 0 M19 19a1 1 0 1 0-2 0 1 1 0 1 0 2 0',
+  repeat:'M21 12a9 9 0 1 1-2.6-6.4L21 8 M21 3v5h-5',
+  arrow:'m9 6 6 6-6 6',edit:'M4 15 16 3l5 5L9 20l-6 1z M13 6l5 5',close:'M6 6l12 12M18 6 6 18',
+  add:'M12 4v16M4 12h16',minus:'M5 12h14',check:'M4 12l5 5 11-11',reset:'M3 12a9 9 0 1 0 3-6.5L3 8m0-5v5h5',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3',info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 11v5 M12 7v.3'
+};
+const icon = k=>k?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+symbols[k]+'"/></svg>':'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
+const money=x=>'$'+Number(x).toFixed(2);
+const btn=(a,label,cls='outline',ic='',idx='',aria='')=>'<button type="button" class="'+cls+'" data-act="'+a+'" data-idx="'+idx+'"'+(aria?' aria-label="'+esc(aria)+'"':'')+'>'+icon(ic)+label+'</button>';
+const link=(a,label,idx='')=>btn(a,label+icon('arrow'),'text','',idx);
+const title=(s,more='')=>'<div class="head"><h2>'+s+'</h2>'+more+'</div>';
+const photo=p=>'<div class="thumb">'+(p.image?'<img alt="" src="'+esc(p.image)+'" loading="lazy" referrerpolicy="no-referrer">':icon('orders'))+'</div>';
+const tabdefs=[['home','Dashboard','Home'],['wishlist','My Wishlist','Wishlist'],['orders','My Orders','Orders'],['addresses','Addresses','Addresses'],['details','Account Details','Details']];
+function renderRail(model,tab){
+ const p=model.profile, name=p.display||[p.first,p.last].filter(Boolean).join(' ')||'My Account';
+ const letters=name.split(/\s+/u).filter(Boolean).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase();
+ return '<aside class="sidebar panel"><div class="ident"><div class="avatar">'+esc(letters)+'</div><div class="grow"><b class="ellipsis">'+esc(name)+'</b><div class="email ellipsis">'+esc(p.email)+'</div></div></div><nav class="switch" aria-label="My Account">'+tabdefs.map(([key,label,short])=>{
+  const n=key==='wishlist'&&model.wishlistCount!=null?model.wishlistCount:key==='addresses'?model.addresses.length:null;
+  return '<button type="button" aria-label="'+label+'" data-act="'+key+'"'+(tab===key?' aria-current="page"':'')+'>'+icon(key)+'<span class="desktop">'+label+'</span><span class="mobile">'+short+'</span>'+(n!=null?'<span class="counter">'+Number(n)+'</span>':'')+'</button>';
+ }).join('')+'</nav></aside>';
+}
+function banner(p){
+ const name=p.display||p.first||'';
+ return '<section class="banner panel"><div><h2>Welcome back'+(name?', '+esc(name):'')+'</h2><p>Track orders, revisit favorites and manage your details.</p></div><svg class="motif" viewBox="0 0 300 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">'+
+ Array.from({length:16},(_,i)=>'<path d="M'+(4+i*6)+' 174 C'+(220-i*5)+' '+(138-i*5)+' '+(106+i*10)+' '+(75+i*4)+' '+(231+i*8)+' -16" stroke="rgba(255,105,139,'+(.14+.014*i)+')"/>').join('')+'</svg></section>';
+}
+function savedStrip(items){
+ if(!items.length)return '<p class="desc">Open your wishlist to see saved products.</p>';
+ return '<div class="strip">'+items.slice(0,3).map(p=>'<div>'+photo(p)+'<b class="ellipsis" title="'+esc(p.name)+'">'+esc(p.short||p.name)+'</b>'+(p.price!=null?'<span>'+money(p.price)+'</span>':'')+'</div>').join('')+'</div>';
+}
+function addressText(a,primary=false){
+ return '<div class="align">'+icon('addresses')+'<h3>'+esc(a.label||'Shipping address')+'</h3>'+(primary?'<span class="badge default">Default</span>':'')+'</div><p class="address"><strong>'+esc(a.recipient)+'</strong>'+[a.line1,a.line2,[a.city,[a.state,a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.country&&!['US','United States'].includes(a.country)?a.country:'',a.phone].filter(Boolean).map(esc).join('<br>')+'</p>';
+}
+function frame(model,tab,content){
+ return '<div class="row pageTitle"><h1>My Account</h1><div class="buttons">'+btn('logout','Sign Out','ghost','logout')+'</div></div><div class="stage">'+renderRail(model,tab)+'<div class="well" tabindex="-1">'+content+'</div></div>';
+}
+function wishTile(model){
+ return '<section class="panel">'+title('My Wishlist',link('wishlist','View All'))+savedStrip(model.wishlist)+'</section>';
+}
+// Mount inside the Ecwid store frame after authentication. Obtain customerId
+// from the verified account binding. The server must authorize every account
+// read and update independently. These checks only guard against stale UI.
+const pages = new Map([
+  ['wishlist', 'account/favorites'], ['orders', 'account'],
+  ['addresses', 'account/address-book'], ['cart', 'cart']
+]);
+const fields = ['name', 'companyName', 'street', 'city', 'countryCode',
+  'countryName', 'postalCode', 'stateOrProvinceCode', 'phone'];
+const positive = n => Number.isSafeInteger(n) && n > 0;
+const validString = s => typeof s === 'string' && s.trim().length > 0;
+const sessionError = 'Sign in again to refresh your account.';
+const review = 'Check your cart before trying again.';
+
+// Ecwid can call back after its page has changed. Do not retry a write on timeout.
+function request(run) {
+  return new Promise((resolve, reject) => {
+    const error = () => { clearTimeout(timer); reject(new Error(review)); };
+    const timer = setTimeout(error, 12000);
+    try { run(value => { clearTimeout(timer); resolve(value); }, error); }
+    catch { error(); }
+  });
+}
+
+function addressBook(customer) {
+  const entries = customer.shippingAddresses ?? [];
+  return entries.filter(a => Number.isSafeInteger(a?.id) && a.id >= 0 && a.person)
+    .map(({ id, person }) => Object.freeze({
+      id, person: Object.freeze(Object.fromEntries(fields
+        .filter(key => typeof person[key] === 'string').map(key => [key, person[key]])))
+    }));
+}
+
+function createAccountCart(api, { ownerId, customerId }) {
+  if (!positive(ownerId) || !positive(customerId)) throw new Error(sessionError);
+  let active = true, pending = false;
+  const used = new WeakSet();
+  async function current() {
+    if (!active) throw new Error(sessionError);
+    const c = await request(ok => api.Customer.get(ok));
+    if (!active || c?.id !== customerId || c.ownerId !== ownerId || !validString(c.email))
+      throw new Error(sessionError);
+    return c;
+  }
+  async function action(event, task) {
+    // Call directly from a real button handler, including keyboard activation.
+    if ((typeof MouseEvent === 'function' && !(event instanceof MouseEvent)) ||
+        event?.type !== 'click' || event.isTrusted !== true || !event.currentTarget ||
+        used.has(event)) throw new Error('Choose an action on your account page.');
+    used.add(event);
+    if (pending) throw new Error('Wait for the previous action to finish.');
+    pending = true;
+    try { return await task(); }
+    finally { pending = false; }
+  }
+
+  return Object.freeze({
+    // Dispose on logout, customer change or unmount. Do not cache these results.
+    dispose() { active = false; },
+    async addresses() { return addressBook(await current()); },
+    open(event, tab) {
+      return action(event, async () => {
+        if (!pages.has(tab)) throw new Error('Unknown account section.');
+        await current();
+        api.openPage(pages.get(tab));
+      });
+    },
+    useAddress(event, address) {
+      return action(event, async () => {
+        // Ecwid numbers saved addresses from zero. Reordering or deletion can
+        // silently change the recipient at that index, so verify every field.
+        const fresh = addressBook(await current()).find(a => a.id === address?.id);
+        if (!fresh || !fields.every(k => fresh.person[k] === address.person?.[k]) ||
+            !['street', 'city', 'name'].every(k => validString(fresh.person[k])) ||
+            !(validString(fresh.person.countryName) || validString(fresh.person.countryCode)))
+          throw new Error('Refresh your saved addresses and choose one again.');
+        await request((ok, fail) => api.Cart.setAddress({ ...fresh.person }, () => ok(), fail));
+        await current();
+      });
+    },
+  });
+}
+// This view contains no sample customers, password fields or checkout form.
+// Ecwid owns order actions, wishlist changes, sign-in and identity edits.
+function mountAccount(host, model, onAction) {
+  const scope=host.attachShadow({mode:'open'});
+  const style=document.createElement('style');
+  style.textContent=accountTheme;
+  const app=document.createElement('div');
+  const note=document.createElement('div');
+  note.className='notice';note.setAttribute('role','status');
+  scope.append(style,app,note);
+  let closed=false,busy=false;
+  function addresses() {
+    const cards=model.addresses.map((a,i)=>'<section class="panel">'+addressText(a)+
+      '<div class="bottom">'+btn('pick','Use for Cart','outline','cart',i)+'</div></section>').join('');
+    return '<section class="panel">'+title('Addresses',btn('manage','Address Book','outline','addresses'))+
+      '<p class="desc">'+(cards?'Choose a saved delivery address for the current cart.':'No saved shipping addresses are available for this account.')+'</p></section>'+
+      (cards?'<div class="twocol">'+cards+'</div>':'');
+  }
+  function home(){
+    const order='<section class="panel">'+title('My Orders',link('orders','View Orders'))+
+       '<p class="desc">View your order history below and select Buy Again to reorder available items.</p></section>';
+    const addr=model.addresses[0];
+    const summary='<section class="panel">'+title('Shipping Address',link('addresses','View All'))+
+      (addr?addressText(addr):'<p class="desc">Use your address book to review saved shipping details.</p>')+'</section>';
+    return banner({...model.profile,display:model.profile.first||model.profile.display})+order+
+      '<div class="twocol">'+wishTile(model)+summary+'</div>';
+  }
+  function render(tab,prompt=null){
+    const content=prompt??(tab==='addresses'?addresses():home());
+    app.innerHTML=frame(model,tab,content);
+    note.textContent='';
+    const heading=app.querySelector('h1');
+    heading.setAttribute('role','heading');heading.setAttribute('aria-level','2');
+    heading.textContent='Dashboard';
+  }
+  function shipping(i){
+    if(!model.addresses[i])return;
+    render('addresses','<section class="panel">'+title('Use this shipping address?')+
+      addressText(model.addresses[i])+'<p class="sample">This replaces the shipping address in your current cart. You can review it before payment.</p>'+
+      '<div class="formend">'+btn('addresses','Cancel')+btn('use','Use This Address','accent','check',i)+'</div></section>');
+    app.querySelector('[data-act="use"]').focus({preventScroll:true});
+  }
+  async function click(event){
+    const button=event.target.closest('button[data-act]');
+    if(closed||busy||!button||!event.isTrusted)return;
+    const action=button.dataset.act, index=Number(button.dataset.idx);
+    if(action==='home'||action==='addresses'){
+      render(action);app.querySelector('.switch [aria-current]').focus({preventScroll:true});return;
+    }
+    if(action==='pick'){shipping(index);return;}
+    busy=true;
+    const was=button.disabled;
+    button.disabled=true;
+    try{
+      await onAction(action,index,event);
+      if(!closed && action==='use'){
+        render('addresses','<section class="panel">'+title('Address Applied')+
+          '<p>Your current cart now uses this shipping address.</p>'+addressText(model.addresses[index])+
+          '<div class="formend">'+btn('addresses','Addresses')+btn('cart','View Cart','accent','cart')+'</div></section>');
+        app.querySelector('[data-act="cart"]').focus({preventScroll:true});
+      }
+    }catch(err){
+      if(!closed)note.textContent=action==='use'?'Review the shipping address in your cart before continuing.':'Use the original account controls below or reopen My Account.';
+    }finally{busy=false;button.disabled=was;}
+  }
+  render('home');
+  app.addEventListener('click',click);
+  return ()=>{ closed=true;app.removeEventListener('click',click);scope.replaceChildren(); };
+}
+// Runs in the existing Wix Ecwid store frame, alongside createAccountCart and
+// mountAccount. Only the dashboard host and its shadow tree belong to this code.
+;(() => {
+  'use strict';
+  const url = new URL(location.href), q = url.searchParams;
+  const single = key => q.getAll(key).length === 1 ? q.get(key) : '';
+  const device = single('deviceType');
+  if (window === parent || url.origin !== 'https://wix.ecwid.com' ||
+      single('viewMode') !== 'site' || single('compId') !== 'TPASection_mhdutxbi' ||
+      !['desktop', 'mobile'].includes(device) ||
+      !(/^\/wix\/app\/store(?:\/|$)/.test(url.pathname) ||
+        device === 'mobile' && /^\/wix\/app\/mobile(?:\/|$)/.test(url.pathname))) return;
+  const key = Symbol.for('magma.account.dashboard.v1');
+  if (window[key]) return;
+  window[key] = true;
+
+  const ownerId = 126092259;
+  const account = '.ec-store.ec-store__account-page';
+  const nativeCart = account + ' .ec-store__content-wrapper > .ec-cart';
+  const blocked = '.ec-store__cart-page,.ec-store__checkout-page,[data-magma-account63="guest"]';
+  const proxy = 'button[data-magma-account17-proxy]';
+  const enabled = el => el?.isConnected && !el.matches(':disabled,[aria-disabled="true"]');
+  const clean = s => typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '';
+  const unavailable = 'Use the account controls below or reopen My Account.';
+  let api, session, frame, version = 0, expectedId, suspended = false, onAccount = true;
+  const valid = c => Number.isSafeInteger(c?.id) && c.id > 0 && c.ownerId === ownerId &&
+    (expectedId === undefined || c.id === expectedId) && typeof c.email === 'string' &&
+    /^[^\s@]+@[^\s@]+$/.test(c.email);
+
+  function controls() {
+    if (!onAccount || suspended || expectedId === null) return;
+    const cart = document.querySelector(nativeCart);
+    if (!cart || cart.closest(blocked) || cart.matches('.ec-cart--anonymous') ||
+        cart.querySelector('.ec-login-form,.ec-cart-step--signin')) return;
+    const side = cart.querySelector('.ec-cart__sidebar');
+    const identity = side?.querySelector('.ec-cart__account-info .ec-cart-step--email');
+    const body = cart.querySelector('.ec-cart__body');
+    const logout = side?.querySelector(proxy) || [...(side?.querySelectorAll('a,button') || [])]
+      .find(el => /^sign out$/i.test(clean(el.textContent)));
+    if (!identity || !body || !enabled(logout)) return;
+    const edit = identity.querySelector('.ec-cart-step__change a,a.ec-cart-step__change');
+    return { cart, identity, side, body, logout, edit };
+  }
+
+  function readCustomer() {
+    return new Promise((resolve, reject) => {
+      const failure = () => { clearTimeout(timer); reject(new Error(unavailable)); };
+      const timer = setTimeout(failure, 8000);
+      try {
+        if (api.getOwnerId && Number(api.getOwnerId()) !== ownerId) return failure();
+        api.Customer.get(c => {
+          clearTimeout(timer);
+          if (valid(c)) resolve(c);
+          else failure();
+        });
+      } catch { failure(); }
+    });
+  }
+
+  function profileFor(c, identity) {
+    // During account switches the sidebar can still show the previous customer.
+    const email = clean(c.email);
+    const textNode = identity.querySelector('[data-magma-account63-profile-email],.ec-cart-step__text');
+    const shown = clean([...(textNode?.childNodes || [])]
+      .filter(n => !n.matches?.('.ec-cart-step__change,button')).map(n => n.textContent).join(' '));
+    const visibleEmail = shown.match(/[^\s@]+@[^\s@]+/u)?.[0];
+    if (visibleEmail && visibleEmail.toLowerCase() !== email.toLowerCase()) throw new Error(unavailable);
+    const heading = clean(identity.querySelector('[data-magma-account19-name],.ec-cart-step__title')?.textContent);
+    const name = clean(c.name) || (/@|^(?:e-?mail(?: address)?|guest|account|your name|name)$/i.test(heading) ? '' : heading);
+    const [given, ...family] = name.split(' ');
+    const first = clean(c.firstName) || given, last = clean(c.lastName) || family.join(' ');
+    return { first, last, display: clean(c.displayName) || [first,last].filter(Boolean).join(' '), email };
+  }
+
+  function savedAddress({ person }, index) {
+    const [line1, ...unit] = (person.street || '').split(/\r?\n/);
+    return { label: 'Address ' + (index + 1), recipient: clean(person.name),
+      line1: clean(line1), line2: clean(unit.join(' ')), city: clean(person.city),
+      state: clean(person.stateOrProvinceCode), zip: clean(person.postalCode),
+      country: clean(person.countryCode || person.countryName), phone: clean(person.phone) };
+  }
+
+  function favorites(side) {
+    const saved = new Map();
+    for (const img of side.querySelectorAll('.ec-cart-step--favorites a img')) {
+      const src = img.currentSrc || img.getAttribute('src');
+      if (!src) continue;
+      let u;
+      try { u = new URL(src, location.href); } catch { continue; }
+      if (u.protocol !== 'https:' || u.username || u.password ||
+          !/^(?:d2j6dbq0eux0bg\.cloudfront\.net|(?:[a-z0-9-]+\.)*ecwid\.com|static\.wixstatic\.com)$/.test(u.hostname)) continue;
+      const link = img.closest('a');
+      const name = clean(link.title || link.getAttribute('aria-label') || img.alt || img.title);
+      // Native product links can all carry the same javascript:; placeholder.
+      saved.set(u.href, { name: name || 'Saved item', image: u.href });
+    }
+    return [...saved.values()];
+  }
+
+  function release() {
+    ++version;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (!session) return;
+    const old = session;
+    session = null;
+    old.cart.dispose();
+    old.host.remove();
+    try { if (typeof old.cleanup === 'function') old.cleanup(); } catch {}
+  }
+
+  function show(target, focus = target) {
+    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+    focus?.focus({ preventScroll: true });
+  }
+
+  async function openDetails(native) {
+    const { edit, identity } = native;
+    if (!enabled(edit) || !/^edit(?: (?:account|profile|details|email))?$/i.test(clean(edit.textContent)))
+      throw new Error(unavailable);
+    const popup = '.ec-popup,[role="dialog"],.ecwid-popup';
+    const open = new Set([...document.querySelectorAll(popup)].filter(el => el.getClientRects().length));
+    show(identity, edit);
+    edit.click();
+    // The native editor can appear asynchronously. Never fill, submit or save it.
+    for (let i = 0; i < 20; i++) {
+      const root = document.querySelector(nativeCart);
+      if (!root || root.closest(blocked) || root.matches('.ec-cart--anonymous') ||
+          !onAccount || suspended || expectedId === null) return;
+      const scopes = [root.querySelector('.ec-cart__account-info'),
+        ...[...document.querySelectorAll(popup)].filter(el => !open.has(el))].filter(Boolean);
+      const field = scopes
+        .flatMap(scope => [...scope.querySelectorAll('input:not([type]),input[type="text"],input[type="email"]')])
+        .find(el => enabled(el) && !el.readOnly && el.getClientRects().length && !el.closest('[aria-hidden="true"]'));
+      if (field) {
+        if (!document.activeElement?.matches('input,textarea,select')) show(field);
+        return;
+      }
+      await new Promise(ok => setTimeout(ok, 50));
+    }
+    throw new Error(unavailable);
+  }
+
+  function handler(binding, entries) {
+    return async (action, index, event) => {
+      const active = () => session === binding && binding.host.isConnected &&
+        controls()?.cart === binding.native && event instanceof MouseEvent && event.isTrusted;
+      if (!active() || !event.currentTarget || event.type !== 'click') throw new Error(unavailable);
+      try {
+        if (['wishlist', 'cart', 'manage'].includes(action))
+          return await binding.cart.open(event, action === 'manage' ? 'addresses' : action);
+        if (action === 'use' && Number.isSafeInteger(index) && entries[index])
+          return await binding.cart.useAddress(event, entries[index]);
+        const customer = await readCustomer(), now = controls();
+        if (!active() || customer.id !== binding.id) throw new Error(unavailable);
+        if (action === 'orders') {
+          const focus = now.body.querySelector('[data-magma-account17-action="details"]') ||
+            now.body.querySelector('[tabindex],a[href]');
+          show(now.body, focus || now.body);
+        } else if (action === 'details') {
+          await openDetails(now);
+        } else if (action === 'logout') {
+          now.logout.click();
+        } else throw new Error(unavailable);
+      } catch {
+        throw new Error(action === 'use' ? 'Check your shipping address at checkout before continuing.' : unavailable);
+      }
+    };
+  }
+
+  async function refresh() {
+    frame = 0;
+    const native = controls();
+    if (!native) { release(); return; }
+    const token = ++version;
+    let cart;
+    try {
+      const customer = await readCustomer();
+      if (token !== version || controls()?.cart !== native.cart) return;
+      cart = createAccountCart(api, { ownerId, customerId: customer.id });
+      const entries = await cart.addresses();
+      const now = controls();
+      if (token !== version || now?.cart !== native.cart) { cart.dispose(); return; }
+      const orders = now.body.querySelectorAll('.ec-confirmation .ec-cart__order');
+      const favoriteCount = clean(now.side.querySelector('.ec-cart-step--favorites [data-magma-account19-fav-count]')?.textContent)
+        .match(/^(\d+)\s+items?$/i);
+      const model = { profile: profileFor(customer, now.identity), addresses: entries.map(savedAddress),
+        wishlist: favorites(now.side), wishlistCount: favoriteCount ? Number(favoriteCount[1]) : null,
+        orderCount: orders.length || null };
+      release();
+      const host = document.createElement('div');
+      host.setAttribute('data-mh-account-dashboard', '');
+      const binding = { host, native: native.cart, cart, id: customer.id };
+      session = binding;
+      native.cart.before(host);
+      try { binding.cleanup = mountAccount(host, model, handler(binding, entries)); }
+      catch { release(); }
+    } catch {
+      cart?.dispose();
+      if (token === version) release();
+    }
+  }
+
+  function schedule() {
+    if (!frame && !suspended && onAccount && expectedId !== null) frame = requestAnimationFrame(refresh);
+  }
+  const watched = account + ',.ec-cart,.ec-cart__sidebar,.ec-cart__account-info,.ec-cart-step--email,' +
+    '.ec-cart-step--favorites,.ec-cart__body,.ec-confirmation,.ec-cart__order,' + proxy;
+  const personal = '.ec-cart-step--email,.ec-cart-step--favorites';
+  const observer = new MutationObserver(records => {
+    if (session && (!session.host.isConnected || session.native !== controls()?.cart)) {
+      release();
+      schedule();
+      return;
+    }
+    if (records.some(r => {
+      const el = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      if (r.type === 'attributes' && r.attributeName === 'class')
+        return el?.matches(account + ',.ec-cart') && !!el.closest(account);
+      if (el?.closest(account) && el.closest(personal)) return true;
+      if (r.type !== 'childList') return r.attributeName === 'data-magma-account63' && el?.matches(account);
+      const nodes = [...r.addedNodes, ...r.removedNodes];
+      return nodes.some(n => !n.hasAttribute?.('data-mh-account-dashboard') &&
+        (n.matches?.(watched) || n.querySelector?.(watched)));
+    })) schedule();
+  });
+  function watch() {
+    observer.disconnect();
+    if (!suspended && onAccount && document.body) {
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true,
+        attributes: true, attributeFilter: ['class','data-magma-account63','src','alt','title','aria-label'] });
+      schedule();
+    }
+  }
+  function logout() {
+    expectedId = null;
+    release();
+    observer.disconnect();
+  }
+  function bind(tries = 0) {
+    api = window.Ecwid;
+    if (!api?.OnSetProfile?.add || !api.OnPageLoaded?.add || !api.Customer?.get || !document.body) {
+      if (tries < 80) setTimeout(() => bind(tries + 1), 250);
+      return;
+    }
+    api.OnSetProfile.add(c => {
+      if (!c) { logout(); return; }
+      release();
+      expectedId = c.id;
+      watch();
+    });
+    api.OnPageLoad?.add?.(() => { onAccount = false; release(); observer.disconnect(); });
+    api.OnPageLoaded.add(page => {
+      onAccount = ['ACCOUNT_SETTINGS','ACCOUNT_ROOT','ORDERS','ACCOUNT'].includes(page?.type);
+      release();
+      watch();
+    });
+    document.addEventListener('click', e => {
+      if (!session) return;
+      const el = e.target?.closest?.('button,a');
+      if (el && session.native.contains(el) &&
+          (el.matches(proxy) || /^sign out$/i.test(clean(el.textContent)))) logout();
+    }, true);
+    addEventListener('pagehide', () => { suspended = true; release(); observer.disconnect(); });
+    addEventListener('pageshow', () => { suspended = false; watch(); });
+    watch();
+  }
+  bind();
+})();
+// Optional prefill in the cart only. A normal checkout does not require it.
+// Never update any address until the signed-in customer confirms their choice.
+;(() => {
+  const u=new URL(location.href), q=u.searchParams;
+  if(parent===window||parent!==top||u.origin!=='https://wix.ecwid.com'||
+     !/^\/wix\/app\/(?:store|mobile)(?:\/|$)/.test(u.pathname)||
+     q.get('compId')!=='TPASection_mhdutxbi'||q.get('viewMode')!=='site'||
+     !['desktop','mobile'].includes(q.get('deviceType'))||window.__mhCartAddressBookV1)return;
+  window.__mhCartAddressBookV1=true;
+  const selector='.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart-step--email.ec-cart-step--current .ec-cart__email #ec-cart-email-input';
+  let age=0,binding=null,timer,settle,api,blocked=false;
+  const normalized=s=>String(s||'').trim().toLowerCase();
+  function reset(){
+    ++age;
+    clearTimeout(timer);clearTimeout(settle);
+    if(binding){binding.cart.dispose();binding.el.remove();binding=null;}
+  }
+  function eligible(input,customer){
+    return !blocked && input.isConnected && input.matches(selector) &&
+      customer.ownerId===126092259 && Number.isSafeInteger(customer.id) && customer.id>0 &&
+      typeof customer.email==='string' && customer.email.includes('@') &&
+      normalized(input.value)===normalized(customer.email);
+  }
+  function start(){
+    const input=document.querySelector(selector);
+    if(!input||blocked||!api?.Cart?.setAddress){reset();return;}
+    if(binding?.el.isConnected && binding.input===input && normalized(input.value)===binding.email)return;
+    reset();
+    const token=age;
+    api.Customer.get(async c=>{
+      if(!c||token!==age||!eligible(input,c))return;
+      const cart=createAccountCart(api,{ownerId:126092259,customerId:c.id});
+      let addresses;
+      try {addresses=(await cart.addresses()).filter(a=>a.person.name&&a.person.street&&a.person.city&&(a.person.countryName||a.person.countryCode));}
+      catch {cart.dispose();return;}
+      if(!addresses.length||token!==age||!eligible(input,c)){cart.dispose();return;}
+      const el=document.createElement('div');
+      el.setAttribute('data-mh-delivery-picker','');
+      const slot=el.attachShadow({mode:'open'});
+      slot.innerHTML='<style>:host{display:block;max-width:100%;margin:8px 0;color:#f8f7fb;font:500 13px/1.55 Sora,Arial,sans-serif}*{box-sizing:border-box}summary{cursor:pointer;color:#ff7794;line-height:38px}section{display:grid;gap:10px;padding:12px;background:#19171e;border:1px solid #433039;border-radius:13px}select,button{background:#110f15;color:#fff;border:1px solid #51434a;font:500 16px Sora,Arial,sans-serif;border-radius:9px;min-width:0;max-width:100%;min-height:44px;padding:6px 9px}button{background:linear-gradient(#641529,#2e121d);border-color:#ed254f;font-size:13px;cursor:pointer}button:disabled{opacity:.55}p{margin:0;color:#cdc8cf;overflow-wrap:anywhere}:focus-visible{outline:2px solid #fa5577;outline-offset:2px}</style><details><summary>Use a saved shipping address</summary><section><select aria-label="Saved shipping address"><option value="">Choose an address</option></select><p class="chosen"></p><button type="button" disabled>Use This Address</button><p role="status">This will replace the shipping address in your current cart.</p></section></details>';
+      const menu=slot.querySelector('select'),chosen=slot.querySelector('.chosen'),button=slot.querySelector('button'),notice=slot.querySelector('[role=status]');
+      addresses.forEach(({person:p},i)=>menu.add(new Option([p.street.split('\n')[0],p.city].join(', '),String(i))));
+      menu.onchange=()=>{
+        const p=addresses[menu.selectedIndex-1]?.person;
+        chosen.textContent=p?[p.name,p.street,p.city,p.stateOrProvinceCode,p.postalCode,p.countryCode].filter(Boolean).join(', '):'';
+        notice.textContent='This will replace the shipping address in your current cart.';
+        button.disabled=!p;
+      };
+      button.onclick=async event=>{
+        if(!event.isTrusted || token!==age || !el.isConnected || !eligible(input,c)){reset();return;}
+        const selected=addresses[menu.selectedIndex-1];if(!selected)return;
+        button.disabled=true;menu.disabled=true;notice.textContent='Applying address…';
+        try{
+          await cart.useAddress(event,selected);
+          if(token===age)notice.textContent='Address applied. Review your delivery details at checkout.';
+        }catch{
+          if(token===age)notice.textContent='Review your shipping address at checkout before continuing.';
+        }finally{menu.disabled=false;}
+      };
+      binding={el,cart,input,email:normalized(c.email)};
+      input.closest('.ec-cart__email').after(el);
+    });
+  }
+  function revisit(){
+    if(blocked)return;
+    clearTimeout(timer);clearTimeout(settle);
+    timer=setTimeout(start,330);settle=setTimeout(start,1900);
+  }
+  function bind(n=0){
+    api=window.Ecwid;
+    if(!api?.Customer?.get||!api.OnPageLoaded?.add||!api.OnSetProfile?.add){
+      if(n<65)setTimeout(()=>bind(n+1),300);return;
+    }
+    api.OnPageLoad?.add?.(reset);
+    api.OnPageLoaded.add(()=>{reset();if(document.querySelector(selector))revisit();});
+    api.OnSetProfile.add(c=>{reset();blocked=!c;if(!blocked&&document.querySelector(selector))revisit();});
+    api.OnCartChanged?.add?.(()=>{if(!binding?.el.isConnected&&document.querySelector(selector))revisit();});
+    document.addEventListener('input',e=>{if(e.target?.matches?.(selector)){reset();revisit();}},true);
+    addEventListener('pagehide',reset);
+    addEventListener('pageshow',()=>{if(document.querySelector(selector))revisit();});
+    if(document.querySelector(selector))revisit();
+  }
+  bind();
+})();
+
+})();
