@@ -9445,6 +9445,202 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  (document.head||document.documentElement).append(style);
 })();
 
+// MAGMA • Product photos. Reserve the desktop zoom inside the tile, including lazy and alternate images.
+;(()=>{
+ 'use strict';
+ const d=document;
+ if(d.getElementById('mh-product-photos'))return;
+ const sheet=d.createElement('style');
+ sheet.id='mh-product-photos';
+ sheet.textContent=`@layer mhProductPhotos {
+ .ec-store .grid-product .grid-product__image {
+   position:relative!important; overflow:hidden!important; background-color:transparent!important;
+ }
+ .ec-store .grid-product :is(.grid-product__bg,.grid-product__image-wrap,.grid-product__picture,.grid-product__picture-additional,.grid-product__shadow) {
+   background-color:transparent!important;
+ }
+ .ec-store .grid-product .grid-product__image .grid-product__image-wrap,
+ .ec-store .grid-product .grid-product__image-wrap :is(.grid-product__picture,.grid-product__picture-additional) {
+   position:absolute!important; inset:0!important; margin:0!important;
+   width:100%!important; height:100%!important; max-width:100%!important; max-height:100%!important;
+   min-width:0!important; min-height:0!important; box-sizing:border-box!important;
+   transform:none!important; translate:none!important; transform-origin:center!important;
+   object-fit:contain!important; object-position:center!important;
+   background-size:contain!important; background-position:center!important; background-repeat:no-repeat!important;
+ }
+ .ec-store .grid-product .grid-product__image .grid-product__image-wrap {
+   padding:0!important; scale:1!important;
+ }
+ .ec-store .grid-product .grid-product__image-wrap :is(.grid-product__picture,.grid-product__picture-additional) {
+   padding:5px!important; background-origin:content-box!important; scale:none!important;
+ }
+ @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+   .ec-store .grid-product .grid-product__image-wrap :is(.grid-product__picture,.grid-product__picture-additional) {
+     padding:calc(5px + 2%)!important;
+   }
+   .ec-store .grid-product:hover .grid-product__image .grid-product__image-wrap {scale:1.04!important}
+ }
+ .ec-store .product-details__gallery :is(.details-gallery__picture,.details-gallery__thumb-img,.details-gallery__thumb-bg,.details-gallery__image-bg),
+ .ec-store .ec-cart-item :is(.ec-cart-item__image,.ec-cart-item__pic,.ec-cart-item__picture,.ec-cart-item__picture-inner,img),
+ .magma-mor-img,.magma-mor-img img {
+   background-color:transparent!important; background-position:center!important; background-repeat:no-repeat!important;
+   background-size:contain!important; object-fit:contain!important; object-position:center!important;
+ }
+ .ec-store .ec-cart-item .ec-cart-item__picture-inner:not([class*="--no-image"]),.magma-mor-img img {
+   transform:none!important; scale:none!important;
+ }
+}`;
+ (d.head||d.documentElement).appendChild(sheet);
+ const photos='img.grid-product__picture,.grid-product__picture-additional,.details-gallery__picture,.details-gallery__thumb-img,.details-gallery__thumb-bg,.details-gallery__image-bg,.ec-cart-item__picture-inner,.ec-cart-item img,.magma-mor-img img,.pswp__img';
+ // Only audited CDN assets get a mask. Each token is the first file ID plus its verified responsive variants.
+ const byFile=new Map();
+ for(const [shape,files] of Object.entries({
+  box_400_400_6:"5411899127+4 5411907591+4 5411830473+4 5411911068+4 5411845125+4 5411830646+4 5411845211+4 5411830467+4 5411830628+4 5411830381+4 5411907641+4 5411830622+4 5411805469+4 5411845241+4 5411911026+4 5411907535+4 5411907553+4 5411830491+4 5411907577+4 5411911074+4 5411899103+4 5411929765+4 5411911044+4",
+  box_400_400_5:"5411830313+4 5411845009+4 5411830586+4 5411845023+4 5411805459+4 5411899093+4 5411845137+4 5411845131+4 5411845147+4 5411907597+4 5411830604+4 5411907565+4",
+  ink:"5419734098+4 5357070761+4 5419687455+4 5419687473+4 5419777603+4 5357071030+4 5357070818+4 5419777507+4 5419777615+4 5357070781+4 5357070798+4 5357058983+4 5357071036+4 5419674699+4 5419734092+4 5418215503+4 5420206285+4 5412483113+4 5412511294+4 5412483143+4 5412511300+4 5420187121+4 5438920154+4 5437980257+4 5462194745+4 5855213151+4 5855165085+4 5855281018+4 5855293506+4 5855292506+4 5855281038+4 5855281030+4 5855281012+4 5855281024+4 5857510878+4 5857552130+4 5857552144+4 5857412209+4 5857562446+4 5857562360+4 5857552160+4 5857623360+4 5858065160+4 5858067091+4 5858066744+4 5858070756+4 5858067214+4 5858020756+4 5858062252+4 5857623439+4 5857930575+4 5858020768+4 5858058279+4 5858070774+4 5858067926+4 5858067202+4 5858068428+4 5858070799+4 5858068464+4 5875058435+4",
+  papaya:"5357675708+4",
+  bottom:"5357738322+4",
+  topline:"5357736345+4",
+  round_400_394_16:"5515483195+4",
+  round_400_400_12:"5515479627+4 5515503652+4 5515491589+4 5515483167+4 5515503703+4 5515503715+4 5517954826+4",
+  round_400_400_19:"5515479587+4",
+  round_400_400_15:"5515503721+4 5515597512+4",
+  can:"5412621176+4 5412686883+4 5412576468+4 5412621170+4 5412680608+4 5412680614+4 5412686851+4 5412694597+4 5412680584+4 5412694543+4 5412704268+4 5412680662+4 5412680536+4 5412704274+4 5412694561+4",
+  round_400_396_16:"5515479573+4",
+  round_400_394_15:"5515483022+4 5555542796+4",
+  box_400_400_12:"5467116784+4 5467116790+4 5467092362+4 5467092368+4 5467084857+4 5467116814+4 5467122072+4 5467122024+4 5467084875+4 5467122060+4 5467122066+4 5467092356+4 5467122042+4 5467092404+4 5467084869+4 5467092410+4 5467092386+4 5467122006+4 5467122048+4 5467122054+4 5467116802+4 5467116820+4 5467033732+4 5467033744+4 5467084863+4 5467116826+4 5467092422+4 5467122078+4 5467033726+4 5467084845+4 5467116796+4 5467122030+4 5466984160+4 5466982484+4 5466982490+4 5466982472+4 5466984166+4 5467002466+4 5467002484+4",
+  box_320_400_11:"5467122036+4",
+  disc:"5437980263+4",
+  sides:"5436891604+4",
+  disc2:"5437968837+4",
+  box_400_400_11:"5465703913+4 5465698194+4 5465713065+4 5465698206+4 5465713071+4 5465703931+4 5465703937+4 5465733006+4 5465733012+4 5465713089+4 5465698234+4 5465698240+4 5465703973+4 5465713053+4 5465713059+4 5465698200+4 5465733000+4 5465698212+4 5465698218+4 5465713077+4 5465713083+4 5465703943+4 5465713125+4 5465747753+4 5465703919+4 5465698732+4 5465698738+4 5465703925+4 5465698744+4 5465713047+4 5465698224+4 5465746758+4 5467002460+4 5466984184+4 5466984172+4 5467002472+4 5466984196+4 5467033610+4 5466982478+4 5466984178+4 5467002478+4 5466984190+4 5466982496+3 5467084750 5529524876+4",
+  box_320_400_10:"5467033616+4",
+  box_400_400_7:"5529441663+4 5529471367+4 5529463604+4 5529525366+4 5529526134+4",
+  box_400_400_13:"5529441840+4 5529471375+4 5556303499 5556358750+3 5529526124+4 5529526112+4",
+  box_400_400_14:"5529463568+4 5529471268+4",
+  round_400_400_16:"5513551210+4 5515483058+4 5515583789+4 5515597555+4 5515574304+4 5517885008+4 5517816854+4 5517807897+4 5517820941+4 5517820989+4 5517900500+4 5517896278+4 5517896625+4 5517932874+4 5517900588+4 5517896036+4 5517896651+4 5517900701+4 5555540574+4 5517932832+4",
+  round_400_400_18:"5555540436+4",
+  round_400_400_14:"5517954780+4",
+  box_238_400_14:"5526067682+4 5526245298+4 5526067694+4 5526214429+4 5526230820+4 5526230826+4",
+  box_277_400_15:"5526214252+4 5526008466+4 5526214399+4",
+  box_400_400_35:"5879504524+4 5879502012+4",
+  box_332_400_30:"5879498796+4",
+  round_400_400_17:"6073835375+4"
+ }))for(const entry of files.split(' ')){
+   const [id,n=0]=entry.split('+').map(Number);
+   for(let i=0;i<=n;i++)byFile.set(id+i,shape);
+ }
+ function vector(w,h,path){
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+path+'</svg>';
+   return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+ }
+ const shapes={
+   bottom:vector(400,282,'<rect width="400" height="281"/>'),
+   topline:vector(400,332,'<rect x="0" y="4" width="399" height="328"/>'),
+   sides:vector(300,400,'<rect x="22" width="256" height="400"/>'),
+   disc:vector(300,400,'<circle cx="150" cy="205" r="122"/>'),
+   disc2:vector(300,400,'<circle cx="147" cy="205" r="122"/>'),
+   can:vector(400,400,'<path d="M52 57 C52 14 347 14 347 57 L345 306 C345 397 56 397 56 306 Z"/>'),
+   papaya:vector(400,400,'<path d="M59 162 C56 131 171 102 244 102 C299 102 326 114 328 131 L336 228 C337 259 230 287 162 287 C108 287 81 278 77 260 Z"/>')
+ };
+ for(const shape of new Set(byFile.values())){
+   if(shapes[shape]||shape==='ink')continue;
+   const [type,width,height,pad]=shape.split('_'),w=+width,h=+height,p=+pad;
+   const r=type==='round'?Math.round((w-2*p)/4):0;
+   shapes[shape]=vector(w,h,'<rect x="'+p+'" y="'+p+'" width="'+(w-2*p)+'" height="'+(h-2*p)+'" rx="'+r+'"/>');
+ }
+ const maskRule='@layer mhProductPhotos{[data-mh-cutout]{-webkit-mask:var(--mh-cutout) center/contain no-repeat content-box!important;mask:var(--mh-cutout) center/contain no-repeat content-box!important}}';
+ sheet.textContent+=maskRule;
+ // Trace only perimeter-connected black. Enclosed lettering and dark product interiors remain solid.
+ // The source photo never changes. The small CSS mask is computed once per visible asset.
+ function silhouette(photo){
+   const c=d.createElement('canvas'),ratio=Math.min(1,400/Math.max(photo.naturalWidth,photo.naturalHeight));
+   const w=c.width=Math.round(photo.naturalWidth*ratio),h=c.height=Math.round(photo.naturalHeight*ratio);
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(photo,0,0,w,h);
+   const sample=ctx.getImageData(0,0,w,h).data,mask=ctx.createImageData(w,h),alpha=mask.data;
+   const pending=new Int32Array(w*h);
+   let start=0,end=0;
+   function visit(i){
+     const j=4*i;
+     if(alpha[j])return;
+     alpha[j]=255;
+     const v=sample[j+3]<8?0:Math.max(sample[j],sample[j+1],sample[j+2]);
+     if(v<=4)pending[end++]=i;
+     alpha[j+3]=(v-3)*51;
+   }
+   for(let x=0;x<w;x++){visit(x);visit((h-1)*w+x)}
+   for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1)}
+   while(start<end){
+     const i=pending[start++];
+     if(i%w)visit(i-1);
+     if(i%w<w-1)visit(i+1);
+     if(i>=w)visit(i-w);
+     if(i<w*(h-1))visit(i+w);
+   }
+   if(end<.01*w*h||end>.93*w*h)return '';
+   for(let j=0;j<alpha.length;j+=4){if(!alpha[j])alpha[j+3]=255;alpha[j]=0}
+   ctx.putImageData(mask,0,0);
+   return 'url("'+c.toDataURL()+'")';
+ }
+ const active=new WeakMap(),cache=new Map();
+ const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
+   for(const row of entries)if(row.isIntersecting){watch.unobserve(row.target);show(row.target)}
+ },{rootMargin:'140px'}):null;
+ function apply(el,mask){
+   if(!mask)return;
+   el.style.setProperty('--mh-cutout',mask);
+   el.setAttribute('data-mh-cutout','');
+ }
+ function show(el){
+   const url=active.get(el);
+   if(!url||!el.isConnected)return;
+   let task=cache.get(url);
+   if(!task){
+     task=new Promise(resolve=>{
+       const img=new Image();
+       img.crossOrigin='anonymous';img.decoding='async';
+       img.onerror=()=>{
+         if(img.src===url)img.src=url+'?mh-mask=1';
+         else resolve('');
+       };
+       img.onload=()=>setTimeout(()=>{try{resolve(silhouette(img))}catch(_){resolve('')}},0);
+       img.src=url;
+     });
+     cache.set(url,task);
+     if(cache.size>60)cache.delete(cache.keys().next().value);
+   }
+   task.then(mask=>{if(active.get(el)===url)apply(el,mask)});
+ }
+ function paint(el){
+   const raw=el.tagName==='IMG'?(el.getAttribute('src')||el.currentSrc||''):'';
+   const match=(raw+' '+el.style.backgroundImage).match(/https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/126092259\/(?:products\/\d+\/)?(\d+)\.(?:jpe?g|webp|png)/i);
+   const key=match&&byFile.get(+match[1]),url=key?match[0]:'';
+   if((active.get(el)||'')===url&&(!url||!el.hasAttribute('data-mh-cutout')||el.style.getPropertyValue('--mh-cutout')))return;
+   if(active.has(el)){
+     watch?.unobserve(el);active.delete(el);el.removeAttribute('data-mh-cutout');el.style.removeProperty('--mh-cutout');
+   }
+   if(!url)return;
+   active.set(el,url);
+   if(shapes[key])apply(el,shapes[key]);
+   else if(watch)watch.observe(el);
+   else show(el);
+ }
+ const changed=new MutationObserver(list=>{for(const m of list)paint(m.target)});
+ function register(el){
+   changed.observe(el,{attributes:true,attributeFilter:el.tagName==='IMG'&&!el.classList.contains('details-gallery__picture')?['src','srcset']:['style','src']});
+   paint(el);
+ }
+ function scan(node){
+   if(node.nodeType!==1)return;
+   if(node.matches(photos))register(node);
+   if(node.childElementCount)node.querySelectorAll(photos).forEach(register);
+ }
+ new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes)scan(n)}).observe(d.documentElement,{childList:true,subtree:true});
+ scan(d.documentElement);
+
+})();
+
 // MAGMA • glass surfaces, Wix mobile storefront only
 ;(()=>{
  'use strict';
