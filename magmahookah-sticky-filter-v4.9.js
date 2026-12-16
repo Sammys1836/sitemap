@@ -4006,7 +4006,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  const money=s=>/^(?:[A-Z]{3}\s*)?(?:[$€£]\s*)\d[\d,.]*(?:\s*[A-Z]{3})?$/.test(norm(s));
  const heading=/^(?:Shipping options|Delivery information|Payment information|Order confirmation)$/i;
  const description=/^(?:Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?|Choose your shipping method\.?|Enter your delivery details\.?|Select your payment method\.?|Place your order and receive confirmation\.?)$/i;
- const shortcut=/^(?:Search Products|My Account|Track Orders|Favorites|Shopping Cart(?:\s*\(\d+\))?)$/i;
+ const shortcut=/^(?:Search Products|My Account|Track Orders|(?:Favorites|Shopping Cart)(?:\s*\(\s*\d+\s*\))?)$/i;
  const interactive='input,select,button,textarea,[role="button"]';
  let previous=new Map(),frame=0,observer,disposed=false;
  function render(){
@@ -4131,7 +4131,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  const money=s=>/^(?:[A-Z]{3}\s*)?[$€£]\s*\d[\d,.]*(?:\s*[A-Z]{3})?$/.test(norm(s));
  const heading=/^(Shipping options|Delivery information|Payment information|Order confirmation)$/i;
  const desc=/^(Select how the order will be shipped to you\.?|Specify your details to choose a shipping method\.?|Choose a payment method and enter your credentials\.?|Place your order and receive a confirmation email\.?|Choose your shipping method\.?|Enter your delivery details\.?|Select your payment method\.?|Place your order and receive confirmation\.?)$/i;
- const shortcut=/^(Search Products|My Account|Track Orders|Favorites|Shopping Cart(?:\s*\(\d+\))?)$/i;
+ const shortcut=/^(Search Products|My Account|Track Orders|(?:Favorites|Shopping Cart)(?:\s*\(\s*\d+\s*\))?)$/i;
  const prefix='data-magma-cart15-';
  let marks=new Map(),frame=0,observer,disposed=false;
  function render(){
@@ -9761,6 +9761,39 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
 style.textContent+=`
 @layer desktopIce {
  @media screen and (forced-colors:none) {
+  /* Cart only. Treat adjacent Ecwid products and totals as one glass card.
+     The shipping notice is a table caption. Keep it outside the border. */
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products:has(+ table.ec-cart-summary) {
+    border-radius:16px 16px 0 0!important;
+    border-bottom:0!important;
+    margin-bottom:0!important;
+    background:linear-gradient(to top,#15141b,transparent 44px),var(--mh-ice)!important;
+    background-clip:padding-box!important;
+    box-shadow:inset 0 1px #ffffff45,inset 1px 0 #ffffff0d!important;
+  }
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products + table.ec-cart-summary {
+    box-sizing:border-box!important;width:100%!important;
+    border-collapse:separate!important;border-spacing:0!important;
+    border-radius:0 0 16px 16px!important;
+    border-top:0!important;
+    margin-top:0!important;padding:9px 14px!important;
+    background:linear-gradient(#ffffff26,#ffffff26) center top / calc(100% - 28px) 1px no-repeat,
+      linear-gradient(#15141b,#110f16)!important;
+    background-clip:padding-box!important;
+    box-shadow:inset 1px 0 #ffffff0d,inset 0 -1px #ffffff0c,0 12px 24px #0003!important;
+  }
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products + table.ec-cart-summary :is(tbody,tr,td,th) {
+    background:transparent!important;
+    border:0!important;box-shadow:none!important;
+  }
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products + table.ec-cart-summary tr > :is(td,th) {
+    padding-block:3px!important;vertical-align:middle!important;
+  }
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products + table.ec-cart-summary tr > :first-child {padding-left:0!important}
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products + table.ec-cart-summary tr > :last-child {padding-right:0!important}
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart-coupon__button--apply:has(> button.form-control__button) {
+    background:transparent!important;border-radius:10px!important;
+  }
   .ec-store .grid-product:focus-within .grid-product__wrap-inner {border-color:#ff1044!important}
   @media (hover:hover) and (pointer:fine) {
    .ec-store .grid-product:hover .grid-product__wrap-inner {
