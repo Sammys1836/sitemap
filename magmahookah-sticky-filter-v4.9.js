@@ -3775,6 +3775,102 @@ function productLink(candidate,id){
  const interactive='a,button,input,select,textarea,[role="button"],[role="link"]';
  const titles=new Set(),subtitles=new Set();let frame=0,observer=null,style=null,disposed=false;
  const put=(e,k,v)=>{if(e.getAttribute(k)!==v)e.setAttribute(k,v);};
+ // Measure the card label at its normal size first. Only use a shorter
+ // presentation on cards. The link and the catalog title stay intact.
+ const shisha='data-mh-shisha-title';
+ const names=new Map(), phone=matchMedia('(max-width:767px)');
+ const pen=document.createElement('canvas').getContext('2d');
+ const fitCSS=q+' .grid-product__title:has(> ['+shisha+']){overflow:visible!important;}'+
+   h+'['+shisha+']::before{content:attr('+shisha+')!important;content:attr('+shisha+') / ""!important;'+
+   'white-space:nowrap!important;overflow-wrap:normal!important;margin-inline:var(--mh-title-inset,0px)!important;'+
+   'transform:var(--mh-title-transform,none)!important;letter-spacing:var(--mh-title-spacing,normal)!important;font-size:var(--mh-title-size,15px)!important;line-height:19.5px!important;}'+
+   '@media(max-width:767px){'+h+'['+shisha+']::before{font-size:var(--mh-title-size,13px)!important;line-height:16.9px!important;}}';
+ function fitLine(t,width){
+   let name=names.get(t);
+   if(!name||width<=0)return;
+   const normal=phone.matches?13:15;
+   const measure=px=>{
+     pen.font='700 '+px+'px Sora,Arial,sans-serif';
+     return pen.measureText(name).width;
+   };
+   let natural=measure(normal),room=0,size='',spacing='',transform='';
+   if(natural>width){
+     const wrap=t.closest('.grid-product__wrap-inner');
+     if(wrap){
+       const s=getComputedStyle(wrap);
+       room=Math.max(0,Math.min(parseFloat(s.paddingLeft),parseFloat(s.paddingRight))-4);
+     }
+     const available=width+2*room;
+     // Keep the weight when omitting trailing parenthetical notes.
+     if(natural>available){
+       const short=name.replace(/(?:\s+\([^()]+\))+(?=\s+\d+(?:[.,]\d+)?\s*(?:g|gr|grams)$)/i,'');
+       if(short!==name){name=short;natural=measure(normal);}
+     }
+     if(natural>available){
+       // Tighten small overruns before reducing type. Measure at each
+       // candidate size because glyph widths round differently across devices.
+       const count=Array.from(name).length;
+       const tighten=Math.min(.025,(natural-available+.5)/(normal*count));
+       spacing=-tighten+'em';
+       if(natural-tighten*normal*count>available){
+         let lo=85,hi=normal*10;
+         while(hi-lo>1){
+           const mid=(lo+hi)>>1,px=mid/10;
+           if(measure(px)-px*tighten*count<=available-.5)lo=mid;
+           else hi=mid;
+         }
+         size=lo/10+'px';
+         // At the narrowest widths preserve letter height for long names.
+         if(lo===85){
+           const ink=measure(8.5)-8.5*tighten*count;
+           if(ink>available-.5){
+             room+=(ink-available)/2+1;
+             transform='scaleX('+((available-.5)/ink)+')';
+           }
+         }
+       }
+     }
+   }
+   return ()=>{
+     put(t,shisha,name);
+     t.style.setProperty('--mh-title-inset',room?-room+'px':'');
+     t.style.setProperty('--mh-title-spacing',spacing);
+     t.style.setProperty('--mh-title-size',size);
+     t.style.setProperty('--mh-title-transform',transform);
+   };
+ }
+ function fitTitles(entries){
+   if(disposed||!names.size)return;
+   // Read all card widths before writing. Height-only viewport changes
+   // do not require remeasuring every card in the store.
+   const writes=[];
+   for(const {target,contentRect} of entries){
+     const write=fitLine(target,contentRect.width);
+     if(write)writes.push(write);
+   }
+   for(const write of writes)write();
+ }
+ const sizes=typeof ResizeObserver==='function'&&pen?new ResizeObserver(fitTitles):null;
+ function refreshSizes(){
+   if(!sizes||disposed)return;
+   for(const t of names.keys()){sizes.unobserve(t);sizes.observe(t);}
+ }
+ function track(t,name){
+   if(!sizes||names.get(t)===name)return;
+   if(names.has(t))sizes.unobserve(t);
+   if(name){
+     names.set(t,name);put(t,shisha,name);sizes.observe(t);
+   }else{
+     names.delete(t);t.removeAttribute(shisha);
+     for(const k of ['inset','spacing','size','transform'])t.style.removeProperty('--mh-title-'+k);
+   }
+ }
+ function stopSizes(){
+   for(const t of names.keys())track(t,undefined);
+   sizes?.disconnect();
+   document.fonts?.removeEventListener('loadingdone',refreshSizes);
+   phone.removeEventListener?.('change',refreshSizes);
+ }
  function render(){
    frame=0;if(disposed)return;
    const nextTitles=new Set(),nextSubtitles=new Set();
@@ -3785,6 +3881,7 @@ function productLink(candidate,id){
      const subs=[...card.querySelectorAll('.grid-product__subtitle')].filter(e=>!e.querySelector(interactive)&&!e.closest(interactive));
      const labels=subs.map(e=>e.textContent);
      let parsed=parse(full,labels,card);
+     const tobacco=!!parsed;
      if(!parsed){
        const pair=window.__magmaTitlePartsV3.parts(full,labels[0]);
        if(pair)parsed={brand:pair.brand,flavor:pair.model,redundant:labels.filter(x=>equal(x.replace(/^brand:\s*/i,''),pair.brand))};
@@ -3792,16 +3889,17 @@ function productLink(candidate,id){
      if(!parsed)continue;
      nextTitles.add(title);put(title,brandAttr,parsed.brand);put(title,flavorAttr,parsed.flavor);
      put(title,'data-mh-primary',parsed.flavor);put(title,'data-mh-secondary',parsed.brand);
+     track(title,tobacco?parsed.flavor:undefined);
      for(const sub of subs)if(parsed.redundant.some(s=>equal(s,sub.textContent))){nextSubtitles.add(sub);put(sub,dupAttr,'');}
    }
-   for(const e of titles)if(!nextTitles.has(e)){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
+   for(const e of titles)if(!nextTitles.has(e)){track(e,undefined);e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}
    for(const e of subtitles)if(!nextSubtitles.has(e))e.removeAttribute(dupAttr);
    titles.clear();subtitles.clear();for(const e of nextTitles)titles.add(e);for(const e of nextSubtitles)subtitles.add(e);
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
  function start(){
    if(disposed)return;
-   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css+`\nhtml#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]:not([data-mh-first])::before{content:attr(data-magma-stage36-brand)!important;content:attr(data-magma-stage36-brand) / ""!important;font:700 20px/1.25 Sora,Arial,sans-serif!important;color:#f6f4f1!important;}
+   style=document.createElement('style');style.id='magma-card-names-v1';style.textContent=css+fitCSS+`\nhtml#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]:not([data-mh-first])::before{content:attr(data-magma-stage36-brand)!important;content:attr(data-magma-stage36-brand) / ""!important;font:700 20px/1.25 Sora,Arial,sans-serif!important;color:#f6f4f1!important;}
 html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-stage36-brand][data-magma-stage36-model]:not([data-mh-first])::after{content:attr(data-magma-stage36-model)!important;content:attr(data-magma-stage36-model) / ""!important;font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#bfb9c4!important;}
 html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model][data-mh-first]:not([data-magma-card-flavor])::before{content:attr(data-magma-desktop-model)!important;content:attr(data-magma-desktop-model) / ""!important;}
 html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-brand][data-magma-desktop-model][data-mh-first]:not([data-magma-card-flavor])::after{content:attr(data-magma-desktop-brand)!important;content:attr(data-magma-desktop-brand) / ""!important;}
@@ -3815,9 +3913,11 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
 html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store [data-magma-desktop-checkout-brand][data-magma-desktop-checkout-model][data-magma-desktop-checkout-first="yes"]::after{content:attr(data-magma-desktop-checkout-brand)!important;content:attr(data-magma-desktop-checkout-brand) / ""!important;}
 `;document.head.appendChild(style);
    observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+   document.fonts?.addEventListener('loadingdone',refreshSizes);
+   phone.addEventListener?.('change',refreshSizes);
    window.addEventListener('pageshow',schedule);schedule();
  }
- window[key]={version:'card-names-v1.0',diagnostics:()=>({cards:titles.size,hiddenSubtitles:subtitles.size,samples:[...titles].slice(0,20).map(e=>({brand:e.getAttribute(brandAttr),flavor:e.getAttribute(flavorAttr)}))}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);for(const e of titles){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}for(const e of subtitles)e.removeAttribute(dupAttr);titles.clear();subtitles.clear();style?.remove();delete window[key];}};
+ window[key]={version:'card-names-v1.0',diagnostics:()=>({cards:titles.size,hiddenSubtitles:subtitles.size,samples:[...titles].slice(0,20).map(e=>({brand:e.getAttribute(brandAttr),flavor:e.getAttribute(flavorAttr)}))}),dispose(){disposed=true;stopSizes();observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener('pageshow',schedule);for(const e of titles){e.removeAttribute(brandAttr);e.removeAttribute(flavorAttr);}for(const e of subtitles)e.removeAttribute(dupAttr);titles.clear();subtitles.clear();style?.remove();delete window[key];}};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
