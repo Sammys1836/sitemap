@@ -1501,10 +1501,39 @@ window.__magmaTitlePartsV3=(()=>{
  const equal=(a,b)=>norm(a).toLowerCase()===norm(b).toLowerCase();
  const all=families.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix,aliases}))).sort((a,b)=>b.prefix.length-a.prefix.length);
  const related=(a,b)=>equal(a,b)||starts(a,b)||starts(b,a);
- function parse(full,subtitles=[]){
+
+ const collections={"795072710":["Element Strawberry Soda 200G","Element Air"],"795072711":["Element Milky Mouse 200G","Element Air"],"795072713":["Element Melon Holls 200G","Element Air"],"795072714":["Element Amazingreen 200G","Element Air"],"795072715":["Element Cherry Juice 200G","Element Air"],"795072716":["Element Buzina 200G","Element Air"],"795072717":["Element Blueberry Yogurt 200G","Element Air"],"795072718":["Element Berry Chups 200G","Element Air"],"795072719":["Element Bananerro 200G","Element Air"],"795072721":["Element Baikal 200G","Element Air"],"795072736":["Element Watermelon Holls 200G","Element Water"],"795072737":["Element Pomelo Grapefruit 200G","Element Water"],"795072738":["Element Green Skittlez 200G","Element Water"],"795072741":["Element Maui 200G","Element Earth"],"795074987":["Element Red Sorbet 200G","Element Air"],"795074988":["Element Marula 200G","Element Air"],"795074990":["Element Mangello 200G","Element Air"],"795074991":["Element Berrymore 200G","Element Air"],"795079899":["Element Pinacolada 200G","Element Air"],"795079900":["Element Maui 200G","Element Air"],"795079904":["Element Siberry 200G","Element Water"],"795079906":["Element Peony 200G","Element Water"],"795079907":["Element Moroz 200G","Element Water"],"795079908":["Element Lemongrass 200G","Element Water"],"795079910":["Element Captain Jack 200G","Element Water"],"795079911":["Element Pear 200G","Element Earth"],"795079912":["Element Fir 200G","Element Earth"],"795121012":["Element Grape Mint 200G","Element Air"],"795121013":["Element Ekzo 200G","Element Air"],"795121023":["Element Berrytale 200G","Element Air"],"795121029":["Element Wilberry Mors 200G","Element Water"],"795121030":["Element Wild Jam 200G","Element Water"],"795121031":["Element Tropicana 200G","Element Water"],"795121032":["Element Grape Drink 200G","Element Water"],"795121033":["Element Fruit Pulp 200G","Element Water"],"795121034":["Element Feijoa Lemonade 200G","Element Water"],"795121035":["Element Chak-Chak 200G","Element Water"],"795121037":["Element Raspberry 200G","Element Earth"],"795121038":["Element Grape Drink 200G","Element Earth"],"795121039":["Element Ekzo 200G","Element Earth"],"795126259":["Element Wildberry Mors 200G","Element Water"],"795126261":["Element Cola 200G","Element Water"],"799427743":["Tangiers Dark Cherry 100G","Tangiers Noir"],"799427744":["Tangiers Kashimir Peach 100G","Tangiers Noir"],"799427746":["Tangiers Lemon-Lime 100G","Tangiers Noir"],"799427747":["Tangiers Strawberry-Kiwi 100G","Tangiers Noir"],"799427748":["Tangiers Tropical Revenge 100G","Tangiers Noir"],"799443922":["Tangiers Green Apple Tea 100G","Tangiers Noir"],"799443931":["Tangiers Orange Soda 100G","Tangiers Noir"],"799443932":["Tangiers Peach Ice Tea 100G","Tangiers Noir"],"799443933":["Tangiers Sour Watermelon 100G","Tangiers Noir"],"799443951":["Tangiers Strawberry 100G","Tangiers F-Line"],"799443952":["Tangiers Melon Blend 100G","Tangiers F-Line"],"799444381":["Tangiers Cane Mint 100G","Tangiers Noir"],"799444496":["Tangiers Ginger Pear 100G","Tangiers Noir"],"799496258":["Tangiers Cane Mint 100G","Tangiers Burley"],"799496259":["Tangiers Blackberry 100G","Tangiers Burley"],"799496268":["Tangiers Passion Fruit 100G","Tangiers Burley"],"799496269":["Tangiers Prince Of Grey 100G","Tangiers Burley"],"799496274":["Tangiers Cool Strawberry 100G","Tangiers F-Line"],"799497752":["Tangiers Ololiuqui 100G","Tangiers Burley"],"799497753":["Tangiers Static Starlight 100G","Tangiers Burley"],"799498753":["Tangiers Kashimir Peach 100G","Tangiers Burley"],"799498756":["Tangiers Kashimir Cherry 100G","Tangiers F-Line"],"799498757":["Tangiers Orange Soda 100G","Tangiers F-Line"]};
+ function collectionTitle(full,labels,scope){
+   const m=/^(Element|Tangiers|Sarma|Xperience)\s+(?:[-–—]\s*)?(.+)$/i.exec(full);
+   if(!m)return null;
+   let model=m[2],brand='';
+   const family=m[1].toLowerCase();
+   if(family==='xperience'){brand='Xperience by Darkside';model=model.replace(/^by darkside\s+(?:[-–—]\s*)?/i,'');}
+   else if(family==='sarma'){
+     const line=/^(?:360°?\s+)?(Classic|Hard|Soft)(?: Line)?\s+(?:[-–—]\s*)?(.+)$/i.exec(model);
+     if(!line)return null;
+     brand='Sarma '+line[1][0].toUpperCase()+line[1].slice(1).toLowerCase()+' Line';model=line[2];
+   }else{
+     const choices=family==='element'?['Element Air','Element Earth','Element Water','Element Fire']:['Tangiers Noir','Tangiers Burley','Tangiers F-Line'];
+     const explicit=choices.find(c=>starts(full,c));
+     const label=choices.find(c=>labels.some(l=>equal(stripDescriptor(l),c)));
+     const candidates=Object.entries(collections).filter(([,v])=>equal(v[0],full));
+     const id=scope?.getAttribute?.('data-product-id')||scope?.querySelector?.('[data-product-id]')?.getAttribute('data-product-id');
+     const href=scope?.querySelector?.('a[href*="-p"]')?.getAttribute('href')||'';
+     const match=candidates.find(([k])=>k===id||new RegExp('-p'+k+'(?:[^0-9]|$)').test(href));
+     brand=label||match?.[1][1]||explicit||(candidates.length===1?candidates[0][1][1]:'');
+     if(!brand)return null;
+     if(explicit&&explicit===brand)model=full.slice(explicit.length).replace(/^\s*[-–—]?\s*/,'');
+   }
+   if(!model||/^\d+\s*g$/i.test(model))return null;
+   return {brand,flavor:model,redundant:labels.filter(l=>equal(stripDescriptor(l),brand)||equal(stripDescriptor(l),m[1])||equal(stripDescriptor(l)+' Line',brand))};
+ }
+ function parse(full,subtitles=[],scope){
    full=norm(full);
    if(!/\b\d+(?:[.,]\d+)?\s*(?:g|gr|grams)\b/i.test(full))return null;
    const descriptions=subtitles.map(norm).filter(Boolean);
+   const collection=collectionTitle(full,descriptions,scope);
+   if(collection)return collection;
    // Show the Sebero collection with the brand. Keep the catalog title untouched.
    const sebero=/^Sebero\s+(?:[-–—]\s*)?(.+?)\s+(\d+(?:[.,]\d+)?)\s*(?:g|gr|grams)$/i.exec(full);
    if(sebero){
@@ -1565,9 +1594,9 @@ function mhSplitName(full){
  const known=/^(Alpha Hookah|Union Hookah|AGNI Hookah|Conceptic Design|Aeon Hookah|El Bomber|MattPear|Crown|Cosmo|ONMO|Cocoloco|Le Orange|XKah|Steamulation|Wookah|Moze|Vyro|Amotion|Maklaud|Hoob|Khalil Mamoon|DSH|Shishabucks|Kaloud|Provost|Japona|Na Grani|AEON|AGNI)(?:\s*[-–—]\s*|\s+)(.+)$/i.exec(full.trim());
  return known&&!/^(?:\d+\s*(?:g|kg|mm)|hookah)$/i.test(known[2])?{brand:known[1],model:known[2]}:null;
 }
- function parts(value,label){
+ function parts(value,label,scope){
    const full=norm(value);
-   const parsed=parse(full,label?[label]:[]);
+   const parsed=parse(full,label?[label]:[],scope);
    if(parsed)return {brand:parsed.brand,model:parsed.flavor,shisha:true};
    const brand=stripDescriptor(label).replace(/^brand:\s*/i,'').replace(/\s+hookah charcoals$/i,'');
    const model=modelOnly(full,brand);
@@ -2111,7 +2140,7 @@ function productLink(candidate,id){
     const h=store.querySelector('.product-details__sidebar .product-details__product-title');
     const full=norm(h?.textContent), brand=brandFor(store);
     const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(full);
-    const pair=window.__magmaTitlePartsV3.parts(full,brand)||(m&&norm(m[1]).toLowerCase()===norm(brand).toLowerCase()?{brand:m[1],model:m[2]}:null);
+    const pair=window.__magmaTitlePartsV3.parts(full,brand,{getAttribute:()=>location.pathname.match(/-p(\d+)/)?.[1]})||(m&&norm(m[1]).toLowerCase()===norm(brand).toLowerCase()?{brand:m[1],model:m[2]}:null);
     if(pair){
       {
         for(const e of [h,...store.querySelectorAll('.product-details__description .magma-layout-v81 > section > h2')]){
@@ -2524,7 +2553,7 @@ function productLink(candidate,id){
        }
      }
      for(const store of document.querySelectorAll(product)){
-       const h=store.querySelector('.product-details__sidebar .product-details__product-title'),full=norm(h?.textContent),brand=brandFor(store),parts=window.__magmaTitlePartsV3.parts(full,brand)||split(full,brand,false);
+       const h=store.querySelector('.product-details__sidebar .product-details__product-title'),full=norm(h?.textContent),brand=brandFor(store),parts=window.__magmaTitlePartsV3.parts(full,brand,{getAttribute:()=>location.pathname.match(/-p(\d+)/)?.[1]})||split(full,brand,false);
        if(parts){
          title(h,parts,wanted);
          for(const sub of store.querySelectorAll('.product-details__sidebar :is(.product-details__subtitle,.product-details__product-subtitle,.details-product-subtitle,.product-details-module--subtitle)')){
@@ -3957,7 +3986,7 @@ function productLink(candidate,id){
      const full=norm([...title.childNodes].filter(n=>n.nodeType===3||(n.nodeType===1&&!n.matches('.magma-stage21-display'))).map(n=>n.textContent??n.nodeValue).join(''));
      const subs=[...card.querySelectorAll('.grid-product__subtitle')].filter(e=>!e.querySelector(interactive)&&!e.closest(interactive));
      const labels=subs.map(e=>e.textContent);
-     let parsed=parse(full,labels);
+     let parsed=parse(full,labels,card);
      if(!parsed){
        const pair=window.__magmaTitlePartsV3.parts(full,labels[0]);
        if(pair)parsed={brand:pair.brand,flavor:pair.model,redundant:labels.filter(x=>equal(x.replace(/^brand:\s*/i,''),pair.brand))};
@@ -4115,8 +4144,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  ['AGNI Hookah',['AGNI Hookah','AGNI']],['Alpha Hookah',['Alpha Hookah','Alpha']],['AEON',['AEON Hookah','AEON']],['El Bomber',['El Bomber Hookah','El Bomber','ElBomber']],['Union',['Union Hookah','Union']],['MattPear',['MattPear Hookah','MattPear']],['Conceptic Design',['Conceptic Design Hookah','Conceptic Design']],['Misha',['Misha Hookah','Misha']],['Don',['Don Hookah','Don']],['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],['Element',['Element Air','Element Water','Element Earth','Element Fire','Element']],['SATYR',['SATYR Aroma Collection','SATYR Brilliant Collection','SATYR Old School Collection','SATYR Old School','SATYR']],['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside Hookah','Darkside']],['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],['Banger',['Banger']],['Deus',['Deus']],['Starway',['Starway']],['Starline',['Starline']],['Sarma',['Sarma Classic Line','Sarma Hard Line','Sarma 360° Soft Line','Sarma']],['Sebero',['Sebero Black Line','Sebero Classic Line','Sebero Arctic Mix','Sebero']],['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Vadra',['Vadra']],['Xperience',['Xperience']],['Severniy',['Severniy']]
  ];
  const prefixes=brands.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix}))).sort((a,b)=>b.prefix.length-a.prefix.length);
- function splitTitle(value){
-   const pair=window.__magmaTitlePartsV3.parts(value);if(pair)return pair;
+ function splitTitle(value,item){
+   const pair=window.__magmaTitlePartsV3.parts(value,null,item);if(pair)return pair;
    const full=norm(value);
    for(const {brand,prefix} of prefixes){
      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
@@ -4145,8 +4174,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
        for(const item of cart.querySelectorAll('.ec-cart-item')){
          const candidates=[...item.querySelectorAll('.ec-cart-item__title,.ec-cart-item__name,.ec-cart-item__title a,.ec-cart-item__name a')].filter(visible);
          // Only render split names on text-only native elements; preserve product links and all child controls.
-         const title=candidates.find(e=>!e.children.length&&splitTitle(e.textContent));
-         if(title){const parsed=splitTitle(title.textContent);mark(title,'first',window.__mhOrderV4(parsed.brand,parsed.model,parsed.shisha)?'yes':'no');mark(title,'brand',parsed.brand);mark(title,'model',parsed.model);}
+         const title=candidates.find(e=>!e.children.length&&splitTitle(e.textContent,item));
+         if(title){const parsed=splitTitle(title.textContent,item);mark(title,'first',window.__mhOrderV4(parsed.brand,parsed.model,parsed.shisha)?'yes':'no');mark(title,'brand',parsed.brand);mark(title,'model',parsed.model);}
          for(const e of item.querySelectorAll('.ec-cart-item__options,.ec-cart-item__option,.ec-cart-item__attributes'))if(visible(e))mark(e,'option');
        }
        const walker=document.createTreeWalker(cart,NodeFilter.SHOW_TEXT);let node;
@@ -4545,8 +4574,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  ['AGNI Hookah',['AGNI Hookah','AGNI']],['Alpha Hookah',['Alpha Hookah','Alpha']],['AEON',['AEON Hookah','AEON']],['El Bomber',['El Bomber Hookah','El Bomber','ElBomber']],['Union',['Union Hookah','Union']],['MattPear',['MattPear Hookah','MattPear']],['Conceptic Design',['Conceptic Design Hookah','Conceptic Design']],['Misha',['Misha Hookah','Misha']],['Don',['Don Hookah','Don']],['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],['Element',['Element Air','Element Water','Element Earth','Element Fire','Element']],['SATYR',['SATYR Aroma Collection','SATYR Brilliant Collection','SATYR Old School Collection','SATYR Old School','SATYR']],['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside Hookah','Darkside']],['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],['Banger',['Banger']],['Deus',['Deus']],['Starway',['Starway']],['Starline',['Starline']],['Sarma',['Sarma Classic Line','Sarma Hard Line','Sarma 360° Soft Line','Sarma']],['Sebero',['Sebero Black Line','Sebero Classic Line','Sebero Arctic Mix','Sebero']],['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Vadra',['Vadra']],['Xperience',['Xperience']],['Severniy',['Severniy']]
  ];
  const prefixes=brands.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix}))).sort((a,b)=>b.prefix.length-a.prefix.length);
- function splitTitle(value){
-   const pair=window.__magmaTitlePartsV3.parts(value);if(pair)return pair;
+ function splitTitle(value,item){
+   const pair=window.__magmaTitlePartsV3.parts(value,null,item);if(pair)return pair;
    const full=norm(value);
    for(const {brand,prefix} of prefixes){
      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
@@ -4597,8 +4626,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
        }
        for(const item of cart.querySelectorAll('.ec-cart-item')){
          const candidates=[...item.querySelectorAll('.ec-cart-item__title,.ec-cart-item__name,.ec-cart-item__title a,.ec-cart-item__name a')];
-         const title=candidates.find(e=>!e.children.length&&splitTitle(e.textContent));
-         if(title){const parsed=splitTitle(title.textContent);mark(title,'first',window.__mhOrderV4(parsed.brand,parsed.model,parsed.shisha)?'yes':'no');mark(title,'brand',parsed.brand);mark(title,'model',parsed.model);}
+         const title=candidates.find(e=>!e.children.length&&splitTitle(e.textContent,item));
+         if(title){const parsed=splitTitle(title.textContent,item);mark(title,'first',window.__mhOrderV4(parsed.brand,parsed.model,parsed.shisha)?'yes':'no');mark(title,'brand',parsed.brand);mark(title,'model',parsed.model);}
        }
        for(const label of cart.querySelectorAll('label,.form-control__label,.ec-form__label')){
          if(!label.children.length&&/^first and last name$/i.test(clean(label)))mark(label,'name-label');
@@ -4838,8 +4867,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  ['AGNI Hookah',['AGNI Hookah','AGNI']],['Alpha Hookah',['Alpha Hookah','Alpha']],['AEON',['AEON Hookah','AEON']],['El Bomber',['El Bomber Hookah','El Bomber','ElBomber']],['Union',['Union Hookah','Union']],['MattPear',['MattPear Hookah','MattPear']],['Conceptic Design',['Conceptic Design Hookah','Conceptic Design']],['Misha',['Misha Hookah','Misha']],['Don',['Don Hookah','Don']],['Tangiers',['Tangiers Noir','Tangiers Burley','Tangiers F-Line','Tangiers']],['Element',['Element Air','Element Water','Element Earth','Element Fire','Element']],['SATYR',['SATYR Aroma Collection','SATYR Brilliant Collection','SATYR Old School Collection','SATYR Old School','SATYR']],['Al Fakher',['Al Fakher']],['Musthave',['Musthave','Must Have']],['Darkside Shake',['Darkside Shake']],['Darkside',['Darkside Hookah','Darkside']],['Adalya',['Adalya']],['Blackburn',['Blackburn']],['Bonche',['Bonche']],['Banger',['Banger']],['Deus',['Deus']],['Starway',['Starway']],['Starline',['Starline']],['Sarma',['Sarma Classic Line','Sarma Hard Line','Sarma 360° Soft Line','Sarma']],['Sebero',['Sebero Black Line','Sebero Classic Line','Sebero Arctic Mix','Sebero']],['Eternal Smoke',['Eternal Smoke']],['Sapphire Crown',['Sapphire Crown']],['Fumari',['Fumari']],['Nakhla',['Nakhla']],['Serbetli',['Serbetli']],['Vadra',['Vadra']],['Xperience',['Xperience']],['Severniy',['Severniy']]
  ];
  const prefixes=brands.flatMap(([brand,aliases])=>aliases.map(prefix=>({brand,prefix}))).sort((a,b)=>b.prefix.length-a.prefix.length);
- function splitTitle(value){
-   const pair=window.__magmaTitlePartsV3.parts(value);if(pair)return pair;
+ function splitTitle(value,item){
+   const pair=window.__magmaTitlePartsV3.parts(value,null,item);if(pair)return pair;
    const full=norm(value);
    for(const {brand,prefix} of prefixes){
      if(full.slice(0,prefix.length).toLowerCase()!==prefix.toLowerCase()||!(/^[\s–—-]/.test(full.slice(prefix.length))))continue;
@@ -4908,8 +4937,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
        }
        for(const item of cart.querySelectorAll('.ec-cart-item')){
          const candidates=[...item.querySelectorAll('.ec-cart-item__title,.ec-cart-item__name,.ec-cart-item__title a,.ec-cart-item__name a')];
-         const title=candidates.find(e=>!e.children.length&&splitTitle(e.textContent));
-         if(title){const parsed=splitTitle(title.textContent);mark(title,'first',window.__mhOrderV4(parsed.brand,parsed.model,parsed.shisha)?'yes':'no');mark(title,'brand',parsed.brand);mark(title,'model',parsed.model);}
+         const title=candidates.find(e=>!e.children.length&&splitTitle(e.textContent,item));
+         if(title){const parsed=splitTitle(title.textContent,item);mark(title,'first',window.__mhOrderV4(parsed.brand,parsed.model,parsed.shisha)?'yes':'no');mark(title,'brand',parsed.brand);mark(title,'model',parsed.model);}
        }
        for(const label of cart.querySelectorAll('label,.form-control__label,.ec-form__label')){
          if(!label.children.length&&/^first and last name$/i.test(clean(label)))mark(label,'name-label');
