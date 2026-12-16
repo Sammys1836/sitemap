@@ -36,16 +36,8 @@
    window.ec.storefront.product_filters_opened_by_default_on_catalog_pages=false;
  }
  window.ec.storefront.checkout_show_address_line_2=true;
- window.ec.order=window.ec.order||{};
- window.ec.order.extraFields=window.ec.order.extraFields||{};
- // Ecwid stores the unit on the second line of the shipping address.
- // Keep a private copy for return-to-cart recovery only. A no-unit check
- // is a local form requirement, never a second answer saved on the order.
- window.ec.order.extraFields.magma_delivery_unit={
-  title:'Delivery Unit / Room',type:'text',required:false,
-  checkoutDisplaySection:'shipping_address',orderDetailsDisplaySection:'hidden',
-  showInNotifications:false,showInInvoice:false
- };
+ // Keep the unit entirely in Ecwid's native shipping address.
+ // The confirmation is a form check and is never registered as an order field.
 })();
 
 /* Native mobile list expansion, set before storefront initialization.
@@ -6984,7 +6976,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.9 — one native delivery address and a local no-unit check.
+/* MAGMA checkout V1.9.10 — one native delivery address and a local no-unit check.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -7090,12 +7082,12 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   const row=field.closest('.ec-form__row')||field;
   let unit=step.querySelector(confirmSelector);
   if(!unit){
-   unit=document.createElement('div');unit.setAttribute('data-magma-no-unit','');
+   unit=document.createElement('div');unit.setAttribute('data-magma-no-unit','1.9.10');
    const heading=document.createElement('div'),label=document.createElement('label');
    const checkbox=document.createElement('input'),text=document.createElement('span');
    checkbox.type='checkbox';checkbox.autocomplete='off';
    heading.textContent='Apt / Suite / Unit Confirmation';
-   text.textContent='I confirm that my address has no apartment, suite, or unit number.';
+   text.textContent='I confirm this address does not have an Apt/Suite/Unit number.';
    heading.setAttribute(q+'unit-heading','');text.setAttribute(q+'unit-label','');
    checkbox.setAttribute(q+'checkbox-native','');label.setAttribute(q+'checkbox-row','');
    label.append(checkbox,text);unit.append(heading,label);
@@ -7105,7 +7097,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  }
  const addressStep='.ec-cart-step--address.ec-cart-step--current';
  const doneStep='.ec-cart-step--address.ec-cart-step--done:not(.ec-cart-step--current)';
- const unitCopy='.ec-form__cell--magma_delivery_unit';
  const invalidUnit=/(?:^|[,\n]\s*)(?:(?:apt|apartment|unit|suite|ste|room|rm)\.?\s*)?#?\s*(?:unidentified|undefined|null|\[object object\])\s*[.,]?\s*$/i;
  const addressText='input[type="text"],input:not([type])';
  const valueSetter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
@@ -7114,7 +7105,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  let submitted=null;
  function deliveryField(input){
   if(!input?.matches?.(addressText)||input.disabled||input.readOnly||!visible(input)||
-     input.closest(unitCopy+',.ec-form__cell--autofill-hidden')||/\bbilling\b/i.test(input.autocomplete))return '';
+     input.closest('.ec-form__cell--autofill-hidden')||/\bbilling\b/i.test(input.autocomplete))return '';
   const token=(input.autocomplete||'').trim().split(/\s+/).pop().replace(/^(?:on|off)$/i,'')||input.name;
   if(/^(?:name|given-name|family-name|additional-name|first[-_]?name|last[-_]?name|full[-_]?name)$/i.test(token))return 'name';
   if(/^(?:address-line1|street-address|street|address1)$/i.test(token))return 'street';
@@ -7157,12 +7148,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   input.scrollIntoView({block:'center'});input.focus({preventScroll:true});
   return false;
  }
- function syncCopy(step,value){
-  // A second, labeled record under shipping info also covers apps which
-  // flatten street lines. No value for a blank, invalid or removed unit.
-  const copy=step?.querySelector(unitCopy+' input:is([type="text"],:not([type]))');
-  if(copy)writeField(copy,invalidUnit.test(value)?'':value.trim());
- }
  function prepareDelivery(step,check){
   const fields=deliveryFields(step),unit=fields.unit?.[0],street=fields.street?.[0];
   if(!street){
@@ -7189,7 +7174,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   for(const [kind,inputs] of Object.entries(fields)){
    for(const input of inputs)writeField(input,formatDelivery(input.value,kind),check&&kind==='unit'&&!!number);
   }
-  syncCopy(step,number);
   if(check){
    if(apt&&number&&(!apt.isConnected||apt.value.trim()!==number)){
     if(apt.isConnected)problem(apt,'The apartment, suite, or room number changed. Please check it and continue.');
@@ -7203,7 +7187,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  }
 
  // Ecwid can strip the newline when returning through the cart too.
- // Keep only a short-lived in-memory digest across that step. A unit
+ // Keep only the unit length and a short-lived in-memory digest. A unit
  // suffix alone never proves a split, and nothing is put in storage.
  let cartProof;
  const checkedReturn=new WeakMap();
@@ -7225,30 +7209,29 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(!saved)return;
   const token=deliveryToken(step,saved.street,saved.unit);
   if(!token)return;
-  const proof={digest:deliveryDigest(token),verified:false};
+  const proof={digest:deliveryDigest(token),length:saved.unit.length,verified:false};
   cartProof=proof;
   setTimeout(()=>{if(cartProof===proof)cartProof=null;},10*60*1000);
  }
  function checkCartReturn(step){
   const proof=cartProof;
   if(!proof?.verified)return;
-  const backup=step.querySelector(unitCopy+' input')?.value.trim();
-  if(!backup||invalidUnit.test(backup))return;
   const fields=deliveryFields(step),street=fields.street?.[0],apt=fields.unit?.[0];
-  if(!street||!apt||edited.has(street)||edited.has(apt)||apt.value.trim()||checkedReturn.get(apt)===proof)return;
+  if(!street||!apt||edited.has(street)||edited.has(apt)||apt.value.trim())return;
   const raw=street.value;
-  if(!raw.endsWith(backup)||raw===backup)return;
-  const first=raw.slice(0,-backup.length);
-  const token=deliveryToken(step,first,backup);
+  if(!proof.length||raw.length<=proof.length)return;
+  const first=raw.slice(0,-proof.length),unit=raw.slice(-proof.length);
+  const token=deliveryToken(step,first,unit);
   if(!token)return;
+  if(checkedReturn.get(apt)===proof)return;
   checkedReturn.set(apt,proof);
   Promise.all([proof.digest,deliveryDigest(token)]).then(([expected,actual])=>{
    if(!expected||expected!==actual||cartProof!==proof||!step.isConnected||!step.matches(addressStep)||
       !step.contains(street)||!step.contains(apt)||!visible(street)||!visible(apt)||street.readOnly||apt.readOnly||
       street.disabled||apt.disabled||edited.has(street)||edited.has(apt)||apt.value.trim()||street.value!==raw||
-      backup!==step.querySelector(unitCopy+' input')?.value.trim()||token!==deliveryToken(step,first,backup))return;
+      token!==deliveryToken(step,first,unit))return;
    cartProof=null;
-   writeField(street,first);writeField(apt,backup);writeField(step.querySelector(unitCopy+' input'),backup,true);
+   writeField(street,first);writeField(apt,unit);
   });
  }
 
@@ -7265,7 +7248,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(combined!==comparable(saved.street+saved.unit)&&combined!==comparable(saved.street+','+saved.unit))return;
   writeField(street,saved.street);
   writeField(apt,saved.unit);
-  syncCopy(step,saved.unit);
  }
  const warningSelector='[data-magma-unit-warning]';
  const malformed=/(?:^|[,\n])\s*(?:(?:apt|apartment|unit|suite|ste|room|rm)\.?\s*)?#?\s*(?:unidentified|undefined|null|\[object object\])\s*(?:,|\n|$)/i;
@@ -7325,6 +7307,10 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   }
   return true;
  }
+ // Ecwid can dispatch submit after processing Continue or Enter and
+ // moving line two into the street. This exception lasts one event turn,
+ // only for the exact pair just checked and never for a new user action.
+ let advancing=null;
  function onDeliveryAction(event){
   const target=event.target;
   if(event.type==='keydown'&&event.key!=='Enter')return;
@@ -7341,7 +7327,20 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    // suggestions, country/state pickers and IME composition to Ecwid.
    if(key&&(!deliveryField(target)||target.closest('[role="combobox"][aria-expanded="true"]')||
       [...step.querySelectorAll('[role="listbox"],.pac-container')].some(visible)))return;
-   if(prepareDelivery(step,true))return;
+   if(advancing?.step===step&&submitted===advancing.saved&&!submitted.completed&&
+      (event.type==='submit'||(click&&!event.isTrusted))){
+    const fields=deliveryFields(step),street=fields.street?.[0],apt=fields.unit?.[0];
+    if(street&&apt&&!edited.has(street)&&!edited.has(apt)&&!apt.value.trim()&&
+       street.value===submitted.street+submitted.unit)return;
+   }
+   advancing=null;
+   if(prepareDelivery(step,true)){
+    if(submitted&&(key||click)){
+     const turn=advancing={step,saved:submitted};
+     setTimeout(()=>{if(advancing===turn)advancing=null;},0);
+    }
+    return;
+   }
   }else{
    if(key||!target.closest('.ec-cart-step--delivery.ec-cart-step--current,.ec-cart-step--payment.ec-cart-step--current')||!verifyDelivery(cart))return;
    const warning=cart.querySelector(warningSelector);
@@ -7416,7 +7415,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    const hint='Apartment, Suite, Unit #';
    const aptRx=/^(?:apartment|apt\b|suite\b|unit\b|building\b|address line 2)/i;
    const apt=delivery&&Array.from(delivery.querySelectorAll(addressText)).find(e=>{
-    if(!visible(e)||e.disabled||e.readOnly||e.closest(unitCopy)||/\bbilling\b/i.test(e.autocomplete))return false;
+    if(!visible(e)||e.disabled||e.readOnly||/\bbilling\b/i.test(e.autocomplete))return false;
     const cell=e.closest('.ec-form__cell,.form-control')||e.parentElement;
     return /address-line2/i.test(e.autocomplete||'')||/^(?:address.?line.?2|street2|address2)$/i.test(e.name||'')||aptRx.test(e.getAttribute('placeholder')||'')||e.hasAttribute('data-magma-cs14-line-two')||Array.from(cell?.querySelectorAll('label,.form-control__placeholder,.form-control__label')||[]).some(l=>aptRx.test(clean(l)));
    });
@@ -7442,7 +7441,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     const state=localConfirmation(apt,field),{unit,checkbox}=state;
     const filled=!!apt.value.trim();
     if(filled||unitStates.get(cart)?.apt!==apt)checkbox.checked=false;
-    if(!filled&&!submitted&&!cartProof?.verified)syncCopy(delivery,'');
     if(filled){
      clearError(checkbox);mark(unit,'unit-hidden');
     }
@@ -7625,8 +7623,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    const compact='box-sizing:border-box!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;'+flat;
    const checked=[pay+':has(input[type="radio"]:checked)',pay+'[aria-checked="true"]',pay+':has([role="radio"][aria-checked="true"])'];
    style.textContent=
-    base+unitCopy+'{display:none!important;}'
-    +rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:12px 13px!important;margin:0 0 10px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;box-shadow:none!important;outline:0!important;')
+    rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:12px 13px!important;margin:0 0 10px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;box-shadow:none!important;outline:0!important;')
     +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 8px!important;')
     +rule('error','display:block!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#ff8aa4!important;margin:5px 0 8px!important;padding:0!important;text-transform:none!important;white-space:normal!important;overflow-wrap:anywhere!important;')
     +rule('invalid','border-color:#ff1044!important;')
@@ -7731,7 +7728,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    const kind=deliveryField(input);
    if(!kind)return;
    writeField(input,formatDelivery(input.value,kind));
-   if(kind==='unit')syncCopy(input.closest(addressStep),input.value);
   },true);
   function onEdit(event){
    const input=event.target;
@@ -7740,7 +7736,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     if(input===state.checkbox&&input.checked)clearError(input);
     if(input===state.apt){
      if(input.value.trim()){state.checkbox.checked=false;clearError(state.checkbox);}
-     if(event.isTrusted&&!input.value.trim())syncCopy(input.closest(addressStep),'');
      schedule();
     }
    }
@@ -7762,7 +7757,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(paymentDesktop.addEventListener)paymentDesktop.addEventListener('change',schedule);else paymentDesktop.addListener(schedule);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.9',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.10',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
