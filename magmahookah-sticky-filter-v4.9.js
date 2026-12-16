@@ -8507,7 +8507,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
      q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||window.__mhAccount49)return;
   window.__mhAccount49=true;
   const field='#ec-cart-email-input',step='.ec-cart-step--email.ec-cart-step--current';
-  let changed=false,owner=0,rev=0,attempt=0,api,bound=false,timer,settle,late;
+  let changed=false,owner=0,rev=0,attempt=0,api,bound=false,timer,settle,late,slow;
   const sent=new WeakSet();
   function note(){
     if(!document.head||document.getElementById('mh49-opt-in'))return;
@@ -8519,6 +8519,20 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     #ecwid_body .ec-cart__email .mh-cart-address-choice button{border:0;background:none;color:#ff668c;cursor:pointer;font:600 13px/1.4 Sora,Arial,sans-serif;min-height:30px;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
     #ecwid_body .ec-cart__email .mh-cart-address-choice button:hover{color:#fff}
     #ecwid_body .ec-cart__email .mh-cart-address-choice button:focus-visible{outline:2px solid #ff668c;outline-offset:3px}`;
+    // Ecwid can restore a valid checkout before exposing a profile to the API.
+    // Show that address in its original control without a second full-size
+    // prompt. Focus, editing, validation and alternate addresses get the editor.
+    // The scoped layer wins over legacy field rules without inflated ID chains.
+    const filled='.ec-cart-step--email.ec-cart-step--current .ec-cart__email[data-mh53-ready]:not(:has(.mh-cart-address-choice)):has(.ec-cart-email__text a.ec-link) .ec-cart-email__input:not(:focus-within):has(#ec-cart-email-input:required:valid:not(:placeholder-shown):not([aria-invalid=true]))';
+    css.textContent+=`@layer magmaCartContact {
+      ${filled},${filled} .form-control:has(> #ec-cart-email-input),${filled} #ec-cart-email-input {
+        box-sizing:border-box!important;height:32px!important;min-height:32px!important;
+        max-height:none!important;background:transparent!important;box-shadow:none!important;
+        padding:0!important;margin:0!important;border:0!important
+      }
+      ${filled} #ec-cart-email-input{font:500 15px/32px Sora,Arial,sans-serif!important;text-overflow:ellipsis!important;color:#f6f4f1!important}
+      ${filled} #ec-cart-email-input:hover{text-decoration:underline!important;text-underline-offset:4px}
+    }`;
     document.head.append(css);
   }
   // Some store themes force the editor open even while Ecwid shows its
@@ -8530,6 +8544,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   }
   function undo(){
     clearChoice();
+    document.querySelectorAll('[data-mh53-ready]').forEach(p=>p.removeAttribute('data-mh53-ready'));
     document.querySelectorAll('['+compact+']').forEach(p=>p.removeAttribute(compact));
   }
   // Keep a previously entered cart address unless the shopper requests a switch.
@@ -8585,7 +8600,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     panel.setAttribute(compact,'');
     if(!link.hasAttribute('href')){link.tabIndex=0;if(!link.hasAttribute('role'))link.setAttribute('role','button')}
   }
-  const trigger='.ec-cart__email['+compact+'] .ec-cart-email__text a.ec-link';
+  const trigger='.ec-cart__email:is(['+compact+'],[data-mh53-ready]) .ec-cart-email__text a.ec-link';
   document.addEventListener('click',e=>{
     if(!e.target?.closest?.(trigger))return;
     undo();changed=true;rev++;
@@ -8611,6 +8626,9 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(!input?.closest(step))return;
     const edit=input.closest('.ec-cart__email')?.querySelector('.ec-cart-email__text a.ec-link');
     if(edit&&/^change\s+email$/i.test(edit.textContent.trim())){
+      if(!changed&&input.value&&input.matches(':valid')&&input.required&&
+        /specified in\s+your\s+account/i.test(edit.parentElement.textContent))
+        input.closest('.ec-cart__email').setAttribute('data-mh53-ready','');
       edit.setAttribute('aria-controls','ec-cart-email-input');
       if(!edit.hasAttribute('title'))edit.title='Change the email for order updates';
     }
@@ -8647,8 +8665,9 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   // or replace the whole email row once it restores the cart.
   function onRender(){
     afterRender();
-    clearTimeout(settle);clearTimeout(late);
+    clearTimeout(settle);clearTimeout(late);clearTimeout(slow);
     settle=setTimeout(sync,950);late=setTimeout(sync,3100);
+    slow=setTimeout(()=>{if(document.querySelector(step+' '+field))sync()},8500);
   }
   function bind(){
     api=window.Ecwid;
@@ -8669,7 +8688,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   }
   document.addEventListener('input',e=>{if(e.target?.matches?.(field)&&e.isTrusted){changed=true;rev++}},true);
   document.addEventListener('focusout',e=>{if(e.target?.matches?.(field))afterRender()},true);
-  window.addEventListener('pagehide',()=>{rev++;clearTimeout(timer);clearTimeout(settle);clearTimeout(late)});
+  window.addEventListener('pagehide',()=>{rev++;clearTimeout(timer);clearTimeout(settle);clearTimeout(late);clearTimeout(slow)});
   window.addEventListener('pageshow',onRender);
   bind();
 
