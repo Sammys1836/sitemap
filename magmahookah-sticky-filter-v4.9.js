@@ -7483,7 +7483,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
 })();
 
 
-/* MAGMA mobile shipping choice V1.0 — require the customer's native shipping choice.
+/* MAGMA shipping choice V1.1 — require the customer's native shipping choice.
  * Ecwid may retain a rate estimate internally; never invent a null/zero rate.
  * Only the shipping step is gated. Native rate calculation and payment remain intact.
  */
@@ -7491,7 +7491,10 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  'use strict';
  const key='__magmaShippingChoiceV1',styleId='magma-shipping-choice-v1';
  if(window[key])return;
- const mobile=matchMedia('(max-width:767px)');
+ const url=new URL(location.href),q=url.searchParams;
+ const site=url.origin==='https://wix.ecwid.com'&&parent===top&&parent!==window&&/^\/wix\/app\/store(?:\/|$)/.test(url.pathname)&&
+  q.get('viewMode')==='site'&&q.get('compId')==='TPASection_mhdutxbi'&&['desktop','mobile'].includes(q.get('deviceType'));
+ const enabled=matchMedia(site?'all':'(max-width:767px)');
  const radio='input[type="radio"][name="delivery-shipping-option"]';
  const stepSelector='.ec-store.ec-store__checkout-page .ec-cart-step--delivery.ec-cart-step--current';
  const attr='data-magma-shipping-choice',estimateAttr='data-magma-shipping-estimate';
@@ -7502,17 +7505,17 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  let loadedEvent=null,switchEvent=null,readyEvent=null,disposed=false,keyboardStep=null,keyboardAt=0;
  const estimates=new Map();
  function context(){
-  if(!mobile.matches)return null;
+  if(!enabled.matches)return null;
   for(const candidate of document.querySelectorAll(stepSelector)){
    if(!visible(candidate))continue;
-   const inputs=Array.from(candidate.querySelectorAll(radio)).filter(e=>!e.disabled&&visible(e));
+   const inputs=Array.from(candidate.querySelectorAll(radio)).filter(e=>!e.disabled&&(visible(e)||visible(e.closest('label')||e)));
    if(inputs.length)return {step:candidate,inputs,group:inputs[0].closest('fieldset')||candidate};
   }
   return null;
  }
  function quote(input){
   const row=input.closest('.ec-radiogroup__item')||input.closest('label');
-  return {value:input.value,price:clean(row?.querySelector('.ec-radiogroup__data-title'))};
+  return {value:input.value,price:[...row?.querySelectorAll('.ec-radiogroup__data-title,.ec-radiogroup__title,.ec-radiogroup__price')||[]].map(clean).join('|')};
  }
  function same(a,b){return !!a&&!!b&&a.value===b.value&&a.price===b.price;}
  function confirmed(ctx){return !!ctx&&!!choice&&ctx.inputs.some(input=>input.checked&&same(quote(input),choice));}
@@ -7563,8 +7566,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  }
  function render(){
   frame=0;if(disposed)return;attach();
-  if(!mobile.matches){
-   // Undo only our pending radio change when the viewport leaves mobile.
+  if(!enabled.matches){
+   // Undo only our pending radio change when the viewport leaves the mobile breakpoint outside the production store.
    restoreAutomatic();choice=null;inDelivery=false;keyboardStep=null;
    step?.removeAttribute(attr);step=null;markEstimates(null,false);clearError();return;
   }
@@ -7587,7 +7590,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   // Keep intent while a replacement list is briefly unchecked, but do not
   // treat a different rate restored by Ecwid as the customer's choice.
   if(choice&&!selected&&ctx.inputs.some(input=>input.checked))choice=null;
-  if(!choice){
+  if(!selected){
    // Do not dispatch change/click: this clears preselection in the controls
    // without asking Ecwid to recalculate using a nonexistent shipping method.
    for(const input of ctx.inputs)if(input.checked){automatic={input,quote:quote(input)};input.checked=false;}
@@ -7605,7 +7608,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   choice=quote(input);automatic=null;clearError();schedule();
  }
  function onChoice(event){
-  if(!event.isTrusted)return;
+  if(!event.isTrusted){if(event.target?.matches?.(radio))schedule();return;}
   const input=event.target;
   if(!input?.matches?.(radio))return;
   if(event.type==='change'&&(input.closest('.ec-cart-step')!==keyboardStep||Date.now()-keyboardAt>1500))return;
@@ -7614,28 +7617,33 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   accept(input);
  }
  function onKey(event){
-  if(!mobile.matches||!event.isTrusted||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Spacebar'].includes(event.key)||!event.target?.matches?.(radio))return;
+  if(!enabled.matches||!event.isTrusted||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Spacebar'].includes(event.key)||!event.target?.matches?.(radio))return;
   keyboardStep=event.target.closest('.ec-cart-step');keyboardAt=Date.now();
  }
  function onContinue(event){
   const target=event.target?.closest?.('button,a,[role="button"]');
-  if(!target||!/^continue$/i.test(clean(target)))return;
+  if(!target||!/^continue(?: to payment(?: details)?)?$/i.test(clean(target)))return;
   const ctx=context();
   if(!ctx||!ctx.step.contains(target)||confirmed(ctx))return;
   event.preventDefault();event.stopImmediatePropagation();showError(ctx);schedule();
  }
- function onSwitch(next){
-  if(!mobile.matches||next?.type!=='CHECKOUT_PAYMENT_DETAILS')return true;
+ function onSubmit(e){
   const ctx=context();
-  if((inDelivery||pageType==='CHECKOUT_DELIVERY')&&(!choice||(ctx&&!confirmed(ctx)))){
+  if(!ctx||confirmed(ctx)||!e.target?.contains(ctx.step)&&!ctx.step.contains(e.target))return;
+  e.preventDefault();e.stopImmediatePropagation();showError(ctx);schedule();
+ }
+ function onSwitch(next){
+  if(!enabled.matches||next?.type!=='CHECKOUT_PAYMENT_DETAILS')return true;
+  const ctx=context();
+  if(ctx&&!confirmed(ctx)){
    showError(ctx);schedule();return false;
   }
   return true;
  }
  function onLoaded(next){
   const nextType=next?.type||null;
-  if(!mobile.matches)restoreAutomatic();
-  if(!mobile.matches||nextType!=='CHECKOUT_DELIVERY'){
+  if(!enabled.matches)restoreAutomatic();
+  if(!enabled.matches||(nextType!=='CHECKOUT_DELIVERY'&&!context())){
    choice=null;automatic=null;inDelivery=false;keyboardStep=null;clearError();
   }else if(!inDelivery){choice=null;inDelivery=true;}
   pageType=nextType;schedule();
@@ -7646,33 +7654,42 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(!switchEvent&&api.OnPageSwitch?.add){switchEvent=api.OnPageSwitch;switchEvent.add(onSwitch);}
   if(!readyEvent&&api.OnAPILoaded?.add){readyEvent=api.OnAPILoaded;readyEvent.add(schedule);}
  }
+ function restored(e){
+  if(e.persisted){choice=null;automatic=null;keyboardStep=null}
+  schedule();
+ }
  function start(){
   const style=document.createElement('style');style.id=styleId;
   const base='html'+'#ecwid_html'.repeat(100)+' body#ecwid_body .ec-store.ec-store__checkout-page ';
   const pending=base+'['+attr+'="pending"] .ec-radiogroup__item:has('+radio+')';
-  style.textContent='@media(max-width:767px){'+
+  style.textContent=(site?'@media all{':'@media(max-width:767px){')+
    pending+'{background:#17161b!important;border-color:#403943!important;box-shadow:none!important;}'
    +pending+' .form-control__radio-view{background:#17161b!important;box-shadow:none!important;}'
    +pending+' .form-control__radio-view-inner{opacity:0!important;}'
    +base+'#'+errorId+'{display:block!important;margin:8px 0 12px!important;padding:0!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#ff8aa4!important;}'
    +base+'['+estimateAttr+']::before{content:"Estimated "!important;}}';
+  if(site){
+   const summary='.ec-store.ec-store__checkout-page .ec-cart:has(.ec-cart-step--delivery.ec-cart-step--current['+attr+'="pending"]) table.ec-cart__summary:has(.ec-cart-summary__row--items)';
+   style.textContent+='@layer magmaPendingRate{'+summary+' :is(.ec-cart-summary__row--shipping,.ec-cart-summary__row--total,.ec-cart-summary__row--taxes){display:none!important}'+
+    summary+'::after{content:"Choose a shipping method to see your total";display:table-caption!important;caption-side:bottom!important;color:#d5d2da!important;white-space:normal!important;font:400 13px/1.5 Sora,Arial,sans-serif!important;padding:8px 0!important}}';
+  }
   document.head.appendChild(style);
-  observer=new MutationObserver(()=>{if(mobile.matches||step||automatic||estimates.size)schedule();});
+  observer=new MutationObserver(()=>{if(step||automatic||estimates.size||enabled.matches&&document.querySelector(stepSelector))schedule();});
   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','checked','disabled','hidden','aria-hidden','value']});
   document.addEventListener('click',onChoice,true);
   document.addEventListener('change',onChoice,true);
   document.addEventListener('keydown',onKey,true);
-  document.addEventListener('click',onContinue,true);
-  window.addEventListener('pageshow',schedule);
-  if(mobile.addEventListener)mobile.addEventListener('change',schedule);else mobile.addListener(schedule);
+  document.addEventListener('click',onContinue,true);document.addEventListener('submit',onSubmit,true);
+  window.addEventListener('pageshow',restored);
+  if(enabled.addEventListener)enabled.addEventListener('change',schedule);else enabled.addListener(schedule);
   attach();schedule();
  }
- window[key]={version:'1.0-mobile',diagnostics:()=>({mobile:mobile.matches,pageType,inDelivery,selected:confirmed(context()),choice:choice?.value||null}),dispose(){
+ window[key]={version:'1.1',site,diagnostics:()=>({enabled:enabled.matches,pageType,inDelivery,selected:confirmed(context()),choice:choice?.value||null}),dispose(){
   disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);
   loadedEvent?.remove?.(onLoaded);switchEvent?.remove?.(onSwitch);readyEvent?.remove?.(schedule);
-  document.removeEventListener('click',onChoice,true);document.removeEventListener('change',onChoice,true);document.removeEventListener('keydown',onKey,true);document.removeEventListener('click',onContinue,true);
-  window.removeEventListener('pageshow',schedule);step?.removeAttribute(attr);markEstimates(null,false);clearError();
-  if(mobile.removeEventListener)mobile.removeEventListener('change',schedule);else mobile.removeListener(schedule);
+  document.removeEventListener('click',onChoice,true);document.removeEventListener('change',onChoice,true);document.removeEventListener('keydown',onKey,true);document.removeEventListener('click',onContinue,true);document.removeEventListener('submit',onSubmit,true);
+  window.removeEventListener('pageshow',restored);step?.removeAttribute(attr);markEstimates(null,false);clearError();
+  if(enabled.removeEventListener)enabled.removeEventListener('change',schedule);else enabled.removeListener(schedule);
   restoreAutomatic();
   document.getElementById(styleId)?.remove();delete window[key];
  }};
