@@ -214,8 +214,20 @@
             overflow-y:auto!important; overflow-x:hidden!important;
             scrollbar-width:thin; scrollbar-color:#b61a40 #1d1d20;
           }
-          html#ecwid_html body#ecwid_body .ec-filters--inline[data-mh28-panel] .ec-filter--attribute-Brand .ec-filter__items-inner {
-            max-height:var(--mh28-list,200px)!important;
+          /* Ecwid caps both the clipped outer box and its scrolling child.
+             Only the child should constrain a multi-brand list. */
+          @layer mhBrandSpace {
+            .ec-filters--inline[data-mh28-panel] .ec-filter--attribute-Brand .ec-filter__items {
+              max-height:none!important;
+            }
+            .ec-filters--inline[data-mh28-panel] .ec-filter--attribute-Brand .ec-filter__items-inner {
+              max-height:var(--mh28-list,200px)!important;
+              overflow-y:auto!important;overflow-x:hidden!important;
+            }
+            .ec-filters--inline[data-mh28-brands] .ec-filter--attribute-Brand .ec-form-choice-group__item {
+              box-sizing:border-box!important;min-height:var(--mh28-row,34px)!important;
+              padding-block:1px!important;margin-block:0!important;flex-shrink:0!important;
+            }
           }
           html#ecwid_html body#ecwid_body .ec-filters--inline[data-mh28-panel] .ec-filter--price .ec-filter__items-inner {
             overflow-x:hidden!important;
@@ -289,7 +301,57 @@
       }
       filter.removeAttribute('data-mh28-panel');
       filter.style.removeProperty('--mh28-room');
+      resetBrandRoom();
+    }
+
+    var observedContent = null;
+    function resetBrandRoom() {
+      filter.removeAttribute('data-mh28-brands');
       filter.style.removeProperty('--mh28-list');
+      filter.style.removeProperty('--mh28-row');
+    }
+    function fitBrands(room) {
+      const wrap = filter.querySelector('.ec-filters__wrap');
+      const content = wrap?.querySelector('.ec-filters__wrap-inner');
+      // The outer panel can stay at its height limit as sections or chips change.
+      if (content !== observedContent) {
+        if (observedContent) observer?.unobserve(observedContent);
+        observedContent = content;
+        if (content) observer?.observe(content);
+      }
+      const list = content?.querySelector('.ec-filter--attribute-Brand .ec-openable-block--opened .ec-filter__items-inner');
+      if (!list || !list.offsetHeight) return;
+      const choices = Array.from(list.querySelectorAll('.ec-form-choice-group__item')).filter(el => el.offsetHeight);
+      if (!choices.length) return;
+      const keepEnd = list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+      const long = choices.length > 5;
+      filter.toggleAttribute('data-mh28-brands', long);
+      // Subtract the other controls and applied filters from the parent's viewport.
+      // The iframe's own document height includes the entire catalog.
+      const fixed = wrap.scrollHeight + wrap.offsetHeight - wrap.clientHeight - list.offsetHeight;
+      const available = Math.max(68, room - fixed - 1);
+      const rows = Math.min(choices.length, Math.floor(available / 34));
+      const row = long ? Math.min(38, Math.floor(available / rows)) + 'px' : '';
+      const rowChanged = filter.style.getPropertyValue('--mh28-row') !== row;
+      if (rowChanged) set('--mh28-row', row);
+      // Use the actual edges, since the theme can wrap and reorder labels.
+      const scroll = list.scrollTop;
+      const start = list.getBoundingClientRect().top - scroll;
+      let edge = 0, nearest = 0;
+      for (const option of choices) {
+        const rect = option.getBoundingClientRect();
+        const top = rect.top - start, bottom = rect.bottom - start;
+        if (bottom <= available + .01) edge = Math.max(edge, bottom);
+        if (Math.abs(top - scroll) < Math.abs(nearest - scroll)) nearest = top;
+      }
+      const limit = list.scrollHeight <= available ? 'none' : Math.ceil(edge || available) + 'px';
+      const resized = filter.style.getPropertyValue('--mh28-list') !== limit;
+      if (resized) set('--mh28-list', limit);
+      // A newly selected filter adds a chip above the list. Keep a scrolled
+      // list aligned to full choices on resize, without intercepting scrolling.
+      if ((resized || rowChanged) && (scroll || keepEnd)) {
+        list.scrollTop = keepEnd ? list.scrollHeight : nearest;
+      }
     }
     function followHeader(resized) {
       if (!alive || !filter.isConnected) return;
@@ -304,14 +366,7 @@
         const room = Math.floor(view.height - view.header - TOP - BOTTOM);
         if (!filter.hasAttribute('data-mh28-panel')) filter.setAttribute('data-mh28-panel','');
         if (filter.style.getPropertyValue('--mh28-room') !== room + 'px') set('--mh28-room',room+'px');
-        const wrap = filter.querySelector('.ec-filters__wrap');
-        const brands = wrap?.querySelector('.ec-filter--attribute-Brand .ec-filter__items-inner');
-        // Short windows use fewer visible choices in the existing scrolling list.
-        if (brands && brands.offsetHeight) {
-          const fixed = wrap.scrollHeight + wrap.offsetHeight - wrap.clientHeight - brands.offsetHeight;
-          const list = clamp(room - fixed - 2, 96, 200) + 'px';
-          if (filter.style.getPropertyValue('--mh28-list') !== list) set('--mh28-list',list);
-        }
+        fitBrands(room);
         // The grid and panel ResizeObservers, not scroll events, invalidate geometry.
         const rect = filter.getBoundingClientRect();
         base = rect.top - current;
