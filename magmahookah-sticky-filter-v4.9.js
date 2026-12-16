@@ -8511,14 +8511,14 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  (document.head||document.documentElement).appendChild(style);
 })();
 
-// MAGMA live desktop. The signed-in Ecwid profile is the only identity source.
+// MAGMA live desktop and mobile. The signed-in Ecwid profile is the only identity source.
 // Do not cache email, sign a guest in, or ever write the marketing control.
 ;(()=>{
   'use strict';
   const u=new URL(location.href), q=u.searchParams;
   if(u.origin!=='https://wix.ecwid.com'||parent!==top||parent===window||
      !/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||q.get('compId')!=='TPASection_mhdutxbi'||
-     q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||window.__mhAccount49)return;
+     !['desktop','mobile'].includes(q.get('deviceType'))||q.get('viewMode')!=='site'||window.__mhAccount49)return;
   window.__mhAccount49=true;
   const field='#ec-cart-email-input',step='.ec-cart-step--email.ec-cart-step--current';
   let changed=false,owner=0,rev=0,attempt=0,api,bound=false,timer,settle,late,slow;
@@ -8547,6 +8547,12 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
       ${filled} #ec-cart-email-input{font:500 15px/32px Sora,Arial,sans-serif!important;text-overflow:ellipsis!important;color:#f6f4f1!important}
       ${filled} #ec-cart-email-input:hover{text-decoration:underline!important;text-underline-offset:4px}
     }`;
+    if(q.get('deviceType')==='mobile')css.textContent+=`
+      #ecwid_body .ec-cart__email .mh-cart-address-choice{overflow-wrap:anywhere;max-width:100%;gap:0 10px}
+      #ecwid_body .ec-cart__email .mh-cart-address-choice button{min-height:44px}
+      #ecwid_body .ec-cart__email .ec-cart-email__text a.ec-link{display:inline-flex;min-height:44px;align-items:center}
+      #ecwid_body .ec-cart__agreement .form-control__inline-label{white-space:normal;overflow-wrap:anywhere}
+    `;
     document.head.append(css);
   }
   // Some store themes force the editor open even while Ecwid shows its
@@ -8849,7 +8855,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   tell('ready',{});
 })();
 
-// MAGMA desktop customer display. Only a short display name crosses the
+// MAGMA desktop and mobile customer display. Only a short display name crosses the
 // storefront boundary. The account record and form values stay in Ecwid.
 ;(()=>{
   'use strict';
@@ -8858,7 +8864,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   const search=u.pathname==='/wix/app/search'&&q.get('compId')==='comp-mi6mning';
   const cart=u.pathname==='/wix/app/cart_v2'&&q.get('compId')==='comp-mjackm91';
   if(u.origin!=='https://wix.ecwid.com'||parent===window||parent!==top||! (store||search||cart)||
-     q.get('viewMode')!=='site'||q.get('deviceType')!=='desktop'||window.__mhGreeting54)return;
+     q.get('viewMode')!=='site'||!['desktop','mobile'].includes(q.get('deviceType'))||window.__mhGreeting54)return;
   window.__mhGreeting54=true;
   const clean=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/gu,' '):'';
   const proper=s=>s.replace(/\p{L}[\p{L}\p{M}]*/gu,word=>{
@@ -9014,13 +9020,13 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   parent.postMessage({type:'mh55:ready'},shop);
 })();
 
-// Desktop cart preview only. Keep native shipping quotes, methods, taxes,
+// Desktop and mobile cart preview only. Keep native shipping quotes, methods, taxes,
 // discounts, checkout totals and payment logic entirely under Ecwid control.
 ;(()=>{
   const u=new URL(location.href),q=u.searchParams;
   if(parent!==top||parent===window||u.origin!=='https://wix.ecwid.com'||
     !/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||q.get('compId')!=='TPASection_mhdutxbi'||
-    q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||document.getElementById('mh56-estimate'))return;
+    !['desktop','mobile'].includes(q.get('deviceType'))||q.get('viewMode')!=='site'||document.getElementById('mh56-estimate'))return;
   const style=document.createElement('style');
   style.id='mh56-estimate';
   const table='table.ec-cart__summary:has(.ec-cart-summary__row--items):has(.ec-cart-summary__row--shipping)';
@@ -9034,5 +9040,6 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
    scope+'::after{content:"Shipping and tax calculated at checkout";display:table-caption!important;caption-side:bottom!important;box-sizing:border-box!important;padding:7px 0 0!important;text-align:left!important;white-space:normal!important;color:#c7c5cd!important;font:400 13px/1.55 Sora,Arial,sans-serif!important}'+
    entering+' '+table+'::after{content:"Shipping and tax calculated after you enter your address"}'+
    '}';
+  if(q.get('deviceType')==='mobile')style.textContent+='@layer magmaCartEstimate{'+scope+'::after{padding:8px 10px!important;font-size:12px!important;overflow-wrap:anywhere!important}}';
   (document.head||document.documentElement).append(style);
 })();
