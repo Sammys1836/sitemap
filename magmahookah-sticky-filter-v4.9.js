@@ -9013,3 +9013,26 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   addEventListener('submit',e=>submit(e,e.target?.querySelector?.(entry)),true);
   parent.postMessage({type:'mh55:ready'},shop);
 })();
+
+// Desktop cart preview only. Keep native shipping quotes, methods, taxes,
+// discounts, checkout totals and payment logic entirely under Ecwid control.
+;(()=>{
+  const u=new URL(location.href),q=u.searchParams;
+  if(parent!==top||parent===window||u.origin!=='https://wix.ecwid.com'||
+    !/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)||q.get('compId')!=='TPASection_mhdutxbi'||
+    q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||document.getElementById('mh56-estimate'))return;
+  const style=document.createElement('style');
+  style.id='mh56-estimate';
+  const table='table.ec-cart__summary:has(.ec-cart-summary__row--items):has(.ec-cart-summary__row--shipping)';
+  const noPayment=':not(:has(.ec-cart-step--payment.ec-cart-step--current,.ec-cart-step--delivery.ec-cart-step--done,.ec-cart-step--address.ec-cart-step--done,.ec-cart-step--payment.ec-cart-step--done))';
+  const cart='.ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart'+noPayment;
+  const entering='.ec-store.ec-store__checkout-page .ec-cart:has(.ec-cart-step--address.ec-cart-step--current,.ec-cart-step--email.ec-cart-step--current)'+noPayment;
+  const scope=':is('+cart+','+entering+') '+table;
+  style.textContent='@layer magmaCartEstimate{'+
+   scope+' :is(.ec-cart-summary__row--shipping,.ec-cart-summary__row--taxes,.ec-cart-summary__row--total){display:none!important}'+
+   scope+' .ec-cart-summary__row--items > td{font-weight:600!important;font-size:16px!important;line-height:24px!important}'+
+   scope+'::after{content:"Shipping and tax calculated at checkout";display:table-caption!important;caption-side:bottom!important;box-sizing:border-box!important;padding:7px 0 0!important;text-align:left!important;white-space:normal!important;color:#c7c5cd!important;font:400 13px/1.55 Sora,Arial,sans-serif!important}'+
+   entering+' '+table+'::after{content:"Shipping and tax calculated after you enter your address"}'+
+   '}';
+  (document.head||document.documentElement).append(style);
+})();
