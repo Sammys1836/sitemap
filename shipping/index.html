@@ -1,93 +1,124 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0b0b0e">
-  <meta name="color-scheme" content="dark">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="MAGMA Shipping">
-  <title>MAGMA Shipping</title>
-  <meta name="description" content="Save the MAGMA Shipping icon on your iPhone to open Pirate Ship orders.">
-  <meta property="og:title" content="MAGMA Shipping">
-  <meta property="og:description" content="Add the MAGMA icon to your iPhone Home Screen for quick access to orders.">
-  <meta property="og:image" content="https://sitemap.magmahookah.com/shipping/magma-512.png">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="./magma-192.png">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <style>
-    * { box-sizing:border-box }
-    body { margin:0; min-height:100vh; min-height:100svh; display:grid; place-items:center;
-      padding:max(26px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
-      background:radial-gradient(ellipse at 50% 10%,#3d0c1c 0,transparent 46%),#0b0b0e;
-      color:#fff; font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-      -webkit-text-size-adjust:100%; text-align:center }
-    main { width:min(100%,410px); min-width:0 }
-    .app { display:block; width:100px; height:100px; border-radius:23%; margin:0 auto 20px;
-      box-shadow:0 0 0 1px #ffffff29,0 12px 44px #cf06332e }
-    h1 { font-size:clamp(26px,7.5vw,34px); margin:0; letter-spacing:-.042em; line-height:1.14; font-weight:750 }
-    p { margin:10px auto 0; color:#c7c2ca; max-width:32ch; line-height:1.5; text-wrap:balance }
-    ol { list-style:none; margin:25px 0 20px; padding:2px 17px; background:#19191edb; border:1px solid #ffffff20;
-      border-radius:21px; text-align:left; box-shadow:0 10px 40px #0002 }
-    li { display:flex; gap:13px; padding:16px 0; align-items:center; color:#e8e6ec; font-size:16px }
-    li+li { border-top:1px solid #ffffff15 }
-    li svg { width:24px; height:24px; color:#ff537d; flex-shrink:0 }
-    b { font-weight:650; color:#fff }
-    a { margin-top:20px; display:flex; justify-content:center; align-items:center; gap:10px; color:#fff;
-      background:linear-gradient(110deg,#db073b,#c00634); min-height:54px; padding:12px 14px; text-decoration:none;
-      border-radius:16px; font-weight:650; box-shadow:inset 0 1px 0 #ffffff38,0 8px 35px #bc002621 }
-    a:focus-visible { outline:3px solid #fff; outline-offset:5px }
-    a:active { opacity:.85 }
-    footer { font-size:13px; margin:22px auto 0; color:#a7a4af; font-weight:500 }
-    [hidden] { display:none!important }
-    @media (max-height:690px) {
-      .app {width:80px;height:80px;margin-bottom:14px}
-      ol {margin:19px 0 16px} li {padding:13px 0} footer {margin-top:17px}
-    }
-    @media (max-width:355px) {body {font-size:15px} li {font-size:15px;gap:10px} ol {padding:0 13px}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MagmaHookah Shipping">
+<title>MagmaHookah Shipping</title>
+<meta name="description" content="Open imported orders, reprint labels and manage pickups for MagmaHookah.com.">
+<meta property="og:title" content="MagmaHookah Shipping">
+<meta property="og:description" content="Orders, shipping labels and packing tools for the MagmaHookah.com team.">
+<meta property="og:image" content="https://sitemap.magmahookah.com/shipping/magma-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./magma-192.png">
+<link rel="manifest" href="./manifest.webmanifest?v=2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="./sora.woff2">
+<link rel="stylesheet" href="./shipping.css?v=2">
+<script src="./shipping.js?v=2" defer></script>
 </head>
 <body>
-  <main>
-    <img class="app" src="./apple-touch-icon.png" alt="MAGMA Hookah Shop" width="100" height="100">
-    <h1>MAGMA Shipping</h1>
-    <section id="setup" aria-label="iPhone setup">
-      <p>Save this icon to open your Pirate Ship orders from the Home Screen.</p>
-      <ol role="list">
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9H5a2 2 0 0 0-2 2v9c0 1 .9 2 2 2h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-3M12 15V2m-5 5 5-5 5 5"/></svg>
-          <span>Open this page in <b>Safari</b> on the work iPhone and tap <b>Share</b>.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.7" y="2.7" width="18.6" height="18.6" rx="4"/><path d="M7.8 12h8.4M12 7.8v8.4"/></svg>
-          <span>Tap <b>Add to Home Screen</b>.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></svg>
-          <span>Leave <b>Open as Web App</b> on if shown. Check for the MAGMA icon and tap <b>Add</b>.</span>
-        </li>
-      </ol>
-    </section>
-    <p id="launch" role="status" hidden>Tap below if Pirate Ship doesn’t open automatically.</p>
-    <a id="orders-link" href="https://ship.pirateship.com/import" rel="noreferrer noopener">Open Pirate Ship orders
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 18.5 5.5M6 5h13v13"/></svg>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M9.1 9.1a3 3 0 1 1 4.4 2.6c-1.1.6-1.5 1-1.5 2M12 17h.01"/></symbol>
+ <symbol id="printer" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2M6 14h12v7H6zM17 11h1"/></symbol>
+ <symbol id="truck" viewBox="0 0 24 24"><path d="M4 18H2V5h12v13H8m6-11h4l4 5v6h-2m-4 0h-2m.2-6H22"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/></symbol>
+ <symbol id="rates" viewBox="0 0 24 24"><path d="M3 3h9l9 9a2 2 0 0 1 0 2.8L15 21a2 2 0 0 1-2.8 0L3 12z"/><circle cx="8" cy="8" r="1.5"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 1.8 6.5M3 5v6h5m4-4v5l3.5 2"/></symbol>
+ <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 9v6m3-6v6m4-6v6m3-6v6"/></symbol>
+ <symbol id="scale" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M6.5 8a8.4 8.4 0 0 1 11 0l-2.4 4.8a5.4 5.4 0 0 0-6.2 0zM12 11.5l1.5-3.1"/></symbol>
+ <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10m4.5-12.5-9-5"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="share" viewBox="0 0 24 24"><path d="M8 9H5a2 2 0 0 0-2 2v9c0 1 .9 2 2 2h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-3M12 15V2m-5 5 5-5 5 5"/></symbol>
+</svg>
+<div class="shell">
+ <header>
+  <h1><img src="./wordmark.png" width="448" height="148" alt="MagmaHookah"> <span>Shipping</span></h1>
+  <button class="iconbtn" data-open="guide" aria-label="Shipping help and iPhone setup"><svg aria-hidden="true"><use href="#help"/></svg></button>
+ </header>
+ <main>
+  <section class="hero" aria-labelledby="ship-title">
+   <div class="eyebrow"><span></span> Ecwid Orders</div>
+   <h2 id="ship-title">Ship an Order</h2>
+   <p>Select an imported order in Pirate Ship to sync tracking with Ecwid.</p>
+   <a class="cta" href="https://ship.pirateship.com/import" rel="noreferrer noopener">Open Orders <svg aria-hidden="true"><use href="#out"/></svg></a>
+  </section>
+  <section class="tools" aria-labelledby="tools-title">
+   <h2 id="tools-title">Shipping Tools</h2>
+   <div class="grid">
+    <a class="tile" href="https://ship.pirateship.com/ship" rel="noreferrer noopener">
+      <svg aria-hidden="true"><use href="#printer"/></svg><svg class="corner" aria-hidden="true"><use href="#out"/></svg>
+      <span>Reprint Labels</span>
     </a>
-    <footer>MagmaHookah.com</footer>
-  </main>
-  <script>
-    // Let Safari save this page's own app icon before handing off to Pirate Ship.
-    // A normal visit is always the setup page. No account information is stored.
-    if (window.top === window && (window.navigator.standalone === true ||
-        window.matchMedia('(display-mode: standalone)').matches || location.hash === '#orders')) {
-      document.getElementById('setup').hidden = true;
-      document.getElementById('launch').hidden = false;
-      if (!document.prerendering) location.replace('https://ship.pirateship.com/import');
-    }
-  </script>
+    <a class="tile" href="https://ship.pirateship.com/pickup" rel="noreferrer noopener">
+      <svg aria-hidden="true"><use href="#truck"/></svg><svg class="corner" aria-hidden="true"><use href="#out"/></svg>
+      <span>Pickups</span>
+    </a>
+    <a class="tile" href="https://www.pirateship.com/rates" rel="noreferrer noopener">
+      <svg aria-hidden="true"><use href="#rates"/></svg><svg class="corner" aria-hidden="true"><use href="#out"/></svg>
+      <span>Shipping Rates</span>
+    </a>
+    <a class="tile" href="https://ship.pirateship.com/reports/shipment" rel="noreferrer noopener">
+      <svg aria-hidden="true"><use href="#clock"/></svg><svg class="corner" aria-hidden="true"><use href="#out"/></svg>
+      <span>Shipment History</span>
+    </a>
+    <a class="tile" href="https://ship.pirateship.com/scanform" rel="noreferrer noopener">
+      <svg aria-hidden="true"><use href="#scan"/></svg><svg class="corner" aria-hidden="true"><use href="#out"/></svg>
+      <span>USPS End of Day</span>
+    </a>
+    <button class="tile" data-open="weight">
+      <svg aria-hidden="true"><use href="#scale"/></svg><svg class="corner next" aria-hidden="true"><use href="#down"/></svg>
+      <span>Weight Converter</span>
+    </button>
+   </div>
+  </section>
+  <details class="packing">
+   <summary>
+    <svg aria-hidden="true"><use href="#box"/></svg>
+    <span>Packing Checklist</span>
+    <span id="count" aria-live="polite">0 / 4</span>
+    <svg class="expand" aria-hidden="true"><use href="#down"/></svg>
+   </summary>
+   <div class="list">
+    <label><input type="checkbox"><span>Match the items and quantities to the order.</span></label>
+    <label><input type="checkbox"><span>Check the address, including the unit or room.</span></label>
+    <label><input type="checkbox"><span>Weigh and measure the sealed package.</span></label>
+    <label><input type="checkbox"><span>Match the printed label to the package.</span></label>
+    <div class="list-foot"><span>For this package only</span><button id="reset" disabled>Reset</button></div>
+   </div>
+  </details>
+ </main>
+ <footer><span>MagmaHookah.com</span><button data-open="guide" class="setup"><svg aria-hidden="true"><use href="#share"/></svg>Add to Home Screen</button></footer>
+</div>
+<dialog id="guide" aria-labelledby="guide-title">
+ <div class="dialog-header"><h2 id="guide-title">Shipping Help</h2><button class="iconbtn" data-close aria-label="Close help"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+ <div class="dialog-body">
+  <h3>Ship an Ecwid Order</h3>
+  <p>Tap <strong>Open Orders</strong> and select the matching Ecwid order in Pirate Ship. Check the address and package details before buying the label. Pirate Ship sends tracking back to Ecwid for imported orders.</p>
+  <p>If an order is missing, check that it’s paid and unshipped, then tap <strong>Refresh Data</strong> in Pirate Ship.</p>
+  <h3>Return to Shipping</h3>
+  <p>Links with an arrow open Pirate Ship. Use <strong>Done</strong> or your browser’s back button to return here.</p>
+  <h3>Add to Home Screen</h3>
+  <p>In Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Keep <strong>Open as Web App</strong> on if shown. Check the name <strong>MagmaHookah Shipping</strong> and tap <strong>Add</strong>.</p>
+ </div>
+</dialog>
+<dialog id="weight" aria-labelledby="weight-title">
+ <div class="dialog-header"><h2 id="weight-title">Weight Converter</h2><button class="iconbtn" data-close aria-label="Close weight converter"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+ <div class="dialog-body">
+  <label for="amount">Packed weight</label>
+  <div class="fields"><input id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="14" aria-describedby="conversion">
+  <select id="unit" aria-label="Weight unit"><option value="oz">Ounces</option><option value="lb">Pounds</option><option value="g">Grams</option><option value="kg">Kilograms</option></select></div>
+  <output id="conversion" for="amount unit" aria-live="polite">Enter a weight to see pounds and ounces.</output>
+  <p>Ounces are rounded to two decimals. Use the carrier’s rounding rules when buying postage.</p>
+ </div>
+</dialog>
 </body>
 </html>
