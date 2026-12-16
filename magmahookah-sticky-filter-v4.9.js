@@ -1526,7 +1526,7 @@ window.__magmaTitlePartsV3=(()=>{
      // With a known brand prefix and gram weight, retain the original title's
      // full flavor wording, including parenthetical descriptions and weight.
      const redundant=descriptions.filter(sub=>{
-       const short=stripDescriptor(sub);
+       const short=stripDescriptor(sub).replace(/^SATYR Brillant Collection\b/i,'SATYR Brilliant Collection');
        return item.aliases.some(alias=>equal(short,alias)||equal(short,alias+' Hookah'))||
          (related(short,item.brand)&&/\b(?:hookah|shisha)\s+tobacco$/i.test(sub))||
          item.aliases.some(alias=>equal(short.replace(/\s+\d+\s*(?:g|gr|grams)$/i,''),alias));
