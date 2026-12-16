@@ -5,6 +5,12 @@
  'use strict';
  window.ec=window.ec||{};
  window.ec.storefront=window.ec.storefront||{};
+ // The mobile storefront can initialize in either orientation. The phone toolbar owns opening filters.
+ if((innerWidth>470 || (screen.width>screen.height && screen.height<=540) || Math.abs(window.orientation)===90) && parent===top && parent!==window && location.origin==='https://wix.ecwid.com' &&
+    /^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) &&
+    ['deviceType=mobile','viewMode=site','compId=TPASection_mhdutxbi'].every(s=>location.search.slice(1).split('&').includes(s))){
+   window.ec.storefront.product_filters_opened_by_default_on_catalog_pages=false;
+ }
  window.ec.storefront.checkout_show_address_line_2=true;
  window.ec.order=window.ec.order||{};
  window.ec.order.extraFields=window.ec.order.extraFields||{};
@@ -649,7 +655,9 @@
   function refresh() {
     if (disposed) return;
     var filter = document.querySelector(SELECTOR);
-    var desktop = window.matchMedia('(min-width: 801px)').matches;
+    var desktop = window.matchMedia('(min-width: 801px)').matches && !(parent===top && parent!==window && location.origin==='https://wix.ecwid.com' &&
+    /^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) &&
+    ['deviceType=mobile','viewMode=site','compId=TPASection_mhdutxbi'].every(s=>location.search.slice(1).split('&').includes(s)));
     var wixReady = typeof window.Wix?.addEventListener === 'function';
     if (active && (!filter || filter !== active.filter || !desktop || !wixReady)) {
       active.undo(); active = null;
@@ -2755,6 +2763,9 @@ function productLink(candidate,id){
 (function desktop31A(css){
   'use strict';
   const key='__magmaDesktop31AFinal';
+  if(parent===top && parent!==window && location.origin==='https://wix.ecwid.com' &&
+    /^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) &&
+    ['deviceType=mobile','viewMode=site','compId=TPASection_mhdutxbi'].every(s=>location.search.slice(1).split('&').includes(s)))return;
   if(window[key]) return;
   const mq=matchMedia('(min-width:768px)');
   const category='.ec-store.ec-store__category-page';
@@ -3160,7 +3171,11 @@ function productLink(candidate,id){
 (function mobile31B(css){
  'use strict';
  const key='__magmaMobile31B';if(window[key])return;
- const mq=matchMedia('(max-width:767px)'),category='.ec-store.ec-store__category-page';
+ const wixPhone=parent===top && parent!==window && location.origin==='https://wix.ecwid.com' &&
+    /^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) &&
+    ['deviceType=mobile','viewMode=site','compId=TPASection_mhdutxbi'].every(s=>location.search.slice(1).split('&').includes(s));
+ if(wixPhone)css=css.replace(/max-width:\s*767px/g,'max-width:1100px');
+ const mq=matchMedia(wixPhone?'(max-width:1100px)':'(max-width:767px)'),category='.ec-store.ec-store__category-page';
  const marker='data-magma-mobile31b-toolbar',bodyMark='data-magma-mobile31b';
  const labels={'':'Recommended',purchaseQuantityDesc:'Bestsellers',addedTimeDesc:'Newest Arrivals',priceAsc:'Price: Low to High',priceDesc:'Price: High to Low',nameAsc:'Alphabetical (A–Z)',nameDesc:'Alphabetical (Z–A)'};
  const options=new Map(),texts=new Map(),placeholders=new Map();
@@ -3305,7 +3320,14 @@ function productLink(candidate,id){
    if(canOpen&&!filter){
      filter=document.createElement('button');filter.type='button';filter.className='magma-mobile31b-filter';
      filter.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2.5" fill="#20191f"/><circle cx="16" cy="12" r="2.5" fill="#20191f"/><circle cx="10" cy="18" r="2.5" fill="#20191f"/></svg><span>Filter</span>';
-     filter.addEventListener('click',()=>{if(mq.matches&&typeof window.Ecwid?.showProductFilters==='function')window.Ecwid.showProductFilters();});
+     filter.addEventListener('click',()=>{
+       if(!mq.matches)return;
+       if(wixPhone && innerWidth>470 && !store.querySelector('.ec-filters--popup')){
+          const toggle=bar.querySelector('.grid-sort__item--filter :is(a,button,[role="button"]),.grid-sort__item--filter:is(a,button,[role="button"])');
+          if(toggle){toggle.click();return}
+       }
+       if(typeof window.Ecwid?.showProductFilters==='function')window.Ecwid.showProductFilters();
+     });
      bar.insertBefore(filter,bar.firstChild);
    }else if(!canOpen&&filter){filter.remove();filter=null;}
    const active=chips(panels);
