@@ -1,0 +1,14 @@
+{
+  "name": "magma-customer-accounts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "esbuild": "0.25.12"
+  },
+  "scripts": {
+    "build": "esbuild site.js --bundle --platform=browser --loader:.css=text --target=es2022 --format=iife --global-name=MagmaAccounts --minify --outfile=customer-account.js",
+    "test": "node --test login/index.test.mjs order-history/test.mjs"
+  }
+}
