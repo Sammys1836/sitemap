@@ -8862,9 +8862,18 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   const api=()=>widget?.contentWindow?.Ecwid;
   // Optional read-only suggestions in the separate product browser used by
   // homepage favorites. Never redirect the visible Ecwid storefront as you type.
-  let suggestion68,requested68='',retrieval68;
+  let suggestion68,requested68='',retrieval68,searchIdle;
+  // Only retire an idle desktop browser started exclusively by typeahead.
+  // Never interrupt a favorite action or the homepage's price refresh.
+  let searchOnly=false;
+  function retireSearch(){
+    clearTimeout(searchIdle);
+    if(searchOnly)searchIdle=setTimeout(()=>{
+      if(searchOnly&&!request){suggestion68=null;requested68='';dispose()}
+    },60000);
+  }
   function start68(){
-    if(!mobile||!suggestion68||request||!ready||!widget||requested68===suggestion68.term)return;
+    if(!suggestion68||request||!ready||!widget||requested68===suggestion68.term)return;
     const term=suggestion68.term;
     try{requested68=term;api().openPage('search',{keyword:term})}catch{requested68=''}
   }
@@ -8885,7 +8894,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(title)return title+'-p'+id;
   }
   function results68(page){
-    if(!mobile||!suggestion68||!widget||request)return;
+    if(!suggestion68||!widget||request)return;
     if(page.type!=='SEARCH'){start68();return}
     const q=String(page.keyword||page.keywords||page.filterParams?.keyword||'').trim().toLowerCase();
     const {serial,term}=suggestion68;
@@ -8908,7 +8917,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         items.push({url:shop+'/online-store/'+slug,image,brand,name,priceText});
         if(items.length>=5)break;
       }
-      if(items.length)tell('suggestions',{items,serial});
+      if(items.length||!mobile)tell('suggestions',{items,serial});
     },140)
   }
 
@@ -8917,8 +8926,10 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     const {id,seq}=request;request=null;
     clearTimeout(watchdog);clearTimeout(busy);
     tell('result',{id,seq,status,...extra});
+    if(searchOnly)retireSearch();
   }
   function dispose(){
+    clearTimeout(searchIdle);searchOnly=false;
     ready=false;lastPage=null;lastStamp='';
     if(widget){widget.remove();widget=null}
   }
@@ -8993,7 +9004,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
       const loaded=p=>{
         if(fr!==widget)return;
         lastPage=p;ready=true;
-        if(mobile&&suggestion68&&!request)results68(p);
+        if(suggestion68&&!request)results68(p);
         if(p.type==='CATEGORY'){readCategory();setTimeout(readCategory,550)}
         if(request)run();
       };
@@ -9007,13 +9018,19 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   addEventListener('message',event=>{
     if(event.origin!==shop||event.source!==receiver||!event.data)return;
     const {type,id,seq,save}=event.data;
-    if(type==='mh49:hello'){tell('ready',{});return}
-    if(type==='mh49:prepare'){boot();return}
+    if(type==='mh49:hello'){tell('ready',mobile?{}:{instant:true});return}
+    if(type==='mh49:prepare'){searchOnly=false;boot();return}
     if(type==='mh49:away'){suggestion68=null;requested68='';if(!request)dispose();return}
-    if(mobile&&type==='mh49:suggest'&&!request){
+    if(type==='mh49:suggest'&&!request){
       const {serial,term}=event.data;
       if(!Number.isSafeInteger(serial)||typeof term!=='string'||term.length<2||term.length>95||/[\x00-\x1F\x7F]/.test(term))return;
       suggestion68={serial,term};requested68='';
+      if(!mobile){if(!widget)searchOnly=true;retireSearch()}
+      // Ecwid may skip OnPageLoaded for an unchanged search.
+      if(!mobile&&lastPage?.type==='SEARCH'&&
+         String(lastPage.keyword||lastPage.keywords||lastPage.filterParams?.keyword||'').trim()===term){
+        requested68=term;results68(lastPage);return;
+      }
       try{boot();start68()}catch{}
       return;
     }
@@ -9022,10 +9039,11 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     lastSelection=seq;
     if(request){tell('result',{id,seq,status:'busy'});return}
     request={id,seq,save};suggestion68=null;requested68='';
+    if(searchOnly)retireSearch();
     watchdog=setTimeout(()=>{finish('timeout');dispose()},18500);
     try{boot();run()}catch(_){finish('unavailable');dispose()}
   });
-  tell('ready',{});
+  tell('ready',mobile?{}:{instant:true});
 })();
 
 // MAGMA desktop and mobile customer display. Only a short display name crosses the
