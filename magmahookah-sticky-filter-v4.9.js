@@ -8513,8 +8513,38 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(!document.head||document.getElementById('mh49-opt-in'))return;
     const css=document.createElement('style');css.id='mh49-opt-in';
     css.textContent='.ec-cart__agreement .form-control:has(#form-control__checkbox-accept-marketing:not([required]):not([aria-required=true])) .form-control__inline-label::after{content:" (optional)";font-weight:400;white-space:nowrap;color:#c8c5cc}';
+    css.textContent+='html#ecwid_html body#ecwid_body .ec-store .ec-cart-step--email.ec-cart-step--current .ec-cart__email[data-mh50-account-confirmed]:has(.ec-cart-email__text a.ec-link) .ec-cart-email__input:has(#ec-cart-email-input:valid:not([aria-invalid=true])):not(:focus-within){display:none!important}';
     document.head.append(css);
   }
+  // Some store themes force the editor open even while Ecwid shows its
+  // signed-in confirmation. Require a matching valid account email and keep
+  // the native Change email link in control. Invalid fields are never hidden.
+  const compact='data-mh50-account-confirmed';
+  const undo=()=>document.querySelectorAll('['+compact+']').forEach(p=>p.removeAttribute(compact));
+  function compactAccount(input){
+    const panel=input.closest('.ec-cart__email'),link=panel?.querySelector('.ec-cart-email__text a.ec-link');
+    if(!link||!link.offsetWidth||!/^change\s+email$/i.test(link.textContent.trim())||
+       !input.matches(':valid')||input.getAttribute('aria-invalid')==='true'||
+       input===document.activeElement||changed||!panel.querySelector('.ec-cart-email__input'))return;
+    panel.setAttribute(compact,'');
+    if(!link.hasAttribute('href')&&link.tabIndex<0){link.tabIndex=0;link.setAttribute('role','button')}
+  }
+  const trigger='.ec-cart__email['+compact+'] .ec-cart-email__text a.ec-link';
+  document.addEventListener('click',e=>{
+    if(!e.target?.closest?.(trigger))return;
+    undo();changed=true;rev++;
+    requestAnimationFrame(()=>{
+      const el=document.querySelector(field);
+      if(el?.offsetWidth&&el.closest(step))el.focus({preventScroll:true});
+    });
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(!['Enter',' '].includes(e.key))return;
+    const l=e.target?.closest?.(trigger);
+    if(l&&!l.hasAttribute('href')){e.preventDefault();l.click()}
+  },true);
+  document.addEventListener('invalid',e=>{if(e.target?.matches?.(field))undo()},true);
+  document.addEventListener('input',e=>{if(e.target?.matches?.(field))undo()},true);
   function eligible(el){
     return el&&el.isConnected&&el.closest(step)&&el.type==='email'&&!el.disabled&&!el.readOnly&&
       !el.value.trim()&&!changed&&!sent.has(el)&&document.activeElement!==el&&el.getClientRects().length>0;
@@ -8522,7 +8552,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   function sync(){
     note();
     const input=document.querySelector(field);
-    if(!input?.closest(step)||!api?.Customer?.get||!api?.Cart?.setCustomerEmail)return;
+    if(!input?.closest(step)||!api?.Customer?.get)return;
     const ticket=++rev;
     api.Customer.get(c=>{
       if(ticket!==rev||!c||!(Number(c.id)>0)||typeof c.email!=='string'||!c.email.includes('@')||
@@ -8531,6 +8561,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         if(input.value.trim().toLowerCase()===c.email.trim().toLowerCase()){
           const panel=input.closest('.ec-cart__email');
           if(!panel)return;
+          compactAccount(input);
           for(const node of panel.querySelectorAll('div,p,span')){
             if(!node.children.length&&/^enter your email address\. this address will be used to send you order status updates\.$/i.test(node.textContent.trim().replace(/\s+/g,' ')))
               node.textContent='We’ll send order updates to this email.';
@@ -8538,7 +8569,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         }
         return;
       }
-      if(!eligible(input))return;
+      if(!eligible(input)||!api?.Cart?.setCustomerEmail)return;
       sent.add(input);
       owner=Number(c.id);
       api.Cart.setCustomerEmail(c.email,afterRender,()=>{});
@@ -8553,13 +8584,13 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(api?.OnPageLoaded?.add&&api?.OnSetProfile?.add&&!bound){
       bound=true;
       api.OnSetProfile.add(c=>{
-        rev++;owner=Number(c?.id)||0;changed=!owner;
+        undo();rev++;owner=Number(c?.id)||0;changed=!owner;
         if(owner)afterRender();
       });
       api.OnPageLoaded.add(page=>{
         rev++;
         if(page.type==='CART')afterRender();
-        else changed=false;
+        else{changed=false;undo()}
       });
     }
     if(!bound&&++attempt<60)setTimeout(bind,400);
@@ -8587,6 +8618,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   };
   addEventListener('message',e=>{
     if(e.source===parent&&e.origin==='https://www.magmahookah.com'&&e.data?.type==='mh35:live'){
+      if(document.querySelector(field))afterRender();
       clearTimeout(emit.timer);emit.timer=setTimeout(emit,350);
     }
   });
