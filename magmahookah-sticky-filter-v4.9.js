@@ -9528,7 +9528,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   round_400_400_17:"6073835375+4"
  }))for(const entry of files.split(' ')){
    const [id,n=0]=entry.split('+').map(Number);
-   for(let i=0;i<=n;i++)byFile.set(id+i,shape);
+   for(let i=0;i<=n;i++)byFile.set(id+i,shape==="ink"?id:shape);
  }
  function vector(w,h,path){
    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+path+'</svg>';
@@ -9544,87 +9544,39 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
    papaya:vector(400,400,'<path d="M59 162 C56 131 171 102 244 102 C299 102 326 114 328 131 L336 228 C337 259 230 287 162 287 C108 287 81 278 77 260 Z"/>')
  };
  for(const shape of new Set(byFile.values())){
-   if(shapes[shape]||shape==='ink')continue;
+   if(shapes[shape]||typeof shape==="number")continue;
    const [type,width,height,pad]=shape.split('_'),w=+width,h=+height,p=+pad;
    const r=type==='round'?Math.round((w-2*p)/4):0;
    shapes[shape]=vector(w,h,'<rect x="'+p+'" y="'+p+'" width="'+(w-2*p)+'" height="'+(h-2*p)+'" rx="'+r+'"/>');
  }
- const maskRule='@layer mhProductPhotos{[data-mh-cutout]{-webkit-mask:var(--mh-cutout) center/contain no-repeat content-box!important;mask:var(--mh-cutout) center/contain no-repeat content-box!important}}';
+ const maskRule='@layer mhProductPhotos{[data-mh-cutout]{-webkit-mask:var(--mh-cutout,none) center/contain no-repeat content-box!important;mask:var(--mh-cutout,none) center/contain no-repeat content-box!important}}';
  sheet.textContent+=maskRule;
- // Trace only perimeter-connected black. Enclosed lettering and dark product interiors remain solid.
- // The source photo never changes. The small CSS mask is computed once per visible asset.
- function silhouette(photo){
-   const c=d.createElement('canvas'),ratio=Math.min(1,400/Math.max(photo.naturalWidth,photo.naturalHeight));
-   const w=c.width=Math.round(photo.naturalWidth*ratio),h=c.height=Math.round(photo.naturalHeight*ratio);
-   const ctx=c.getContext('2d',{willReadFrequently:true});
-   ctx.drawImage(photo,0,0,w,h);
-   const sample=ctx.getImageData(0,0,w,h).data,mask=ctx.createImageData(w,h),alpha=mask.data;
-   const pending=new Int32Array(w*h);
-   let start=0,end=0;
-   function visit(i){
-     const j=4*i;
-     if(alpha[j])return;
-     alpha[j]=255;
-     const v=sample[j+3]<8?0:Math.max(sample[j],sample[j+1],sample[j+2]);
-     if(v<=4)pending[end++]=i;
-     alpha[j+3]=(v-3)*51;
-   }
-   for(let x=0;x<w;x++){visit(x);visit((h-1)*w+x)}
-   for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1)}
-   while(start<end){
-     const i=pending[start++];
-     if(i%w)visit(i-1);
-     if(i%w<w-1)visit(i+1);
-     if(i>=w)visit(i-w);
-     if(i<w*(h-1))visit(i+w);
-   }
-   if(end<.01*w*h||end>.93*w*h)return '';
-   for(let j=0;j<alpha.length;j+=4){if(!alpha[j])alpha[j+3]=255;alpha[j]=0}
-   ctx.putImageData(mask,0,0);
-   return 'url("'+c.toDataURL()+'")';
- }
- const active=new WeakMap(),cache=new Map();
- const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
-   for(const row of entries)if(row.isIntersecting){watch.unobserve(row.target);show(row.target)}
- },{rootMargin:'140px'}):null;
- function apply(el,mask){
-   if(!mask)return;
-   el.style.setProperty('--mh-cutout',mask);
-   el.setAttribute('data-mh-cutout','');
- }
- function show(el){
-   const url=active.get(el);
-   if(!url||!el.isConnected)return;
-   let task=cache.get(url);
-   if(!task){
-     task=new Promise(resolve=>{
-       const img=new Image();
-       img.crossOrigin='anonymous';img.decoding='async';
-       img.onerror=()=>{
-         if(img.src===url)img.src=url+'?mh-mask=1';
-         else resolve('');
-       };
-       img.onload=()=>setTimeout(()=>{try{resolve(silhouette(img))}catch(_){resolve('')}},0);
-       img.src=url;
-     });
-     cache.set(url,task);
-     if(cache.size>60)cache.delete(cache.keys().next().value);
-   }
-   task.then(mask=>{if(active.get(el)===url)apply(el,mask)});
+ // Only load the precomputed outlines when a matching photo is encountered.
+ // No cross-origin pixel reads, per-card canvas work or changes to the Ecwid asset.
+ const active=new WeakMap(),linked=new WeakSet();
+ function outlines(el){
+   const root=el.getRootNode(),target=root===d?(d.head||d.documentElement):root;
+   if(linked.has(target)||!el.isConnected)return;
+   const link=d.createElement('link');
+   link.rel='stylesheet';
+   link.href='https://sitemap.magmahookah.com/releases/media/d48066a60b2062.css';
+   link.onerror=()=>{linked.delete(target);link.remove()};
+   target.appendChild(link);linked.add(target);
  }
  function paint(el){
    const raw=el.tagName==='IMG'?(el.getAttribute('src')||el.currentSrc||''):'';
    const match=(raw+' '+el.style.backgroundImage).match(/https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/126092259\/(?:products\/\d+\/)?(\d+)\.(?:jpe?g|webp|png)/i);
-   const key=match&&byFile.get(+match[1]),url=key?match[0]:'';
-   if((active.get(el)||'')===url&&(!url||!el.hasAttribute('data-mh-cutout')||el.style.getPropertyValue('--mh-cutout')))return;
+   const key=match&&byFile.get(+match[1]);
+   if(typeof key==='number')outlines(el);
+   if(active.get(el)===key&&(!key||typeof key==='number'||el.style.getPropertyValue('--mh-cutout')))return;
    if(active.has(el)){
-     watch?.unobserve(el);active.delete(el);el.removeAttribute('data-mh-cutout');el.style.removeProperty('--mh-cutout');
+     active.delete(el);el.removeAttribute('data-mh-cutout');el.removeAttribute('data-mh-photo');el.style.removeProperty('--mh-cutout');
    }
-   if(!url)return;
-   active.set(el,url);
-   if(shapes[key])apply(el,shapes[key]);
-   else if(watch)watch.observe(el);
-   else show(el);
+   if(!key)return;
+   active.set(el,key);
+   if(typeof key==='number')el.setAttribute('data-mh-photo',String(key));
+   else el.style.setProperty('--mh-cutout',shapes[key]);
+   el.setAttribute('data-mh-cutout','');
  }
  const changed=new MutationObserver(list=>{for(const m of list)paint(m.target)});
  function register(el){
