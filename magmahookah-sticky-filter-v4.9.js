@@ -10613,3 +10613,179 @@ function mountAccount(host, model, onAction) {
 })();
 
 })();
+
+// Native store actions only. Never relay order details, session tokens or credentials.
+;(()=>{
+ const u=new URL(location.href), q=u.searchParams;
+ const single=k=>q.getAll(k).length===1?q.get(k):null;
+ if(window===parent||parent!==top||u.origin!=='https://wix.ecwid.com'||
+    !/^\/wix\/app\/(?:store|mobile)(?:\/|$)/.test(u.pathname)||
+    single('compId')!=='TPASection_mhdutxbi'||single('viewMode')!=='site'||
+    !['mobile','desktop'].includes(single('deviceType'))||window.__mhAccountSession)return;
+ window.__mhAccountSession=true;
+ const actions=['orders','wishlist','logout'];
+ let pending=false;
+ const owner=126092259;
+ addEventListener('message',event=>{
+  if(event.source!==parent||event.origin!=='https://www.magmahookah.com'||
+     event.data?.kind!=='mh-customer-action-1'||event.ports.length!==1)return;
+  const {action,nonce,digest}=event.data, port=event.ports[0], api=window.Ecwid;
+  const done=outcome=>{port.postMessage(outcome);port.close();};
+  if(!actions.includes(action)||pending||!api?.Customer?.get||
+     !/^[a-f0-9-]{36}$/.test(nonce)||!/^[a-f0-9]{64}$/.test(digest)||
+     Number(api.getOwnerId?.())!==owner||
+     document.querySelector('.ec-store__cart-page,.ec-store__checkout-page')||
+     !document.querySelector('.ec-store__account-page'))return done('unavailable');
+  pending=true;
+  let timer,finished=false;
+  function finish(v){if(finished)return;finished=true;clearTimeout(timer);pending=false;done(v);}
+  timer=setTimeout(()=>finish('unavailable'),6000);
+  try{
+   api.Customer.get(async c=>{
+    try{
+     if(finished)return;
+     if(!c)return finish('guest');
+     if(c.ownerId!==owner||!Number.isSafeInteger(c.id)||c.id<=0||!c.email)return finish('unavailable');
+     const data=new TextEncoder().encode(nonce+'|'+c.email.trim().toLowerCase());
+     const hashed=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
+     if(finished)return;
+     if(hashed!==digest)return finish('different');
+     api.Customer.get(active=>{
+      try{
+       if(finished)return;
+       if(!active||active.id!==c.id||active.ownerId!==owner||active.email!==c.email||
+          document.querySelector('.ec-store__cart-page,.ec-store__checkout-page'))return finish('different');
+       if(action==='logout')return api.Customer.signOut(ok=>finish(ok===true?'ok':'unavailable'));
+       if(action==='wishlist')api.openPage('account/favorites');
+       else (document.querySelector('.ec-cart__body')||document.querySelector('.ec-store__account-page'))?.scrollIntoView({block:'start'});
+       finish('ok');
+      }catch{finish('unavailable');}
+     });
+    }catch{finish('unavailable');}
+   });
+  }catch{finish('unavailable');}
+ });
+})();
+
+// Optional handoff from the signed-in first-party dashboard. Never sign a guest
+// in, set the cart email, submit checkout, or change the billing address.
+;(() => {
+  'use strict';
+  const site = 'https://www.magmahookah.com', owner = 126092259;
+  const protocol = 'mh:shipping-address:1';
+  const selector = '.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart-step--email.ec-cart-step--current .ec-cart__email #ec-cart-email-input';
+  const validFrame = () => {
+    const u = new URL(location.href), p = u.searchParams;
+    const exact = k => p.getAll(k).length === 1 && p.get(k);
+    return parent !== window && parent === top && u.origin === 'https://wix.ecwid.com' &&
+      exact('viewMode') === 'site' && exact('compId') === 'TPASection_mhdutxbi' &&
+      ['desktop','mobile'].includes(exact('deviceType')) &&
+      (/^\/wix\/app\/store(?:\/|$)/.test(u.pathname) ||
+        (exact('deviceType') === 'mobile' && /^\/wix\/app\/mobile(?:\/|$)/.test(u.pathname)));
+  };
+  const guard = Symbol.for(protocol);
+  if (!validFrame() || window[guard]) return;
+  window[guard] = true;
+  const normalize = s => typeof s === 'string' ? s.trim().toLowerCase() : '';
+  const positive = n => Number.isSafeInteger(n) && n > 0;
+  const ensure = condition => { if (!condition) throw new Error('Cart unavailable'); };
+  function shippingPerson(a) {
+    for (const [name, size] of Object.entries({ recipient:180, line1:180, line2:180, city:90,
+      state:90, zip:20, country:2, phone:40 })) {
+      const v = a?.[name];
+      ensure(typeof v === 'string' && v.length <= size && !/[\u0000-\u001f\u007f]/.test(v) &&
+        (v.trim() || name === 'line2' || name === 'phone'));
+    }
+    ensure(/^[A-Z]{2}$/.test(a.country));
+    if (a.country === 'US' || a.country === 'CA') ensure(/^[A-Z]{2}$/.test(a.state));
+    return { name: a.recipient, street: [a.line1, a.line2].filter(Boolean).join('\n'),
+      city: a.city, stateOrProvinceCode: a.state, postalCode: a.zip, countryCode: a.country, phone: a.phone };
+  }
+  let active, boundApi;
+  addEventListener('pagehide', () => active?.stop());
+  addEventListener('message', event => {
+    if (event.source !== parent || event.origin !== site || !validFrame() ||
+        event.data?.type !== protocol || !/^[0-9a-f-]{36}$/.test(event.data.id)) return;
+    const id = event.data.id, api = window.Ecwid;
+    const {port1:port, port2} = new MessageChannel();
+    parent.postMessage({ type: protocol + ':connected', id }, site, [port2]);
+    if (active || !api?.Cart?.get || !api.Cart.setAddress || !api.Customer?.get || !api.OnSetProfile?.add) {
+      port.postMessage({ type: 'declined' }); port.close(); return;
+    }
+    const deadline = Date.now() + 14000;
+    let phase = 'new', signedId, cartId, proof;
+    const stop = (ok = false) => {
+      if (active?.stop !== stop) return;
+      active = null;
+      clearTimeout(timer);
+      port.postMessage({ type: ok ? 'applied' : 'declined' });
+      port.close();
+    };
+    active = { stop };
+    const timer = setTimeout(() => stop(), 14000);
+    if (boundApi !== api) {
+      boundApi = api;
+      api.OnSetProfile.add(() => { if (api === window.Ecwid) active?.stop(); });
+    }
+    function check() {
+      ensure(active?.stop === stop && Date.now() < deadline && validFrame() && window.Ecwid === api &&
+        (!api.getOwnerId || Number(api.getOwnerId()) === owner) &&
+        !document.querySelector('.ec-store__checkout-page'));
+    }
+    async function inspect() {
+      check();
+      const [c, cart] = await Promise.all([
+        new Promise(ok => api.Customer.get(ok)), new Promise(ok => api.Cart.get(ok))
+      ]);
+      const email = normalize(c?.email);
+      ensure(c?.ownerId === owner && positive(c.id) && /^[^\s@]+@[^\s@]+$/.test(email));
+      ensure(typeof cart?.cartId === 'string' && cart.cartId.trim() && Array.isArray(cart.items) &&
+        cart.items.some(item => positive(item?.quantity) && positive(item.product?.id)));
+      ensure([cart.email, cart.customerEmail].every(v => v == null || (typeof v === 'string' &&
+        (!v.trim() || normalize(v) === email))));
+      if (signedId !== undefined) ensure(c.id === signedId && cart.cartId === cartId);
+      signedId = c.id; cartId = cart.cartId;
+      const bytes = new TextEncoder().encode(id + '\n' + email);
+      const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      ensure(expected.every((x,i) => x === proof[i]));
+      check();
+      return email;
+    }
+    // Cart.get() does not guarantee a checkout email. Only a matching current
+    // native cart input confirms the shopper has not entered another email.
+    function matchingInput(email) {
+      check();
+      const inputs = document.querySelectorAll(selector);
+      ensure(inputs.length <= 1);
+      const input = inputs[0];
+      if (!input || !normalize(input.value)) return false;
+      ensure(input instanceof HTMLInputElement && normalize(input.value) === email &&
+        input.validity.valid && input.getAttribute('aria-invalid') !== 'true' && document.activeElement !== input);
+      return true;
+    }
+    port.onmessageerror = () => stop();
+    port.onmessage = async ({ data }) => {
+      try {
+        if (phase === 'new' && data?.type === 'verify') {
+          phase = 'checking';
+          proof = data.proof;
+          ensure(proof instanceof Uint8Array && proof.length === 32);
+          const email = await inspect();
+          if (!document.querySelector('.ec-store__cart-page')) {
+            ensure(document.querySelector('.ec-store__account-page') && api.openPage);
+            api.openPage('cart');
+          }
+          while (!matchingInput(email)) await new Promise(ok => setTimeout(ok, 100));
+          ensure(matchingInput(await inspect()));
+          phase = 'ready';
+          port.postMessage({ type: 'ready' });
+        } else if (phase === 'ready' && data?.type === 'apply') {
+          phase = 'applying';
+          const person = shippingPerson(data.shipping);
+          ensure(matchingInput(await inspect()));
+          api.Cart.setAddress(person, () => stop(true), () => stop());
+        } else stop();
+      } catch { stop(); }
+    };
+  });
+})();
