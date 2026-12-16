@@ -8351,6 +8351,7 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
   const style=document.createElement('style');
   const panelCSS='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .ec-filters.ec-filters--inline';
   const field=panelCSS+' .ec-filter--search .ec-filter__keyword-wrap';
+  const keyword='.ec-filters--inline .ec-filter--search .ec-filter__keyword-wrap > .form-control--prepend';
   // Only the single-line brand pages linked from Shisha. Match the rendered
   // category, never a product title, brand name, or number of filtered rows.
   const singleBrands=[
@@ -8378,6 +8379,19 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
      grid-column:1 / -1!important;grid-row:1!important;
     }
 
+    /* Center the actual glass, not Ecwid's shorter, baseline-sized icon span. */
+    ${keyword} > .form-control__ico-btn {
+     position:absolute!important;inset:0 auto 0 1px!important;transform:none!important;
+     display:flex!important;align-items:center!important;justify-content:center!important;
+     width:32px!important;height:100%!important;margin:0!important;padding:0!important;
+     box-sizing:border-box!important;line-height:0!important;
+    }
+    ${keyword} > .form-control__ico-btn > .svg-icon,
+    ${keyword} > .form-control__ico-btn > .svg-icon > svg {
+     position:static!important;display:block!important;flex:none!important;
+     width:14px!important;height:14px!important;margin:0!important;padding:0!important;
+    }
+    ${keyword} > input.form-control__text[type="search"] {padding-left:33px!important;}
     .ec-filters--inline .ec-filters__top::after,
     .ec-filters--popup .ec-filters__title::before {
      content:none!important;display:none!important;
