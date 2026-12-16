@@ -8836,6 +8836,22 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     const term=suggestion68.term;
     try{requested68=term;api().openPage('search',{keyword:term})}catch{requested68=''}
   }
+  // A nested Ecwid link can begin with the product currently being viewed.
+  // Resolve the result card's own identity before looking at its path.
+  function resultSlug68(row,a,name){
+    if(!name)return;
+    const id=row.closest('[data-product-id]')?.getAttribute('data-product-id')||
+     row.querySelector('[data-product-id]')?.getAttribute('data-product-id')||
+     row.closest('.grid-product')?.className.match(/(?:^|\s)grid-product--id-(\d+)/)?.[1];
+    if(id&&!/^\d{6,13}$/.test(id))return;
+    const raw=a?.getAttribute('href')||'';
+    const route=raw.includes('#')?raw.slice(raw.lastIndexOf('#')+1):raw;
+    const part=route.split('?')[0].match(/(?:^|\/)([^/?#]+?)(?:-p|\/p\/)(\d{6,13})(?:\/|$)/);
+    if(part&&(!id||id===part[2])&&!/[\\%]/.test(part[1]))return part[1]+'-p'+part[2];
+    if(!id)return;
+    const title=name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9&]+/g,'-').replace(/^-+|-+$/g,'');
+    if(title)return title+'-p'+id;
+  }
   function results68(page){
     if(!mobile||!suggestion68||!widget||request)return;
     if(page.type!=='SEARCH'){start68();return}
@@ -8854,7 +8870,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         const photo=row.querySelector('.grid-product__image img');
         const image=photo?.currentSrc||photo?.src;
         const priceText=row.querySelector('.grid-product__price')?.innerText.match(/\$[\d,]+\.\d\d/)?.[0];
-        const slug=a?.href?.match(/\/([^/?#]+-p\d{6,13})(?:[/?#]|$)/)?.[1];
+        const slug=resultSlug68(row,a,name);
         if(!name||!slug||!image||!priceText||row.closest('.grid-product--out-of-stock'))continue;
         if(!q&&!term.toLowerCase().split(/\s+/).every(s=>(name+' '+brand).toLowerCase().includes(s)))continue;
         items.push({url:shop+'/online-store/'+slug,image,brand,name,priceText});
@@ -8909,7 +8925,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     const items=[];
     for(const row of widget.contentDocument.querySelectorAll('.grid-product__wrap-inner')){
       const link=row.querySelector('a.grid-product__title'),name=link?.textContent.trim();
-      const id=link?.href?.match(/(?:-p|\/p\/)(\d+)(?:\D|$)/)?.[1]||
+      const id=mobile?resultSlug68(row,link,name)?.split('-p').pop():link?.href?.match(/(?:-p|\/p\/)(\d+)(?:\D|$)/)?.[1]||
         row.closest('[data-product-id]')?.getAttribute('data-product-id');
       const text=row.querySelector('.grid-product__price')?.innerText||'';
       const priceText=text.match(/\$[\d,]+\.\d\d/)?.[0];
