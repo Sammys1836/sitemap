@@ -38,18 +38,13 @@
  window.ec.storefront.checkout_show_address_line_2=true;
  window.ec.order=window.ec.order||{};
  window.ec.order.extraFields=window.ec.order.extraFields||{};
- // The native street remains the shipping address. Include the unit as
- // its own non-customer-facing shipping detail for the order manager.
+ // Ecwid stores the unit on the second line of the shipping address.
+ // Keep a private copy for return-to-cart recovery only. A no-unit check
+ // is a local form requirement, never a second answer saved on the order.
  window.ec.order.extraFields.magma_delivery_unit={
   title:'Delivery Unit / Room',type:'text',required:false,
-  checkoutDisplaySection:'shipping_address',orderDetailsDisplaySection:'shipping_info',
+  checkoutDisplaySection:'shipping_address',orderDetailsDisplaySection:'hidden',
   showInNotifications:false,showInInvoice:false
- };
- window.ec.order.extraFields.magma_address_unit_confirmation={
-  title:'Apt / Suite / Unit Confirmation',
-  type:'checkbox',required:false,checkoutDisplaySection:'shipping_address',
-  orderDetailsDisplaySection:'shipping_info',
-  options:[{title:'I confirm that my address has no apartment, suite, or unit number.'}]
  };
 })();
 
@@ -6989,7 +6984,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.7 — submit delivery casing, preserve native unit on edit and verify shipping.
+/* MAGMA checkout V1.9.8 — one native delivery address and a local no-unit check.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -7004,8 +6999,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  const radio='input[type="radio"],[role="radio"]';
  const controls='input,textarea,select,button,a,[role="button"],[role="link"],iframe';
  const rowSelector='[data-magma-ship-theme-row]';
- const unitTitle=/^(?:apt\s*\/\s*suite\s*\/\s*unit confirmation|confirm apartment\s*\/\s*unit details|apartment\s*\/\s*suite\s*\/\s*unit(?: confirmation)?)\s*\*?$/i;
- const unitOption=/^(?:apartment\s*\/\s*unit number provided|i confirm that my address has no apartment, suite, or unit number\.|no apartment\s*\/\s*unit number|unit number entered|no unit number|i entered my apartment, suite or unit number|no apartment, suite or unit applies)$/i;
  const debit=/^debit\s*\/\s*credit\s+card$/i;
  const rateName=/^(?:UPS|USPS|FedEx|DHL|Canada Post|Royal Mail)\b(?!.*(?:estimated|arrival|delivery on|\$)).{1,70}$/i;
  const amounts=t=>Array.from(new Set(Array.from(t.matchAll(/\$\s*([\d,]+(?:\.\d{2})?)(?![\d.])/g),m=>Number(m[1].replace(/,/g,''))))).filter(Number.isFinite);
@@ -7090,9 +7083,26 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   clearError(state.checkbox);
   return true;
  }
- const checkboxSelector='input[type="checkbox"]';
- // Ecwid uses a native second line and a separate checkbox for "no unit".
- // Keep the native inputs authoritative. Never rewrite a cart or billing address.
+ // No id, name or order extra field. Only the typed unit belongs on an order.
+ const confirmSelector='[data-magma-no-unit]';
+ function localConfirmation(apt,field){
+  const step=apt.closest(addressStep);
+  const row=field.closest('.ec-form__row')||field;
+  let unit=step.querySelector(confirmSelector);
+  if(!unit){
+   unit=document.createElement('div');unit.setAttribute('data-magma-no-unit','');
+   const heading=document.createElement('div'),label=document.createElement('label');
+   const checkbox=document.createElement('input'),text=document.createElement('span');
+   checkbox.type='checkbox';checkbox.autocomplete='off';
+   heading.textContent='Apt / Suite / Unit Confirmation';
+   text.textContent='I confirm that my address has no apartment, suite, or unit number.';
+   heading.setAttribute(q+'unit-heading','');text.setAttribute(q+'unit-label','');
+   checkbox.setAttribute(q+'checkbox-native','');label.setAttribute(q+'checkbox-row','');
+   label.append(checkbox,text);unit.append(heading,label);
+  }
+  if(unit!==row.nextElementSibling)row.after(unit);
+  return {apt,unit,checkbox:unit.querySelector('input[type="checkbox"]')};
+ }
  const addressStep='.ec-cart-step--address.ec-cart-step--current';
  const doneStep='.ec-cart-step--address.ec-cart-step--done:not(.ec-cart-step--current)';
  const unitCopy='.ec-form__cell--magma_delivery_unit';
@@ -7168,13 +7178,11 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    if(apt&&invalidUnit.test(number))return problem(apt,message);
    if(invalidUnit.test(street.value.trim())||/(?:unidentified|undefined|\[object object\])\s*$/i.test(street.value))return problem(street,'Please correct the street address and remove the unknown unit.');
    if(apt){
-    const box=state?.apt===apt?state.checkbox:step.querySelector('.ec-form__cell--magma_address_unit_confirmation input[type="checkbox"]');
-    if(number&&box?.checked&&!box.disabled)box.click();
-    if(state?.apt===apt&&state.checkbox.isConnected){
-     if(!validateAddress(cart,state))return false;
-    }else if(!number&&box&&!box.checked){
-     return problem(apt,'Enter the apartment, suite, or room number or confirm that you have none.');
-    }
+    // Re-resolve synchronously when autofill/Enter beats the first animation frame.
+    const live=state?.apt===apt&&state.checkbox.isConnected?state:
+     localConfirmation(apt,apt.closest('.ec-form__cell,.form-control')||apt.parentElement);
+    if(number)live.checkbox.checked=false;
+    if(!validateAddress(cart,live))return false;
     if(!number)clearError(apt);
    }
   }
@@ -7189,13 +7197,64 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    }
    edited.delete(street);if(apt)edited.delete(apt);
    submitted=number?{street:street.value.trim(),unit:number}:null;
+   storeDeliveryProof(step,submitted);
   }
   return true;
  }
- // On "Change address" Ecwid can re-open a newline-separated street as a
- // single input with the newline stripped. Split only an exact known pair.
+
+ // Ecwid can strip the newline when returning through the cart too.
+ // Keep only a short-lived in-memory digest across that step. A unit
+ // suffix alone never proves a split, and nothing is put in storage.
+ let cartProof;
+ const checkedReturn=new WeakMap();
+ function deliveryToken(step,street,unit){
+  const summary=step.closest('.ec-cart')?.querySelector('.ec-cart-step--email.ec-cart-step--done');
+  const email=summary?.querySelector('input[type=email]')?.value||clean(summary).match(/[^\s@]+@[^\s@]+/)?.[0];
+  const recipient=deliveryFields(step).name?.[0]?.value.trim();
+  const postal=step.querySelector('input[name="postal-code"]')?.value.trim();
+  const city=step.querySelector('input[name="city"]')?.value.trim();
+  if(!email||!recipient||!city||!postal||!window.crypto?.subtle)return '';
+  return JSON.stringify([email,recipient,city,postal,street,unit]);
+ }
+ async function deliveryDigest(token){
+  try{return String(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));}
+  catch(_){return '';}
+ }
+ function storeDeliveryProof(step,saved){
+  cartProof=null;
+  if(!saved)return;
+  const token=deliveryToken(step,saved.street,saved.unit);
+  if(!token)return;
+  const proof={digest:deliveryDigest(token),verified:false};
+  cartProof=proof;
+  setTimeout(()=>{if(cartProof===proof)cartProof=null;},10*60*1000);
+ }
+ function checkCartReturn(step){
+  const proof=cartProof;
+  if(!proof?.verified)return;
+  const backup=step.querySelector(unitCopy+' input')?.value.trim();
+  if(!backup||invalidUnit.test(backup))return;
+  const fields=deliveryFields(step),street=fields.street?.[0],apt=fields.unit?.[0];
+  if(!street||!apt||edited.has(street)||edited.has(apt)||apt.value.trim()||checkedReturn.get(apt)===proof)return;
+  const raw=street.value;
+  if(!raw.endsWith(backup)||raw===backup)return;
+  const first=raw.slice(0,-backup.length);
+  const token=deliveryToken(step,first,backup);
+  if(!token)return;
+  checkedReturn.set(apt,proof);
+  Promise.all([proof.digest,deliveryDigest(token)]).then(([expected,actual])=>{
+   if(!expected||expected!==actual||cartProof!==proof||!step.isConnected||!step.matches(addressStep)||
+      !step.contains(street)||!step.contains(apt)||!visible(street)||!visible(apt)||street.readOnly||apt.readOnly||
+      street.disabled||apt.disabled||edited.has(street)||edited.has(apt)||apt.value.trim()||street.value!==raw||
+      backup!==step.querySelector(unitCopy+' input')?.value.trim()||token!==deliveryToken(step,first,backup))return;
+   cartProof=null;
+   writeField(street,first);writeField(apt,backup);writeField(step.querySelector(unitCopy+' input'),backup,true);
+  });
+ }
+
+ // Restore only an exact street and unit pair on Edit Delivery Details.
  function restoreDelivery(step){
-  if(!submitted?.completed)return;
+  if(!submitted?.completed)return checkCartReturn(step);
   const fields=deliveryFields(step),street=fields.street?.[0],apt=fields.unit?.[0];
   if(!street||!apt||!street.value.trim())return;
   const saved=submitted;
@@ -7236,7 +7295,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   const lines=[...done.querySelectorAll('.ec-cart-step__text')].map(n=>n.textContent.trim()).filter(Boolean);
   const saved=submitted;
   if(saved){
-   saved.completed=true;
+   saved.completed=true;if(cartProof)cartProof.verified=true;
    if(saved.checked!==step){
     saved.checked=step;saved.rejected=false;
     // Read the submitted street only. Never prefill or replace cart data.
@@ -7266,6 +7325,28 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   }
   return true;
  }
+ // Ecwid may advance through its own keyboard handler. Guard that route
+ // as well as the native form, without intercepting navigation back to cart.
+ let deliverySwitchBound=false;
+ function bindDeliverySwitch(){
+  const hook=window.Ecwid?.OnPageSwitch;
+  if(deliverySwitchBound||typeof hook?.add!=='function')return;
+  deliverySwitchBound=true;
+  hook.add(next=>{
+   if(next?.type!=='CHECKOUT_DELIVERY'&&next?.type!=='CHECKOUT_PAYMENT_DETAILS')return true;
+   const step=document.querySelector(scope+' '+addressStep);
+   if(!step||!visible(step))return true;
+   const cart=step.closest('.ec-cart');
+   const state=unitStates.get(cart);
+   const input=state?.apt&&step.contains(state.apt)?state.apt:deliveryFields(step).unit?.[0];
+   if(!input||!visible(input))return true;
+   if(invalidUnit.test(input.value.trim()))return problem(input,'Please check the apartment, suite, or room number.');
+   if(input.value.trim())return true;
+   const live=state?.apt===input&&state.checkbox.isConnected?state:
+    localConfirmation(input,input.closest('.ec-form__cell,.form-control')||input.parentElement);
+   return live.checkbox.checked||validateAddress(cart,live);
+  });
+ }
  function onDeliveryAction(event){
   const target=event.target;
   if(event.type==='keydown'&&event.key!=='Enter')return;
@@ -7278,7 +7359,11 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(click&&(!action||!/^continue(?: to payment(?: details)?)?$|^go to payment$/i.test(clean(action)||action.value||'')))return;
   const step=target.closest(addressStep);
   if(step){
-   if(prepareDelivery(step,!key))return;
+   // Never let the keyboard skip the blank-unit check. Leave search
+   // suggestions, country/state pickers and IME composition to Ecwid.
+   if(key&&(!deliveryField(target)||target.closest('[role="combobox"][aria-expanded="true"]')||
+      [...step.querySelectorAll('[role="listbox"],.pac-container')].some(visible)))return;
+   if(prepareDelivery(step,true))return;
   }else{
    if(key||!target.closest('.ec-cart-step--delivery.ec-cart-step--current,.ec-cart-step--payment.ec-cart-step--current')||!verifyDelivery(cart))return;
    const warning=cart.querySelector(warningSelector);
@@ -7288,14 +7373,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  }
 
  const visualRadio='.form-control__radio-view,.form-control__radio-icon,[class*="radio__view"],[class*="radio__icon"],[class*="radio-indicator"],[class*="radio__indicator"]';
- const labelFor=(input,unit)=>Array.from(input.labels||[]).find(e=>unit.contains(e))||input.closest('label');
- function optionFor(input,unit){
-  for(let e=labelFor(input,unit)||input.parentElement;e&&e!==unit;e=e.parentElement){
-   if(e.querySelectorAll('input[type="radio"]').length>1)break;
-   if(unitOption.test(clean(e)))return e;
-  }
-  return null;
- }
  function paymentAction(step,prior){
   return Array.from(step.querySelectorAll('button,a,[role="button"]')).find(e=>visible(e)&&(e.hasAttribute('data-magma-pay-theme-submit')||/^go to payment$/i.test(clean(e))))||(prior?.action&&step.contains(prior.action)?prior.action:null);
  }
@@ -7313,7 +7390,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   for(const cart of document.querySelectorAll(scope)){
    if(!visible(cart))continue;
    const delivery=cart.querySelector(addressStep);
-   if(delivery)restoreDelivery(delivery);
+   if(delivery){bindDeliverySwitch();restoreDelivery(delivery);}
    else if(cart.querySelector(doneStep))verifyDelivery(cart);
    else if(cart.querySelector('.ec-cart-step--email.ec-cart-step--current'))submitted=null;
    // Native payment labels include hidden order-summary text. Identify the
@@ -7383,58 +7460,17 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     if(nativeLabels.length){if(apt.getAttribute('placeholder'))apt.setAttribute('placeholder','');}
     else if(apt.getAttribute('placeholder')!==hint)apt.setAttribute('placeholder',hint);
    }
-   const unitHeading=delivery&&Array.from(delivery.querySelectorAll('div,span,p,label,legend,h2,h3,h4,h5,h6')).find(e=>unitTitle.test(clean(e))&&!Array.from(e.children).some(c=>unitTitle.test(clean(c)))&&!e.closest('.ec-cart-item'));
-   if(unitHeading){
-    let unit=null,checkbox=null;
-    for(let e=unitHeading.parentElement,n=0;e&&e!==cart&&n<10;e=e.parentElement,n++){
-     if(e.querySelector('input:not([type="checkbox"]):not([type="hidden"]),textarea,select,iframe,button'))break;
-     const checks=Array.from(e.querySelectorAll(checkboxSelector));
-     if(checks.length===1&&/my address has no apartment/i.test(clean(e))){unit=e;checkbox=checks[0];break;}
+   if(apt&&field){
+    const state=localConfirmation(apt,field),{unit,checkbox}=state;
+    const filled=!!apt.value.trim();
+    if(filled||unitStates.get(cart)?.apt!==apt)checkbox.checked=false;
+    if(!filled&&!cartProof?.verified)syncCopy(delivery,'');
+    if(filled){
+     clearError(checkbox);mark(unit,'unit-hidden');
     }
-    if(unit&&checkbox){
-     mark(unit,'unit');mark(unitHeading,'unit-heading');
-     const checkLabel=Array.from(unit.querySelectorAll('label,span,div,p')).find(e=>/^i confirm that my address has no apartment, suite, or unit number\.?$/i.test(clean(e))&&!Array.from(e.children).some(c=>/^i confirm that my address has no apartment/i.test(clean(c))));
-     if(checkLabel)mark(checkLabel,'unit-label');
-     if(apt&&field){
-      const prior=unitStates.get(cart),filled=!!apt.value.trim();
-      const state={apt,unit,checkbox,resetDone:!!prior?.resetDone,filled};
-      nextUnits.set(cart,state);
-      // Only reset once per address visit, even if Ecwid replaces inputs.
-      // Do not replay a native click on every render or during submission.
-      if(!state.resetDone){
-       state.resetDone=true;
-       if(checkbox.checked&&!checkbox.disabled){
-        checkbox.click();schedule();
-       }
-      }
-      // If the customer adds a unit after confirming absence, clear that
-      // confirmation once on the blank-to-filled transition.
-      else if(filled&&!prior?.filled&&checkbox.checked&&!checkbox.disabled){
-       checkbox.click();schedule();
-      }
-      if(filled)clearError(checkbox);
-      if(filled){mark(unit,'unit-hidden');report.unitMode='entered';}else report.unitMode='confirmation';
-      // Keep the native checkbox below the actual second address field.
-      const host=common([field,unit],cart);
-      if(host&&!host.querySelector('iframe')&&!host.matches('label,fieldset,table')&&host.querySelectorAll(checkboxSelector).length===1){
-       const flatten=new Set();let valid=true;
-       for(const item of [field,unit])for(let e=item.parentElement;e&&e!==host;e=e.parentElement){if(!neutral(e)){valid=false;break;}flatten.add(e);}
-       const layout=[];
-       function walk(e){for(const c of e.children){if(flatten.has(c))walk(c);else if(visible(c)||c===field||c===unit)layout.push(c);}}
-       if(valid){walk(host);if(layout.includes(field)&&layout.includes(unit)&&layout.length<=24){
-        mark(host,'unit-layout');for(const e of flatten)mark(e,'unit-contents');
-        const ordered=layout.filter(e=>e!==unit);ordered.splice(ordered.indexOf(field)+1,0,unit);
-        ordered.forEach((e,i)=>{mark(e,'unit-branch');prop(e,'--magma-unit-order',String(i));});report.unitPlacement=true;
-       }}
-      }
-     }
-     // Theme Ecwid's real checkbox artwork, not the previous hidden radios.
-     const view=Array.from(unit.querySelectorAll('.form-control__checkbox-view,.form-control__checkbox-icon,[class*="checkbox__view"],[class*="checkbox__icon"]')).find(e=>!clean(e)&&!e.querySelector('input')&&e.getBoundingClientRect().width>=8&&e.getBoundingClientRect().width<=40);
-     if(view)mark(view,'checkbox-view');else{const st=getComputedStyle(checkbox),b=checkbox.getBoundingClientRect();if(Number(st.opacity)>.5&&b.width>=8&&b.width<=36)mark(checkbox,'checkbox-native');}
-     const label=Array.from(checkbox.labels||[]).find(e=>unit.contains(e))||checkbox.closest('label')||checkbox.closest('.form-control--checkbox');
-     if(label&&unit.contains(label)&&/my address has no apartment/i.test(clean(label)))mark(label,'checkbox-row');
-    }
-   }
+    mark(unit,'unit');nextUnits.set(cart,state);
+    report.unitMode=filled?'entered':'confirmation';report.unitPlacement=true;
+   }else if(delivery)delivery.querySelector(confirmSelector)?.remove();
    for(const e of leaves(cart,/^all fields are required unless they(?:['’]re| are) explicitly marked as optional\.?$/i))mark(e,'delivery-help');
    // Independent wrapper cleanup, even if price sorting cannot be verified.
    const rows=Array.from(cart.querySelectorAll(rowSelector)).filter(visible).filter(e=>!e.querySelector(rowSelector));
@@ -7638,9 +7674,9 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     +sel('checkbox-view')+'::before,'+sel('checkbox-view')+'::after{content:none!important;display:none!important;}'
     +sel('checkbox-view')+' svg{visibility:hidden!important;}'
     +sel('unit')+':has(input[type="checkbox"]:checked) ['+q+'checkbox-view]{background:#ff1044 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27%3E%3Cpath d=%27M4.5 10.2 8.2 14 15.5 6%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center/17px 17px no-repeat!important;}'
-    +rule('checkbox-native','accent-color:#ff1044!important;width:20px!important;height:20px!important;flex:0 0 20px!important;')
+    +rule('checkbox-native','position:static!important;display:inline-block!important;appearance:auto!important;opacity:1!important;visibility:visible!important;margin:0!important;cursor:pointer!important;accent-color:#ff1044!important;width:20px!important;height:20px!important;flex:0 0 20px!important;')
     +sel('unit')+' :is(label,.form-control--checkbox){font:400 12px/1.5 Sora,Arial,sans-serif!important;align-items:flex-start!important;gap:10px!important;}'
-    +rule('checkbox-row','align-items:flex-start!important;min-height:24px!important;margin:0!important;')
+    +rule('checkbox-row','display:flex!important;cursor:pointer!important;text-transform:none!important;align-items:flex-start!important;min-height:24px!important;margin:0!important;')
     +sel('unit')+':has(input[type="checkbox"]:checked){border-color:#743447!important;}'
     +sel('unit')+':has(input:focus-visible){outline:0!important;border-color:#ff7796!important;}'
     +sel('unit')+':has(input:focus-visible) ['+q+'checkbox-view]{outline:2px solid #ff7796!important;outline-offset:2px!important;}'
@@ -7724,7 +7760,11 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    if(event.isTrusted&&input.matches?.(addressText)&&input.closest(scope+' '+addressStep))edited.add(input);
    for(const state of unitStates.values()){
     if(input===state.checkbox&&input.checked)clearError(input);
-    if(input===state.apt&&input.value.trim())clearError(state.checkbox);
+    if(input===state.apt){
+     if(input.value.trim()){state.checkbox.checked=false;clearError(state.checkbox);}
+     if(event.isTrusted&&!input.value.trim())syncCopy(input.closest(addressStep),'');
+     schedule();
+    }
    }
    if(errors.has(input)&&input.matches?.('input:not([type="checkbox"]):not([type="radio"]),select,textarea')){
     const state=Array.from(unitStates.values()).find(x=>x.apt.closest('.ec-cart')?.contains(input));
@@ -7744,7 +7784,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(paymentDesktop.addEventListener)paymentDesktop.addEventListener('change',schedule);else paymentDesktop.addListener(schedule);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.7',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.8',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
