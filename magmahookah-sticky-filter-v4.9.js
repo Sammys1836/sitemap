@@ -8854,7 +8854,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
 ;(()=>{
   'use strict';
   const u=new URL(location.href),q=u.searchParams,host='https://www.magmahookah.com';
-  const store=u.pathname.startsWith('/wix/app/store/')&&q.get('compId')==='TPASection_mhdutxbi';
+  const store=/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)&&q.get('compId')==='TPASection_mhdutxbi';
   const search=u.pathname==='/wix/app/search'&&q.get('compId')==='comp-mi6mning';
   const cart=u.pathname==='/wix/app/cart_v2'&&q.get('compId')==='comp-mjackm91';
   if(u.origin!=='https://wix.ecwid.com'||parent===window||parent!==top||! (store||search||cart)||
@@ -8953,4 +8953,63 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
   bind();schedule();
   parent.postMessage({type:'mh54:ready'},host);
+})();
+
+// Direct first search on live Wix desktop. Leave Ecwid autocomplete, an
+// already mounted store and every mobile/test/editor view on native search.
+;(()=>{
+  'use strict';
+  const url=new URL(location.href),p=url.searchParams,shop='https://www.magmahookah.com';
+  if(parent!==top||parent===window||url.origin!=='https://wix.ecwid.com'||url.pathname!=='/wix/app/search'||
+     p.get('compId')!=='comp-mi6mning'||p.get('deviceType')!=='desktop'||p.get('viewMode')!=='site'||
+     window.__mhDirectSearch55)return;
+  window.__mhDirectSearch55=true;
+  const box='.ecwid-search-widget',entry=box+' input.ecwid-search-widget__input',button=box+' button.ecwid-search-widget__btn';
+  let direct=false,seq=0,pending,passing=false,enter=false;
+  function stop(e){e.preventDefault();e.stopImmediatePropagation()}
+  function native(id){
+    if(!pending||pending.id!==id)return;
+    const task=pending;pending=null;clearTimeout(task.timeout);
+    if(!task.input.isConnected||task.input.value.trim()!==task.term)return;
+    passing=true;
+    try{task.input.closest(box)?.querySelector(button)?.click()}finally{passing=false}
+  }
+  function submit(e,input){
+    if(!direct||passing||!input||e.defaultPrevented||e.isComposing||e.keyCode===229||
+       e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||input.getAttribute('aria-activedescendant'))return false;
+    const term=input.value.trim();
+    if(!term||term.length>256||/[\0-\x1f\x7f]/.test(term))return false;
+    stop(e);
+    if(pending?.term===term)return true;
+    clearTimeout(pending?.timeout);
+    const id=++seq;
+    pending={id,input,term,timeout:setTimeout(()=>native(id),1200)};
+    parent.postMessage({type:'mh55:query',term,id},shop);
+    return true;
+  }
+  addEventListener('message',e=>{
+    if(e.source!==parent||e.origin!==shop)return;
+    const data=e.data;
+    if(data?.type==='mh55:mode')direct=data.direct===true;
+    if(data?.type==='mh55:result'&&pending&&data.id===pending.id){
+      if(data.accepted!==true){native(data.id);return}
+      clearTimeout(pending.timeout);pending=null;
+    }
+  });
+  addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||!e.target?.matches?.(entry))return;
+    if(enter&&e.repeat){stop(e);return}
+    enter=submit(e,e.target);
+  },true);
+  for(const type of ['keypress','keyup'])addEventListener(type,e=>{
+    if(e.key==='Enter'&&enter&&e.target?.matches?.(entry)){
+      stop(e);if(type==='keyup')enter=false;
+    }
+  },true);
+  addEventListener('click',e=>{
+    const b=e.target?.closest?.(button);
+    if(b&&e.button===0)submit(e,b.closest(box)?.querySelector(entry));
+  },true);
+  addEventListener('submit',e=>submit(e,e.target?.querySelector?.(entry)),true);
+  parent.postMessage({type:'mh55:ready'},shop);
 })();
