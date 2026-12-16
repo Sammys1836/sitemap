@@ -8361,11 +8361,28 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
    193602771,191485088,192286381,                     // Sapphire Crown, Serbetli, Severnyi
    192212502,209706299,192289080                      // Starline, Starway, Vadra
   ];
+  // The breadcrumb identifies new Shisha brands too. Keep the existing
+  // parent IDs as a fallback while Ecwid is mounting the breadcrumb.
+  const shishaParent='.ec-store.ec-store__category-page:not(.ec-store__category-page--191136590,.ec-store__search-page,[data-magma-search32]):is('+
+   [...brandLines,...categoryLines].map(id=>'.ec-store__category-page--'+id).join(',')+
+   ',:has(.ec-breadcrumbs > a[data-category-id="191136590"]:not(.breadcrumbs__link--last)))';
   const single='.ec-store.ec-store__category-page:is('+
    singleBrands.map(id=>'.ec-store__category-page--'+id).join(',')+
    '):not(.ec-store__search-page,[data-magma-search32])';
   style.textContent=`
    @layer mhFilterPanel {
+    /* The bottom padding belongs to the whole line grid, even when it wraps.
+       Keep the divider inside it and inset by the card gutters. */
+    ${shishaParent} .grid__categories:has(> .grid-category):has(+ .grid__wrap-inner > .grid__products > .grid-product) {
+     background-image:linear-gradient(90deg,#69313f99,#994459ad 30%,#f0264fde 50%,#994459ad 70%,#69313f99)!important;
+     background-size:calc(100% - 16px) 1px!important;
+     background-position:center bottom var(--mh-line-offset,12px)!important;
+     background-repeat:no-repeat!important;
+    }
+    @media(max-width:767px){
+     ${shishaParent} .grid__categories {--mh-line-offset:16px}
+    }
+
     /* Products are the other flex child of .grid__filters. Removing just
        the inline sidebar lets the store use the full row automatically. */
     ${single} .ec-filters--inline,
