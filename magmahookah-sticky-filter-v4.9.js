@@ -2968,6 +2968,80 @@ function productLink(candidate,id){
  const wixPhone=parent===top && parent!==window && location.origin==='https://wix.ecwid.com' &&
     /^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) &&
     ['deviceType=mobile','viewMode=site','compId=TPASection_mhdutxbi'].every(s=>location.search.slice(1).split('&').includes(s));
+ // Phone filters can be in a detached drawer or inline after rotation. Install
+ // their field geometry before the shared focus and landscape layers.
+ if(wixPhone){
+   const pane='.ec-filters:is(.ec-filters--popup,.ec-filters--inline)';
+   const search=pane+' :is(.ec-filters__search-block .form-control,.ec-filter__keyword-wrap .form-control,.form-control[data-magma-mobile-phrase-control],.form-control:has(> input:is([name="keyword"],[name="keywords"])))';
+   const price=pane+' :is(.ec-filter__price-from,.ec-filter__price-to)';
+   const frame=':is('+search+','+price+' .form-control,'+price+'):has(> input:not([type=hidden],[type=range]))';
+   const icon=':is(.form-control__ico-btn,.form-control__ico,.form-control__icon):not([hidden],.form-control__ico-btn--clear,.form-control__clear,[aria-label*="clear" i],[aria-label*="reset" i])';
+   const withIcon=search+':has(> '+icon+')';
+   const glass=withIcon+' > '+icon;
+   const brand=pane+' input.magma-mobile31b-brand-search';
+   const phoneFields=document.createElement('style');
+   phoneFields.id='mh-phone-filter-fields';
+   phoneFields.textContent=`@layer mhPhoneFilterFields {
+    @media screen and (max-width:1100px) {
+     ${search} {position:relative!important;box-sizing:border-box!important;min-height:46px!important}
+     ${search} > input:not([type=hidden]),${brand} {
+      box-sizing:border-box!important;min-height:46px!important;font-size:16px!important;
+     }
+     /* Keep the original search action, text selection and clear button. */
+     ${glass} {
+      position:absolute!important;inset:0 auto 0 0!important;transform:none!important;
+      display:flex!important;align-items:center!important;justify-content:center!important;
+      width:44px!important;height:100%!important;max-height:none!important;margin:0!important;
+      padding:0!important;box-sizing:border-box!important;line-height:0!important;
+     }
+     ${glass} > .svg-icon,${glass} > .svg-icon > svg,${glass} > svg {
+      position:static!important;display:block!important;flex:none!important;
+      width:18px!important;height:18px!important;margin:0!important;padding:0!important;
+     }
+     ${withIcon} > :is(input:not([type=hidden]),.form-control__placeholder) {
+      box-sizing:border-box!important;padding-left:44px!important;border-left-width:0!important;
+      text-indent:0!important;
+     }
+     ${withIcon} > .form-control__placeholder {
+      left:0!important;padding-block:0!important;align-items:center!important;
+     }
+     @media (forced-colors:none) {
+      /* Ecwid sometimes puts another box behind the same field. */
+      ${pane} :is(.ec-filters__search-block,.ec-filter__keyword-wrap,.ec-filter__price-from,.ec-filter__price-to):not(.form-control):has(> .form-control) {
+       background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+       border-radius:12px!important;outline:none!important;
+      }
+      ${brand} {width:100%!important;padding-inline:12px!important}
+      ${frame} > input:not([type=hidden],[type=range]),${brand} {
+       color:#f6f4f1!important;-webkit-text-fill-color:#f6f4f1!important;caret-color:#ff547b!important;
+      }
+      ${frame} > input::placeholder,${brand}::placeholder {
+       color:#aaa5af!important;-webkit-text-fill-color:#aaa5af!important;opacity:1!important;
+      }
+      ${frame},${brand} {
+       background:#111014!important;border-radius:12px!important;border-color:#504754!important;
+       box-shadow:inset 0 0 0 1px #504754!important;outline:none!important;
+      }
+      ${frame}:focus-within,${brand}:focus {
+       border-color:#ff1044!important;box-shadow:inset 0 0 0 2px #ff1044!important;
+      }
+      ${frame} > :is(input:not([type=hidden],[type=range]),.form-control__placeholder,.form-control__fieldset),
+      ${frame}::before,${frame}::after {
+       background:transparent!important;border-radius:inherit!important;border-color:transparent!important;
+       box-shadow:none!important;outline:none!important;
+      }
+      ${frame} > input:is(:autofill,:-webkit-autofill),${brand}:is(:autofill,:-webkit-autofill) {
+       box-shadow:inset 0 0 0 2px #504754,inset 0 0 0 1000px #111014!important;
+       -webkit-text-fill-color:#f6f4f1!important;
+      }
+      ${frame} > input:is(:autofill,:-webkit-autofill):focus,${brand}:is(:autofill,:-webkit-autofill):focus {
+       box-shadow:inset 0 0 0 2px #ff1044,inset 0 0 0 1000px #111014!important;
+      }
+     }
+    }
+   }`;
+   (document.head||document.documentElement).append(phoneFields);
+ }
  if(wixPhone)css=css.replace(/max-width:\s*767px/g,'max-width:1100px')+"/* Phone landscape: the native filter stays above the results. */\n@media(min-width:471px) and (max-width:1100px){\n @layer mhWidePhone {\n  .ec-store__category-page .grid__filters:has(>.ec-filters--inline){display:block!important}\n  .ec-store__category-page .grid__filters>.ec-filters--inline,.ec-store__category-page .grid__filters>.ec-filters__products{\n    float:none!important;min-width:0!important;width:100%!important;max-width:none!important;padding:0!important;box-sizing:border-box!important\n  }\n  .ec-store__category-page .grid__filters>.ec-filters--inline:not(.ec-filters--opened){display:none!important}\n  .ec-store__category-page .ec-filters--inline.ec-filters--opened .ec-filters__wrap{\n    width:100%!important;max-width:none!important;box-sizing:border-box!important;\n    margin:12px 0 4px!important;border-radius:14px!important;border:1px solid #ffffff23!important;\n    background:linear-gradient(120deg,#222027,#15141a)!important;padding:8px 14px 13px!important\n  }\n  .ec-store__category-page .magma-mobile31b-filter[aria-expanded=true]::after{content:\"×\";margin-left:7px;font:500 20px/1 Arial}\n }\n}\n@media(min-width:595px){\n @layer mhWidePhone {\n  .ec-store__category-page .ec-filters--inline.ec-filters--opened .ec-filters__body>div:has(>.ec-filter--attribute-Brand):has(>.ec-filter--price){\n   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;column-gap:20px!important;align-items:start!important\n  }\n  .ec-store__category-page .ec-filters--inline .ec-filters__body>div:has(>.ec-filter--price)>.ec-filter--attribute-Brand{grid-row:1/span 2!important}\n }\n}";
  if(wixPhone)css+="\n@media(min-width:471px) and (max-width:1100px){\n @layer mhWidePhone {\n .ec-store__category-page .grid__categories .grid-category{\n    flex:0 0 33.33333%!important;width:33.33333%!important;min-width:0!important;max-width:33.33333%!important\n }\n .ec-store__category-page .grid-category .grid-category__spacer{display:none!important}\n .ec-store__category-page .grid-category .grid-category__card{height:auto!important;width:100%!important;min-width:0!important;justify-content:flex-start!important}\n .ec-store__category-page .grid-category .grid-category__image{height:clamp(72px,11vw,94px)!important;min-height:0!important;max-height:none!important}\n .ec-store__category-page .grid-category .grid-category__image-wrap{height:100%!important;overflow:hidden!important}\n .ec-store__category-page .grid-category .grid-category__image-spacer-inner{padding-top:0!important}\n .ec-store__category-page .grid-category .grid-category__title-inner{margin:0!important;font-size:13px!important;line-height:1.32!important;padding:0!important}\n .ec-store__category-page .grid-category .grid-category__title{padding:8px 3px 2px!important;min-height:36px!important;display:flex!important;align-items:center!important;justify-content:center!important}\n }\n}\n@media(min-width:760px) and (max-width:1100px){\n @layer mhWidePhone {\n .ec-store__category-page .grid__categories .grid-category{flex-basis:25%!important;width:25%!important;max-width:25%!important}\n }\n}";
  const mq=matchMedia(wixPhone?'(max-width:1100px)':'(max-width:767px)'),category='.ec-store.ec-store__category-page';
