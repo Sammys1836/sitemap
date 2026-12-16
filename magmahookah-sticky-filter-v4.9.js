@@ -8751,18 +8751,22 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   });
 })();
 
-// MAGMA desktop homepage hearts. Use the actual Ecwid Favorite control for
+// MAGMA homepage hearts. Use the actual Ecwid Favorite control for
 // the requested product inside a separate Ecwid ProductBrowser. Its native
 // session stays in the Ecwid origin. No checkout, login or local favorites list.
 ;(()=>{
   'use strict';
   const u=new URL(location.href),q=u.searchParams,shop='https://www.magmahookah.com';
-  if(u.origin!=='https://wix.ecwid.com'||u.pathname!=='/wix/app/search'||parent!==top||
-     parent===window||q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||
-     q.get('compId')!=='comp-mi6mning'||window.__mhQuick49)return;
+  const search=u.pathname==='/wix/app/search'&&q.get('compId')==='comp-mi6mning';
+  const cart=u.pathname==='/wix/app/cart_v2'&&q.get('compId')==='comp-mjackm91';
+  const store=/^\/wix\/app\/store(?:\/|$)/.test(u.pathname)&&q.get('compId')==='TPASection_mhdutxbi';
+  const mobile=q.get('deviceType')==='mobile';
+  if(u.origin!=='https://wix.ecwid.com'||parent===window||q.get('viewMode')!=='site'||window.__mhQuick49)return;
+  if(mobile ? !(search||cart||store) : !(search&&q.get('deviceType')==='desktop'&&parent===top))return;
+  const receiver=mobile?top:parent;
   window.__mhQuick49=true;
   let widget,request,ready=false,lastPage,busy,watchdog,lastStamp='',lastSelection=0;
-  const tell=(type,payload)=>parent.postMessage({type:'mh49:'+type,...payload},shop);
+  const tell=(type,payload)=>receiver.postMessage({type:'mh49:'+type,...payload},shop);
   const api=()=>widget?.contentWindow?.Ecwid;
   function finish(status,extra={}){
     if(!request)return;
@@ -8856,7 +8860,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     d.head.append(script);
   }
   addEventListener('message',event=>{
-    if(event.origin!==shop||event.source!==parent||!event.data)return;
+    if(event.origin!==shop||event.source!==receiver||!event.data)return;
     const {type,id,seq,save}=event.data;
     if(type==='mh49:hello'){tell('ready',{});return}
     if(type==='mh49:prepare'){boot();return}
