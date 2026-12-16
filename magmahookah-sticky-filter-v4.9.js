@@ -1,3 +1,27 @@
+/* MAGMA desktop catalog startup, v2. Only the full store needs the
+ * product, account and checkout modules. The two Wix header widget routes
+ * still run their own native widgets and all the dedicated bridges below.
+ */
+;(function magmaStoreStartup(){
+  if (parent !== window && parent === top && location.origin === 'https://wix.ecwid.com' &&
+      /^\/wix\/app\/(?:search|cart_v2)\/?$/.test(location.pathname)) {
+    const params = new URLSearchParams(location.search);
+    if (params.get('deviceType') === 'desktop' && params.get('viewMode') === 'site') {
+      if (/\/search\/?$/.test(location.pathname)) {
+        const addBase = () => {
+          if (!document.head || document.getElementById('magma-widget-search-base')) return;
+          const style = document.createElement('style');
+          style.id = 'magma-widget-search-base';
+          style.textContent = "/* MAGMA Header Search V1.0 — approved desktop header search colors.\n * The search widget has its own narrow iframe, so use input capabilities\n * rather than iframe viewport width. Ordinary touch/mobile layouts excluded.\n * Keep all existing widget sizing, typography and storefront filters intact.\n */\n@media (hover: hover) and (pointer: fine) {\n  html#ecwid_html body#search_panel .ecwid-search-widget {\n    border-color: #FF1044 !important;\n    background-color: #0E0E11 !important;\n    transition: background-color 0.2s ease !important;\n  }\n\n  html#ecwid_html body#search_panel .ecwid-search-widget:focus-within {\n    border-color: #FF1044 !important;\n    background-color: #291218 !important;\n    box-shadow: none !important;\n  }\n\n  html#ecwid_html body#search_panel .ecwid-search-widget input.ecwid-search-widget__input {\n    background: transparent !important;\n    caret-color: #FF1044 !important;\n  }\n\n  html#ecwid_html body#search_panel .ecwid-search-widget button {\n    background-color: transparent !important;\n  }\n}\n\n@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {\n  html#ecwid_html body#search_panel .ecwid-search-widget {\n    transition: none !important;\n  }\n}";
+          document.head.appendChild(style);
+        };
+        if (document.head) addBase();
+        else document.addEventListener('DOMContentLoaded', addBase, {once:true});
+      }
+      return;
+    }
+  }
+
 /* MAGMA native address line 2 + required unit confirmation.
  * Set before the existing startup refreshConfig calls. No refresh during checkout.
  */
@@ -760,7 +784,7 @@
   }
 
   function mark(el, name) {
-    el.classList.add(name);
+    if (!el.classList.contains(name)) el.classList.add(name);
     marked.add(el);
   }
 
@@ -1392,19 +1416,85 @@
   var url = 'https://sitemap.magmahookah.com/magmahookah-signature-v2.css?v=signature-2.1.7-stage5-v2.0-cart-v3.6-desktop-v2.1-checkout-v1.9-shortcut-v1.0-favorites-v1.2-account-v1.12';
   function load() {
     if (!document.head || document.getElementById(id)) return;
-    var link = document.createElement('link');
+    const link = document.createElement('link');
     link.id = id;
     link.rel = 'stylesheet';
     link.href = url;
+    const params = new URLSearchParams(location.search);
+    const store = parent !== window && parent === top && location.origin === 'https://wix.ecwid.com' &&
+      /^\/wix\/app\/store(?:\/|$)/.test(location.pathname) && params.get('deviceType') === 'desktop' &&
+      params.get('viewMode') === 'site' && params.get('compId') === 'TPASection_mhdutxbi';
+    let alternate;
+    if (store) {
+      const grid = '.ec-store__category-page,.ec-store__search-page,.ec-store__product-page';
+      const other = '.ec-store__cart-page,.ec-store__checkout-page,.ec-store__favorites-page,.ec-store__orders-page,.ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage';
+      const direct = /(?:-[cp]\d+|\/search)\/?$/i.test(location.pathname);
+      let roots = Array.from(document.querySelectorAll('.ec-store'));
+      const catalog = el => el.matches(grid) && !el.matches(other);
+      let seen = roots.some(catalog);
+      const useGrid = () => roots.length ? roots.every(el => catalog(el) ||
+          (!seen && direct && el.matches('.ec-store--no-transition') && !el.matches(other))) : !seen && direct;
+      let active = useGrid();
+      // Keep both links at the original cascade position. The full sheet already includes all grid rules.
+      alternate = document.createElement('link');
+      alternate.rel = 'stylesheet';
+      alternate.media = 'not all';
+      alternate.fetchPriority = 'low';
+      const lite = active ? link : alternate;
+      const full = active ? alternate : link;
+      lite.href = 'https://sitemap.magmahookah.com/magma-catalog-5d3502b7ee91.css';
+      full.href = url;
+      link.media = 'all';
+      let fullReady = false, liteReady = false, reported = false;
+      function sync() {
+        if (roots.some(catalog)) seen = true;
+        active = useGrid();
+        const showFull = active ? 'not all' : 'all';
+        const showLite = active || !fullReady ? 'all' : 'not all';
+        if (full.media !== showFull) full.media = showFull;
+        if (lite.media !== showLite) lite.media = showLite;
+        if (liteReady && active && !reported && roots.some(catalog)) {
+          reported = true;
+          console.info('[MAGMA] Catalog v2 stylesheet active');
+        }
+      }
+      const watch = new MutationObserver(records => {
+        for (const record of records) {
+          const target = record.target;
+          if (record.type === 'attributes') {
+            if (!roots.includes(target) && !target.classList.contains('ec-store')) continue;
+          } else if (roots.some(root => root.contains(target)) && roots.every(root => root.isConnected)) {
+            continue;
+          } else if (roots.every(root => root.isConnected) && !Array.from(record.addedNodes).some(el =>
+            el.nodeType === 1 && (el.classList.contains('ec-store') || el.querySelector('.ec-store')))) {
+            continue;
+          }
+          roots = Array.from(document.querySelectorAll('.ec-store'));
+          sync();
+          break;
+        }
+      });
+      watch.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      let failed = false;
+      lite.addEventListener('load', () => { if (!failed) { liteReady = true; sync(); } }, { once: true });
+      full.addEventListener('load', () => { if (!failed) { fullReady = true; sync(); } }, { once: true });
+      function fallback() {
+        if (failed) return;
+        failed = true;
+        watch.disconnect();
+        alternate.remove();
+        link.media = 'all';
+        link.href = url;
+      }
+      full.addEventListener('error', fallback, { once: true });
+      lite.addEventListener('error', fallback, { once: true });
+    }
     link.addEventListener('load', function () {
-      var marker = getComputedStyle(document.documentElement)
-        .getPropertyValue('--magma-external-css-test').trim();
+      const marker = getComputedStyle(document.documentElement).getPropertyValue('--magma-external-css-test').trim();
       console.info('[MAGMA CSS TEST] stylesheet loaded; marker:', marker || '(missing)');
     }, { once: true });
-    link.addEventListener('error', function () {
-      console.warn('[MAGMA CSS TEST] diagnostic stylesheet could not load; existing theme unchanged.');
-    }, { once: true });
     document.head.appendChild(link);
+    if (alternate) link.after(alternate);
   }
   if (document.head) load();
   else document.addEventListener('DOMContentLoaded', load, { once: true });
@@ -2698,7 +2788,7 @@ function productLink(candidate,id){
  function createLink(card,detail,native){
    const parent=native.parentElement;
    const link=document.createElement('a');link.className='magma-signature-view';link.href=detail.href;
-   link.dataset.mhLayout='batch-v1';
+   link.dataset.mhLayout='batch-v2';
    const target=detail.a.getAttribute('target');if(target)link.setAttribute('target',target);
    const rel=detail.a.getAttribute('rel');if(rel)link.setAttribute('rel',rel);
    link.textContent='View Product';
@@ -2905,6 +2995,9 @@ function productLink(candidate,id){
     }
   }
   function routeKey(store){
+    // Ecwid may switch categories in place without changing the iframe URL.
+    const rendered=store.className.match(/(?:^|\s)ec-store__category-page--(\d+)(?:\s|$)/);
+    if(rendered)return rendered[1];
     const loc=location.pathname+' '+location.hash;
     const id=loc.match(/(?:-c|category\/|category=)(\d+)/i);
     const heading=store.querySelector('h1,.ec-header-h3,.ec-page-title');
@@ -2938,7 +3031,14 @@ function productLink(candidate,id){
     if(disposed||!mq.matches)return;
     prune();
     const store=document.querySelector(category);
-    if(!store){lastCategory=null;defaultHandled=false;return;}
+    if(!store){
+      // Keep the one-shot sort guard while a category is rebuilding.
+      // A different category or a real non-catalog page starts a new entry.
+      if(document.querySelector('.ec-store:is(.ec-store__product-page,.ec-store__cart-page,.ec-store__checkout-page,.ec-store__account-page,.ec-store__search-page)')){
+        lastCategory=null;defaultHandled=false;
+      }
+      return;
+    }
     for(const panel of store.querySelectorAll(panelSelector)){
       priceFields(panel);prepareSearch(panel);activeChips(panel,brandLabels(panel));
     }
@@ -8337,6 +8437,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  style.textContent=base+'{column-gap:12px!important;border-color:#352e37!important;}'+base+'::before,'+base+'::after{border-color:#352e37!important;}'+base+' + .ec-cart-item{border-top-color:#352e37!important;}'+image+'{box-sizing:border-box!important;position:relative!important;inset:auto!important;min-width:64px!important;max-width:64px!important;width:64px!important;flex:0 0 64px!important;height:64px!important;padding:4px 9px 4px 3px!important;overflow:hidden!important;isolation:isolate!important;margin:0!important;}'+image+' img{max-width:100%!important;max-height:100%!important;width:100%!important;height:100%!important;object-fit:contain!important;transform:none!important;scale:none!important;translate:none!important;}'+image+' :is(a,div,span):has(img){max-width:100%!important;max-height:100%!important;overflow:hidden!important;}'+base+' > .ec-cart-item__wrap{min-width:0!important;margin-inline-start:0!important;}@media(max-width:767px){'+image+'{width:58px!important;min-width:58px!important;max-width:58px!important;flex-basis:58px!important;height:58px!important;padding-inline-end:8px!important;}'+base+'{column-gap:10px!important;}}';
  document.head.appendChild(style);
  };if(document.head)run();else document.addEventListener('DOMContentLoaded',run,{once:true});
+})();
+
 })();
 
 /* MAGMA desktop header • isolated Wix editor and Feedback integration v26 */
