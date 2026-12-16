@@ -87,7 +87,10 @@ export function mountCustomerArea(host,options={}){
   const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length||null};
   let content='';
   if(tab==='home')content=banner(model.profile)+'<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+'<p>Review past orders and buy available items again.</p></section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add'))+'</section></div>';
-  if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password'));
+  const providers=current.app_metadata?.providers;
+  const googleOnly=Array.isArray(providers)&&providers.includes('google')&&!providers.includes('email');
+  const setupPassword=()=>'<section class="panel">'+title('Password Sign-In')+'<p>You use Google to sign in. To also sign in with your username and a password, request a setup link at '+esc(current.email)+'.</p><div class="bottom">'+btn('setupPassword','Send Password Setup Link','outline')+'</div></section>';
+  if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
   if(tab==='addresses')content='<section>'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
   if(tab==='editor')content=addressSheet();
   if(tab==='wishlist')content='<section class="panel">'+title('My Wishlist',storeBtn('nativeWishlist','Store Favorites'))+(saved.length?saved.map(({product_id:n},i)=>'<div class="line"><a style="color:white" href="/online-store/#!/~/product/id='+n+'">'+esc(options.products?.[n]?.name||'Product #'+n)+'</a>'+btn('unwish','Remove','ghost','',i)+'</div>').join(''):'<p>Open Store Favorites to view your existing wishlist.</p>')+'</section>';
@@ -206,6 +209,10 @@ export function mountCustomerArea(host,options={}){
    catch{note.textContent='To see earlier purchases and favorites, sign in below with the same store account.';}
    return;
   }
+  if(a==='setupPassword'&&tab==='details'){
+   result(await auth.resetPasswordForEmail(current.email,{redirectTo:dest}));
+   note.textContent='Check your inbox. Open the password setup link in this browser.';return;
+  }
   if(a==='unwish'){result(await client.from('wishlist').delete().eq('user_id',current.id).eq('product_id',saved[i].product_id));return await load();}
   if(a==='addaddr'||a==='edit'){idx=a==='addaddr'?-1:i;tab='editor';display();return;}
   if(!addresses[i])return;
@@ -243,7 +250,15 @@ export function mountCustomerArea(host,options={}){
    const submit=app.querySelector('form:is([data-key="login"],[data-key="register"]) .formend');
    if(submit)submit.insertAdjacentHTML('afterend',gButton());
   });
-  const params=new URL(location.href).searchParams;
+  const callback=new URL(location.href);
+  const params=callback.searchParams;
+  const fragment=new URLSearchParams(callback.hash.slice(1));
+  const failed=params.has('error')||fragment.has('error');
+  if(failed){
+   for(const k of ['error','error_code','error_description','code','sb_flow_id'])params.delete(k);
+   if(fragment.has('error'))callback.hash='';
+   history.replaceState(history.state,'',callback);
+  }
   const code=params.get('code'),flow=params.get('sb_flow_id');
   if(code){
     const url=new URL(location.href);url.searchParams.delete('code');url.searchParams.delete('sb_flow_id');history.replaceState(history.state,'',url);
@@ -255,7 +270,7 @@ export function mountCustomerArea(host,options={}){
   }
   const session=result(await auth.getSession()).session;
   if(session){try{await load();}catch{clear();authUI(btn('logout','Start a New Session'));}return;}
-  if(!closed)signIn();
+  if(!closed){signIn();if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';}
  });
  return {dispose(){closed=true;clear();sub.data.subscription.unsubscribe();auth.stopAutoRefresh();auth.dispose?.();root.replaceChildren();},
   async favorite(n,yes){

@@ -293,6 +293,29 @@ def exercise_google(browser):
     print("PASS Google availability, OAuth redirect, PKCE callback and post-signout button")
 
 
+def exercise_google_setup(browser):
+    mock = MockStore(browser, 390, google=True)
+    p = mock.page
+    p.goto(ACCOUNT + "?error=access_denied&error_description=untrusted")
+    expect(p.locator("[role=status]")).to_contain_text("not completed")
+    assert p.url == ACCOUNT
+    before = USER["app_metadata"]
+    try:
+        USER["app_metadata"] = {"provider":"google", "providers":["google"]}
+        action(p,"google")
+        expect(p.locator("p")).to_contain_text("Mock provider")
+        p.goto(ACCOUNT + "?code=google-setup")
+        action(p,"details")
+        expect(p.locator("input[name=password]")).to_have_count(0)
+        action(p,"setupPassword")
+        expect(p.locator("[role=status]")).to_contain_text("Check your inbox")
+        assert mock.calls("/auth/v1/recover")[0][2]["email"] == EMAIL
+        assert not mock.calls("/auth/v1/user")[-1][0] == "PUT"
+    finally:
+        USER["app_metadata"] = before
+        mock.close()
+    print("PASS Google cancellation and optional password setup")
+
 def exercise_recovery(browser, new_tab=False):
     mock = MockStore(browser, 390)
     p = mock.page
@@ -326,6 +349,7 @@ if __name__ == "__main__":
         exercise_login(b, 320, google=True)
         exercise_signup(b)
         exercise_google(b)
+        exercise_google_setup(b)
         exercise_recovery(b)
         exercise_recovery(b, new_tab=True)
         b.close()
