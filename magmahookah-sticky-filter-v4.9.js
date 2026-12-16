@@ -6984,7 +6984,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.8 — one native delivery address and a local no-unit check.
+/* MAGMA checkout V1.9.9 — one native delivery address and a local no-unit check.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -7325,28 +7325,6 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   }
   return true;
  }
- // Ecwid may advance through its own keyboard handler. Guard that route
- // as well as the native form, without intercepting navigation back to cart.
- let deliverySwitchBound=false;
- function bindDeliverySwitch(){
-  const hook=window.Ecwid?.OnPageSwitch;
-  if(deliverySwitchBound||typeof hook?.add!=='function')return;
-  deliverySwitchBound=true;
-  hook.add(next=>{
-   if(next?.type!=='CHECKOUT_DELIVERY'&&next?.type!=='CHECKOUT_PAYMENT_DETAILS')return true;
-   const step=document.querySelector(scope+' '+addressStep);
-   if(!step||!visible(step))return true;
-   const cart=step.closest('.ec-cart');
-   const state=unitStates.get(cart);
-   const input=state?.apt&&step.contains(state.apt)?state.apt:deliveryFields(step).unit?.[0];
-   if(!input||!visible(input))return true;
-   if(invalidUnit.test(input.value.trim()))return problem(input,'Please check the apartment, suite, or room number.');
-   if(input.value.trim())return true;
-   const live=state?.apt===input&&state.checkbox.isConnected?state:
-    localConfirmation(input,input.closest('.ec-form__cell,.form-control')||input.parentElement);
-   return live.checkbox.checked||validateAddress(cart,live);
-  });
- }
  function onDeliveryAction(event){
   const target=event.target;
   if(event.type==='keydown'&&event.key!=='Enter')return;
@@ -7390,7 +7368,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   for(const cart of document.querySelectorAll(scope)){
    if(!visible(cart))continue;
    const delivery=cart.querySelector(addressStep);
-   if(delivery){bindDeliverySwitch();restoreDelivery(delivery);}
+   if(delivery)restoreDelivery(delivery);
    else if(cart.querySelector(doneStep))verifyDelivery(cart);
    else if(cart.querySelector('.ec-cart-step--email.ec-cart-step--current'))submitted=null;
    // Native payment labels include hidden order-summary text. Identify the
@@ -7464,7 +7442,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     const state=localConfirmation(apt,field),{unit,checkbox}=state;
     const filled=!!apt.value.trim();
     if(filled||unitStates.get(cart)?.apt!==apt)checkbox.checked=false;
-    if(!filled&&!cartProof?.verified)syncCopy(delivery,'');
+    if(!filled&&!submitted&&!cartProof?.verified)syncCopy(delivery,'');
     if(filled){
      clearError(checkbox);mark(unit,'unit-hidden');
     }
@@ -7784,7 +7762,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   if(paymentDesktop.addEventListener)paymentDesktop.addEventListener('change',schedule);else paymentDesktop.addListener(schedule);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.8',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.9',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
