@@ -9105,3 +9105,50 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  css.textContent="/* Only mount in the Wix mobile Ecwid storefront frame. */\n@layer magmaMobileGlass {\n  @media screen and (forced-colors:none) {\n    :root {\n      --mh-store-panel:\n        linear-gradient(148deg,rgba(255,255,255,.068),transparent 42%),\n        radial-gradient(ellipse at 95% 0,rgba(255,38,88,.057),transparent 58%),\n        linear-gradient(166deg,rgba(26,25,32,.92),rgba(15,15,20,.96));\n      --mh-store-edge:rgba(240,237,255,.155);\n      --mh-store-gleam:inset 0 1px 0 rgba(255,255,255,.065),0 4px 12px rgba(0,0,0,.13);\n    }\n    .ec-store .grid-category .grid-category__wrap-inner,\n    .ec-store .grid-product .grid-product__wrap-inner,\n    .ec-store .grid__description .magma-category-v81,\n    .ec-store.ec-store__product-page :is(.product-details__sidebar,.product-details__description .magma-layout-v81,.magma-stage351-trail,.magma-stage35-reviews),\n    .ec-store[data-magma-account63] :is([data-magma-account63-left],[data-magma-account63-right],[data-magma-account63-order]),\n    .ec-store [data-magma-favorites61-empty],\n    .ec-store .ec-footer[data-magma-favorites61-nav],\n    .ec-store .ec-cart.ec-cart--empty,\n    .ec-store .ec-cart :is(.ec-cart__products,[data-magma-cart17-step-group],[data-magma-cart16-step-group],[data-magma-mobile-order-v20]),\n    .ec-store .ec-cart .ec-cart-step--current > .ec-cart-step__wrap,\n    .ec-store .ec-cart .ec-cart-step--done:not(.ec-cart-step--current) > .ec-cart-step__wrap > .ec-cart-step__block {\n      background:var(--mh-store-panel) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    .ec-store :is(.grid-category__wrap-inner,.grid-product__wrap-inner):not(:focus-within,:active,:hover),\n    .ec-store :is(.magma-stage351-trail,.magma-stage35-reviews,[data-magma-account63-left],[data-magma-account63-right],.ec-cart--empty) {\n      box-shadow:var(--mh-store-gleam) !important;\n    }\n    .ec-store :is(.grid-category__wrap-inner,.grid-product__wrap-inner):is(:active,:focus-within) {\n      border-color:#e73860 !important;\n    }\n    .ec-store .grid-product .grid-product__image,\n    .ec-store .grid-category .grid-category__image,\n    .ec-store[data-magma-favorites61] .grid-product .grid-product__image {\n      background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.085),rgba(255,255,255,.015) 75%) !important;\n      border-color:rgba(255,255,255,.095) !important;\n    }\n    .ec-store .ec-cart .ec-cart-summary {\n      background:linear-gradient(165deg,#19181f,#101015) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    .ec-store .ec-cart .ec-cart-summary :is(td,th) {\n      background-color:transparent !important;\n    }\n    .ec-store .magma-mobile31b-filter:not(:active,:focus-visible,:disabled),\n    .ec-filters.ec-filters--popup.ec-filters--opened .ec-filters__top {\n      background:var(--mh-store-panel) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    @media (prefers-reduced-transparency:reduce) {\n      :root { --mh-store-panel:#17161c; --mh-store-edge:#393740; --mh-store-gleam:none }\n    }\n  }\n}\n";
  (document.head||document.documentElement).append(css);
 })();
+
+
+// MAGMA mobile quick action cart total. Only the top-level Wix store reports units.
+;(()=>{
+ 'use strict';
+ const u=new URL(location.href),p=u.searchParams,shop='https://www.magmahookah.com';
+ if(parent!==top||parent===window||u.origin!=='https://wix.ecwid.com'||
+   !/^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(u.pathname)||p.get('compId')!=='TPASection_mhdutxbi'||
+   p.get('deviceType')!=='mobile'||p.get('viewMode')!=='site'||window.__mhCartUnits63)return;
+ window.__mhCartUnits63=true;
+ let attached,version=0,retry,tries=0;
+ const valid=n=>Number.isSafeInteger(n)&&n>=0;
+ function publish(cart){
+   let n=cart?.productsQuantity;
+   if(!valid(n)){
+     if(!Array.isArray(cart?.items))return false;
+     n=0;
+     for(const item of cart.items){
+       const qty=Number(item?.quantity);
+       if(!valid(qty)||item.quantity==null)return false;
+       n+=qty;
+     }
+   }
+   if(!valid(n))return false;
+   parent.postMessage({type:'mh63:units',value:n},shop);return true;
+ }
+ function changed(cart){version++;if(!publish(cart))read()}
+ function read(){
+   const api=window.Ecwid;
+   if(typeof api?.Cart?.get!=='function'||typeof api.OnCartChanged?.add!=='function'){
+     if(!retry&&tries++<50)retry=setTimeout(()=>{retry=0;read()},Math.min(2000,100*tries));
+     return;
+   }
+   if(attached!==api.OnCartChanged){
+     attached=api.OnCartChanged;
+     attached.add(changed);api.OnPageLoaded?.add?.(read);
+   }
+   const ticket=++version;
+   try{api.Cart.get(cart=>{if(ticket===version)publish(cart)})}catch{}
+ }
+ addEventListener('message',e=>{
+   if(e.source===parent&&e.origin===shop&&e.data?.type==='mh63:read')read()
+ });
+ addEventListener('pageshow',read);
+ window.Ecwid?.OnAPILoaded?.add?.(read);
+ read();
+})();
