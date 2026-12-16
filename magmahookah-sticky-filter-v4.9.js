@@ -9004,7 +9004,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(!suggestion68||!widget||request)return;
     if(page.type!=='SEARCH'){start68();return}
     const q=String(page.keyword||page.keywords||page.filterParams?.keyword||'').trim().toLowerCase();
-    const {serial,term}=suggestion68;
+    const {serial,term,limit}=suggestion68;
     if(q&&q!==term.toLowerCase())return;
     const version=widget;
     clearTimeout(retrieval68);
@@ -9016,13 +9016,15 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         const name=row.querySelector('.grid-product__title')?.textContent.trim();
         const brand=row.querySelector('.grid-product__subtitle')?.textContent.trim()||name;
         const photo=row.querySelector('.grid-product__image img');
-        const image=photo?.currentSrc||photo?.src;
+        const image=limit===5?(photo?.currentSrc||photo?.src):
+          [photo?.currentSrc,photo?.src,photo?.getAttribute('data-src'),photo?.getAttribute('data-lazy-src')]
+            .find(src=>src?.startsWith('https://'));
         const priceText=row.querySelector('.grid-product__price')?.innerText.match(/\$[\d,]+\.\d\d/)?.[0];
         const slug=resultSlug68(row,a,name);
         if(!name||!slug||!image||!priceText||row.closest('.grid-product--out-of-stock'))continue;
         if(!q&&!term.toLowerCase().split(/\s+/).every(s=>(name+' '+brand).toLowerCase().includes(s)))continue;
         items.push({url:shop+'/online-store/'+slug,image,brand,name,priceText});
-        if(items.length>=5)break;
+        if(items.length>=limit)break;
       }
       if(items.length||!mobile)tell('suggestions',{items,serial});
     },140)
@@ -9131,7 +9133,9 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(type==='mh49:suggest'&&!request){
       const {serial,term}=event.data;
       if(!Number.isSafeInteger(serial)||typeof term!=='string'||term.length<2||term.length>95||/[\x00-\x1F\x7F]/.test(term))return;
-      suggestion68={serial,term};requested68='';
+      // New desktop headers rank a page of matches before selecting five.
+      const limit=!mobile&&event.data.rankCandidates===true?60:5;
+      suggestion68={serial,term,limit};requested68='';
       if(!mobile){if(!widget)searchOnly=true;retireSearch()}
       // Ecwid may skip OnPageLoaded for an unchanged search.
       if(!mobile&&lastPage?.type==='SEARCH'&&
