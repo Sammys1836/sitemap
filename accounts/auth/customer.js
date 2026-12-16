@@ -1,0 +1,272 @@
+// First-party account UI. Never attach to the Ecwid checkout or other frames.
+import { createClient } from '@supabase/supabase-js';
+import theme from '../theme.css';
+import {esc,icon,btn,title,banner,frame,addressText} from './shared.js';
+const endpoint='https://idvyepvlxvipngpxkpox.supabase.co';
+const key='sb_publishable_1OLdLkPgtQvmSuC5SDTtUA_rxF0rlQJ'; // publishable browser key, protected by row-level policies
+const dest='https://www.magmahookah.com/online-store/account';
+const destination=new URL(dest);
+const fields={
+ username:['Username','username','text',30],first_name:['First name','given-name'],last_name:['Last name','family-name'],
+ display_name:['Display name','nickname'],instagram:['Instagram username','off','text',31],phone:['Phone','tel','tel',40],
+ email:['Email address','email','email',254],password:['Password','current-password','password',256],
+ next:['New password','new-password','password',256],repeat:['Confirm password','new-password','password',256],
+ label:['Address label','off'],recipient:['Full name','shipping name','text',180],line1:['Street address','shipping address-line1','text',180],line2:['Apt, suite or unit','shipping address-line2','text',180],
+ city:['City','shipping address-level2'],state:['State or province','shipping address-level1'],zip:['ZIP or postal code','shipping postal-code','text',20],country:['Country code','shipping country','text',2]
+};
+const field=(name,s={},wide=false)=>{
+ const [label,autocomplete,type='text',size=90]=fields[name];
+ let attrs=['display_name','instagram','phone','line2'].includes(name)?'':'required ';
+ if(name==='username')attrs+='autocapitalize="none" spellcheck="false" pattern="[a-zA-Z][a-zA-Z0-9._\\-]{2,29}" title="Start with a letter. Use 3–30 letters, numbers, dots, hyphens or underscores."';
+ if(name==='country')attrs+='pattern="[A-Za-z]{2}" title="Two-letter country code, such as US"';
+ if(name==='instagram')attrs+='pattern="@?[a-zA-Z0-9._]{1,30}" title="Use up to 30 letters, numbers, underscores or periods"';
+ if(['next','repeat'].includes(name))attrs+='minlength="12"';
+ return '<label class="'+(wide?'wide':'widePhone')+'">'+label+'<input type="'+type+'" name="'+name+'" '+attrs+' maxlength="'+size+'" autocomplete="'+autocomplete+'" value="'+(type==='password'?'':esc(s[name]))+'"></label>';
+};
+function result(r){if(r.error)throw r.error;return r.data}
+const send=(label,alt='')=>'<div class="formend">'+alt+'<button type="submit" class="accent">'+label+'</button></div>';
+const grid=(names,row={})=>'<div class="formgrid">'+names.map(v=>field(v,row,names.length===1)).join('')+'</div>';
+const sheet=(k,h,b)=>'<form class="panel" data-key="'+k+'">'+title(h)+b+'<p class="notice" role="alert"></p></form>';
+const profileFields=['username','display_name','first_name','last_name','instagram','phone'];
+const humanMessage=err=>err?.code==='23505'?'That username is taken. Try another.':err?.code==='weak_password'?'Use a stronger password with at least 12 characters.':err?.code==='over_email_send_rate_limit'?'Please wait before requesting another email.':err?.code==='validation_failed'?'Check the details and try again.':'Unable to complete this request. Please try again.';
+const googleIcon='<svg viewBox="0 0 24 24" style="stroke:none" aria-hidden="true"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.57 10.57 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>';
+const safeSku=id=>Number.isSafeInteger(id)&&id>0;
+export function mountCustomerArea(host,options={}){
+ if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
+ const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
+ style.textContent=theme+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
+ note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
+ const storeKey='mh-auth-v1';
+ // Recovery and confirmation links often open a new tab. Share only short-lived
+ // PKCE material across tabs. Never copy a password, session or token here.
+ const verifier=k=>k.startsWith(storeKey+'-')&&k.endsWith('-code-verifier');
+ const storage={
+  getItem(k){
+   if(!verifier(k))return sessionStorage.getItem(k);
+   try{
+    const item=JSON.parse(localStorage.getItem(k));
+    if(item?.expires>Date.now()&&typeof item.value==='string')return item.value;
+    localStorage.removeItem(k);
+   }catch{}
+   return sessionStorage.getItem(k);
+  },
+  setItem(k,value){
+   if(verifier(k)){
+    try{localStorage.setItem(k,JSON.stringify({value,expires:Date.now()+3600000}));sessionStorage.removeItem(k);return;}catch{}
+   }
+   sessionStorage.setItem(k,value);
+  },
+  removeItem(k){
+   if(verifier(k))try{localStorage.removeItem(k);}catch{}
+   sessionStorage.removeItem(k);
+  }
+ };
+ const client=createClient(endpoint,key,{auth:{flowType:'pkce',storageKey:storeKey,storage,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
+ const auth=client.auth;
+ let current=null,profile=null,addresses=[],saved=[],orders=null,tab='home',busy=false,revision=0,closed=false,idx=-1,google=false,offset=0;
+ const authUI=inner=>{app.innerHTML='<div class="auth">'+inner+'</div>';};
+ const back=()=>btn('signin','Back to Sign In','text signin-link');
+ const gButton=()=>google?btn('google',googleIcon+'Continue with Google','google'):'';
+ function signIn(){
+  authUI(sheet('login','Sign In',field('username',{},true)+field('password',{},true)+send('Sign In')+gButton()+ '<div class="row bottom">'+btn('register','Create Account','text')+btn('forgot','Forgot Password?','text')+'</div>'+btn('finish','Finish Email Verification','text signin-link')));
+ }
+ function profileSheet(isNew){
+  const seed=isNew?{first_name:current.user_metadata?.given_name||'',last_name:current.user_metadata?.family_name||'',display_name:current.user_metadata?.name||'',username:current.user_metadata?.requested_username||''}:profile;
+  return sheet('profile',isNew?'Choose Your Username':'Account Details',grid(profileFields,seed)+send(isNew?'Finish Setup':'Save Details',isNew?btn('logout','Sign Out'):''));
+ }
+ function addressSheet(){
+  const a=addresses[idx]||{country:'US',recipient:profile.first_name+' '+profile.last_name,phone:profile.phone};
+  return sheet('address',idx===-1?'Add Address':'Edit Address',grid(['label','recipient','line1','line2','city','state','zip','country','phone'],a)+'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default shipping address</label>'+send('Save Address',btn('addresses','Cancel')));
+ }
+ const storeBtn=(name,label)=>btn(name,label,'outline','arrow');
+ function addressCard(a,i){
+  return '<section class="panel">'+addressText(a,a.is_default)+'<div class="bottom buttons">'+btn('edit','Edit','text','edit',i)+(a.is_default?'':btn('default','Set Default','outline','',i))+btn('remove','Remove','ghost danger','',i)+'</div>'+(options.useAddress?'<div class="bottom">'+btn('use','Use for Cart','accent','cart',i)+'</div>':'')+'</section>';
+ }
+ function display(){
+  if(closed||!current||!profile)return;
+  const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length||null};
+  let content='';
+  if(tab==='home')content=banner(model.profile)+'<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+'<p>Review past orders and buy available items again.</p></section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add'))+'</section></div>';
+  if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password'));
+  if(tab==='addresses')content='<section>'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
+  if(tab==='editor')content=addressSheet();
+  if(tab==='wishlist')content='<section class="panel">'+title('My Wishlist',storeBtn('nativeWishlist','Store Favorites'))+(saved.length?saved.map(({product_id:n},i)=>'<div class="line"><a style="color:white" href="/online-store/#!/~/product/id='+n+'">'+esc(options.products?.[n]?.name||'Product #'+n)+'</a>'+btn('unwish','Remove','ghost','',i)+'</div>').join(''):'<p>Open Store Favorites to view your existing wishlist.</p>')+'</section>';
+  if(tab==='orders')content='<section class="panel">'+title('My Orders',storeBtn('nativeOrders','Order History & Buy Again'))+
+    (!orders?'<p>Loading orders…</p>':orders.status!=='ready'?'<p>Open your store order history to view earlier purchases and buy again.</p>':!orders.orders.length?'<p>No orders found.</p>':orders.orders.map(o=>'<article class="line"><div><h3>#'+esc(o.number)+'</h3><p>'+esc(o.createdAt.slice(0,10))+' · '+esc(o.fulfillmentStatus.replaceAll('_',' '))+'</p>'+o.items.map(p=>'<div>'+p.quantity+' × '+esc(p.name)+'</div>').join('')+'</div><b>'+esc(o.currency)+' '+o.total.toFixed(2)+'</b></article>').join(''))+'<div class="buttons">'+(offset?btn('first','Newest'):'')+(orders?.nextOffset?btn('next','Older Orders'):'')+'</div></section>';
+  app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);
+ }
+ async function load(){
+  const tag=++revision;
+  const u=result(await auth.getUser()).user;
+  if(current&&current.id!==u.id){clear();return signIn();}
+  if(tag!==revision||closed)return;
+  current=u;
+  const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
+  if(tag!==revision||closed)return;
+  profile=owned;
+  if(!profile){authUI(profileSheet(true));return;}
+  const [a,w]=await Promise.all([
+    client.from('addresses').select('*').eq('user_id',u.id).order('is_default',{ascending:false}).order('created_at'),
+    client.from('wishlist').select('product_id').eq('user_id',u.id).order('created_at',{ascending:false})
+  ]);
+  if(tag!==revision||closed)return;
+  addresses=result(a);saved=result(w).filter(x=>safeSku(x.product_id));display();
+ }
+ async function fetchOrders(n=0){
+  const tag=revision;offset=n;orders=null;display();
+  const r=await client.functions.invoke('order-history',{body:{offset:n}});
+  if(closed||tag!==revision||tab!=='orders')return;
+  orders=r.error||!r.data?{status:'pending'}:r.data;display();
+ }
+ function clear(){
+  ++revision;current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
+ }
+ const passwordMatches=d=>d.next===d.repeat&&d.next.length>=12;
+ async function submit(form){
+  const task=form.dataset.key,d=Object.fromEntries(new FormData(form));
+  const err=t=>{const n=form.querySelector('[role=alert]');if(n)n.textContent=t;else note.textContent=t;};
+  for(const k in d)if(!['password','next','repeat'].includes(k))d[k]=d[k].trim();
+  if(['register','password','recovery'].includes(task)&&!passwordMatches(d))return err('Enter matching passwords with at least 12 characters.');
+  try{
+   if(task==='login'){
+    const res=await client.functions.invoke('username-login',{body:{username:d.username,password:d.password}});
+    if(res.error||!res.data?.access_token)return err(res.error?.context?.status===429?'Please wait 15 minutes before trying again.':'Could not sign in. Check your username and password.');
+    result(await auth.setSession({access_token:res.data.access_token,refresh_token:res.data.refresh_token}));
+    return await load();
+   }
+   if(task==='register'){
+    const r=result(await auth.signUp({email:d.email,password:d.next,options:{emailRedirectTo:dest,data:{requested_username:d.username}}}));
+    if(r.session)return await load();
+    authUI('<section class="panel">'+title('Check Your Inbox')+'<p>Confirm your email once to finish setting up your username. You can then sign in with your username and password.</p>'+btn('finish','Finish Setup','text signin-link')+back()+'</section>');return;
+   }
+   if(task==='finish'){
+    const {error}=await auth.signInWithPassword({email:d.email,password:d.password});
+    if(error)return err('Sign-in failed. Verify your email and check your password.');
+    return await load();
+   }
+   if(task==='forgot'){
+    result(await auth.resetPasswordForEmail(d.email,{redirectTo:dest}));
+    signIn();note.textContent='If your email is registered, check your inbox for the recovery steps.';return;
+   }
+   if(!current)return;
+   if(task==='profile'){
+    const record=Object.fromEntries(profileFields.map(k=>[k,d[k]]));
+    if(profile)result(await client.from('profiles').update(record).eq('id',current.id).select('id').single());
+    else result(await client.from('profiles').insert({...record,id:current.id}).select('id').single());
+    await load();note.textContent='Your profile is saved.';return;
+   }
+   if(task==='address'){
+    const make=d.makeDefault;delete d.makeDefault;d.country=d.country.toUpperCase();
+    if(['US','CA'].includes(d.country)){
+     if(!/^[A-Za-z]{2}$/.test(d.state))return err('Use the two-letter state or province code, such as FL.');
+     d.state=d.state.toUpperCase();
+    }
+    let r=idx<0?client.from('addresses').insert({...d,user_id:current.id}):client.from('addresses').update(d).eq('id',addresses[idx].id).eq('user_id',current.id);
+    const row=result(await r.select('id').single());
+    if(make)result(await client.rpc('set_default_address',{p_id:row.id}));
+    tab='addresses';await load();note.textContent='Address saved.';return;
+   }
+   if(task==='email'){
+    if(d.email===current.email)return err('Enter a different email address.');
+    result(await auth.updateUser({email:d.email},{emailRedirectTo:dest}));note.textContent='Check both email accounts to confirm the change.';return;
+   }
+   if(task==='password'||task==='recovery'){
+    if(task==='password'){
+      const check=await auth.signInWithPassword({email:current.email,password:d.password});
+      if(check.error||check.data.user?.id!==current.id)return err('Please check your current password.');
+    }
+    result(await auth.updateUser(task==='password'?{password:d.next,current_password:d.password}:{password:d.next}));
+    form.reset();tab='details';await load();note.textContent='Password updated.';return;
+   }
+  }catch(e){if(form.isConnected)err(humanMessage(e));else note.textContent=humanMessage(e);}
+ }
+ async function choose(a,i){
+  if(a==='logout'){
+   const email=current?.email;
+   clear();
+   const native=email&&options.signOutStore?Promise.resolve().then(()=>options.signOutStore(email)).then(()=>true,()=>false):Promise.resolve(true);
+   const {error}=await auth.signOut({scope:'local'});
+   if(error){note.textContent='Could not finish signing out. Try again.';authUI(btn('logout','Retry Sign Out'));return;}
+   signIn();
+   if(!await native)note.textContent='You signed out of your profile. Check the store account below and sign out there too if needed.';
+   return;
+  }
+  if(a==='signin'){signIn();return;}
+  if(a==='google'&&google){result(await auth.signInWithOAuth({provider:'google',options:{redirectTo:dest,scopes:'openid email profile',queryParams:{prompt:'select_account'}}}));return;}
+  if(a==='forgot'){authUI(sheet(a,'Reset Password',field('email')+send('Send Reset Email')+back()));return;}
+  if(a==='finish'){authUI(sheet(a,'Finish Setup','<p class="desc">After confirming your email, sign in once to choose your username.</p>'+grid(['email','password'])+send('Continue')+back()));return;}
+  if(a==='register'){authUI(sheet(a,'Create an Account',grid(['username','email','next','repeat'])+'<p class="sample">Choose a password with at least 12 characters. Confirm your email once to finish setup.</p>'+send('Create Account')+gButton()+back()));return;}
+  if(!current||!profile)return;
+  if(['home','details','addresses','wishlist','orders'].includes(a)){
+   tab=a;if(tab==='orders')return await fetchOrders();display();return;
+  }
+  if(a==='next'||a==='first')return await fetchOrders(a==='next'?orders.nextOffset:0);
+  if(a==='nativeOrders'||a==='nativeWishlist'){
+   try{await options.openStore(a==='nativeOrders'?'orders':'wishlist',current.email);}
+   catch{note.textContent='To see earlier purchases and favorites, sign in below with the same store account.';}
+   return;
+  }
+  if(a==='unwish'){result(await client.from('wishlist').delete().eq('user_id',current.id).eq('product_id',saved[i].product_id));return await load();}
+  if(a==='addaddr'||a==='edit'){idx=a==='addaddr'?-1:i;tab='editor';display();return;}
+  if(!addresses[i])return;
+  const adr=addresses[i];
+  if(a==='remove'&&window.confirm('Remove this shipping address?')){
+   result(await client.from('addresses').delete().eq('id',adr.id).eq('user_id',current.id));await load();return;
+  }
+  if(a==='default'){result(await client.rpc('set_default_address',{p_id:adr.id}));await load();return;}
+  if(a==='use'&&options.useAddress&&window.confirm('Use this shipping address for the current cart? It will replace the current delivery address.')){
+   const fresh=result(await client.from('addresses').select('*').eq('id',adr.id).eq('user_id',current.id).single());
+   if(Object.keys(adr).some(k=>adr[k]!==fresh[k])){await load();note.textContent='Address changed. Review it and choose again.';return;}
+   try{await options.useAddress(fresh,current.email);note.textContent='Review your shipping address at checkout.';}
+   catch{note.textContent='Check your cart and shipping address before continuing. Use the same store account and email.';}
+  }
+ }
+ async function run(task){
+  if(busy||closed)return;
+  note.textContent='';busy=true;app.setAttribute('aria-busy','true');
+  try{await task();}catch{note.textContent='Please reload your account and try again.';}
+  finally{busy=false;app.removeAttribute('aria-busy');}
+ }
+ app.addEventListener('click',e=>{const button=e.target.closest('button[data-act]');if(e.isTrusted&&button)run(()=>choose(button.dataset.act,Number(button.dataset.idx)));});
+ app.addEventListener('submit',e=>{e.preventDefault();if(e.isTrusted)run(()=>submit(e.target));});
+ async function checkGoogle(){
+  try{const settings=await fetch(endpoint+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(4000)});google=settings.ok&&(await settings.json()).external?.google===true;}catch{}
+ }
+ let recovering=false;
+ const sub=auth.onAuthStateChange((event)=>{
+   if(event==='SIGNED_OUT'&&!closed){clear();signIn();}
+   if(event==='PASSWORD_RECOVERY')recovering=true;
+ });
+ run(async()=>{
+  const provider=checkGoogle().then(()=>{
+   if(!google||closed||app.querySelector('[data-act="google"]'))return;
+   const submit=app.querySelector('form:is([data-key="login"],[data-key="register"]) .formend');
+   if(submit)submit.insertAdjacentHTML('afterend',gButton());
+  });
+  const params=new URL(location.href).searchParams;
+  const code=params.get('code'),flow=params.get('sb_flow_id');
+  if(code){
+    const url=new URL(location.href);url.searchParams.delete('code');url.searchParams.delete('sb_flow_id');history.replaceState(history.state,'',url);
+    const {error,data}=await auth.exchangeCodeForSession(code,flow?{flowId:flow}:undefined);
+    if(error){await provider;signIn();note.textContent='That link has expired or was opened in another browser. Open a fresh link in the browser where you started.';return;}
+    if(recovering||data?.redirectType==='recovery'){
+     current=data.user;authUI(sheet('recovery','Set a Password',grid(['next','repeat'])+send('Save Password')));return;
+    }
+  }
+  const session=result(await auth.getSession()).session;
+  if(session){try{await load();}catch{clear();authUI(btn('logout','Start a New Session'));}return;}
+  if(!closed)signIn();
+ });
+ return {dispose(){closed=true;clear();sub.data.subscription.unsubscribe();auth.stopAutoRefresh();auth.dispose?.();root.replaceChildren();},
+  async favorite(n,yes){
+   if(!current||!profile||closed||!safeSku(n))return false;
+   const uid=current.id;
+   const r=await (yes?client.from('wishlist').insert({user_id:uid,product_id:n}):client.from('wishlist').delete().eq('user_id',uid).eq('product_id',n));
+   if(r.error&&!(yes&&r.error.code==='23505'))throw r.error;
+   if(!closed&&current?.id===uid)await load();
+   return true;
+  }};
+}
+
+
+
