@@ -9151,6 +9151,25 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   (document.head||document.documentElement).append(style);
 })();
 
+// Let the product description card occupy the entire Ecwid panel.
+;(()=>{
+ const id='mh-product-description-fit';
+ if(document.getElementById(id))return;
+ const style=document.createElement('style');style.id=id;
+ style.textContent=`@layer mhDescription {
+  .ec-store.ec-store__product-page .product-details__description:has(.magma-layout-v81) {
+    border:0!important;
+    padding:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+  .ec-store.ec-store__product-page .product-details__description > .product-details__general-info:has(.magma-layout-v81) {
+    margin-bottom:0!important;
+  }
+ }`;
+ (document.head||document.documentElement).append(style);
+})();
+
 // MAGMA • glass surfaces, Wix mobile storefront only
 ;(()=>{
  'use strict';
