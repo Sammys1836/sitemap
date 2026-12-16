@@ -8507,7 +8507,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
      q.get('deviceType')!=='desktop'||q.get('viewMode')!=='site'||window.__mhAccount49)return;
   window.__mhAccount49=true;
   const field='#ec-cart-email-input',step='.ec-cart-step--email.ec-cart-step--current';
-  let changed=false,owner=0,rev=0,attempt=0,api,bound=false,timer;
+  let changed=false,owner=0,rev=0,attempt=0,api,bound=false,timer,settle,late;
   const sent=new WeakSet();
   function note(){
     if(!document.head||document.getElementById('mh49-opt-in'))return;
@@ -8527,7 +8527,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
        !input.matches(':valid')||input.getAttribute('aria-invalid')==='true'||
        input===document.activeElement||changed||!panel.querySelector('.ec-cart-email__input'))return;
     panel.setAttribute(compact,'');
-    if(!link.hasAttribute('href')&&link.tabIndex<0){link.tabIndex=0;link.setAttribute('role','button')}
+    if(!link.hasAttribute('href')){link.tabIndex=0;if(!link.hasAttribute('role'))link.setAttribute('role','button')}
   }
   const trigger='.ec-cart__email['+compact+'] .ec-cart-email__text a.ec-link';
   document.addEventListener('click',e=>{
@@ -8551,21 +8551,27 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   }
   function sync(){
     note();
-    const input=document.querySelector(field);
-    if(!input?.closest(step)||!api?.Customer?.get)return;
+    const input=document.querySelector(step+' '+field);
+    if(!input?.closest(step))return;
+    const edit=input.closest('.ec-cart__email')?.querySelector('.ec-cart-email__text a.ec-link');
+    if(edit&&/^change\s+email$/i.test(edit.textContent.trim())){
+      edit.setAttribute('aria-controls','ec-cart-email-input');
+      if(!edit.hasAttribute('title'))edit.title='Change the email for order updates';
+    }
+    api=window.Ecwid;
+    if(!api?.Customer?.get)return;
     const ticket=++rev;
     api.Customer.get(c=>{
       if(ticket!==rev||!c||!(Number(c.id)>0)||typeof c.email!=='string'||!c.email.includes('@')||
         (owner&&Number(c.id)!==owner)||!input.isConnected||changed)return;
       if(input.value){
-        if(input.value.trim().toLowerCase()===c.email.trim().toLowerCase()){
-          const panel=input.closest('.ec-cart__email');
-          if(!panel)return;
-          compactAccount(input);
-          for(const node of panel.querySelectorAll('div,p,span')){
-            if(!node.children.length&&/^enter your email address\. this address will be used to send you order status updates\.$/i.test(node.textContent.trim().replace(/\s+/g,' ')))
-              node.textContent='We’ll send order updates to this email.';
-          }
+        if(input.value.trim().toLowerCase()!==c.email.trim().toLowerCase()){undo();return}
+        const panel=input.closest('.ec-cart__email');
+        if(!panel)return;
+        compactAccount(input);
+        for(const node of panel.querySelectorAll('div,p,span')){
+          if(!node.children.length&&/^enter your email address\. this address will be used to send you order status updates\.$/i.test(node.textContent.trim().replace(/\s+/g,' ')))
+            node.textContent='We’ll send order updates to this email.';
         }
         return;
       }
@@ -8579,27 +8585,34 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     clearTimeout(timer);
     timer=setTimeout(sync,180);
   }
+  // The store may publish its profile before Wix has attached the form,
+  // or replace the whole email row once it restores the cart.
+  function onRender(){
+    afterRender();
+    clearTimeout(settle);clearTimeout(late);
+    settle=setTimeout(sync,950);late=setTimeout(sync,3100);
+  }
   function bind(){
     api=window.Ecwid;
     if(api?.OnPageLoaded?.add&&api?.OnSetProfile?.add&&!bound){
       bound=true;
       api.OnSetProfile.add(c=>{
         undo();rev++;owner=Number(c?.id)||0;changed=!owner;
-        if(owner)afterRender();
+        if(owner)onRender();
       });
       api.OnPageLoaded.add(page=>{
         rev++;
-        if(page.type==='CART')afterRender();
+        if(page.type==='CART')onRender();
         else{changed=false;undo()}
       });
     }
     if(!bound&&++attempt<60)setTimeout(bind,400);
-    afterRender();
+    if(bound)onRender();else afterRender();
   }
   document.addEventListener('input',e=>{if(e.target?.matches?.(field)&&e.isTrusted){changed=true;rev++}},true);
   document.addEventListener('focusout',e=>{if(e.target?.matches?.(field))afterRender()},true);
-  window.addEventListener('pagehide',()=>{rev++;clearTimeout(timer)});
-  window.addEventListener('pageshow',afterRender);
+  window.addEventListener('pagehide',()=>{rev++;clearTimeout(timer);clearTimeout(settle);clearTimeout(late)});
+  window.addEventListener('pageshow',onRender);
   bind();
 
   // Only public, visible hookah model data is passed back to the homepage.
@@ -8618,7 +8631,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   };
   addEventListener('message',e=>{
     if(e.source===parent&&e.origin==='https://www.magmahookah.com'&&e.data?.type==='mh35:live'){
-      if(document.querySelector(field))afterRender();
+      if(document.querySelector(field))onRender();
       clearTimeout(emit.timer);emit.timer=setTimeout(emit,350);
     }
   });
