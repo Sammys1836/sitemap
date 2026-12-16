@@ -8828,6 +8828,42 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   let widget,request,ready=false,lastPage,busy,watchdog,lastStamp='',lastSelection=0;
   const tell=(type,payload)=>receiver.postMessage({type:'mh49:'+type,...payload},shop);
   const api=()=>widget?.contentWindow?.Ecwid;
+  // Optional read-only suggestions in the separate product browser used by
+  // homepage favorites. Never redirect the visible Ecwid storefront as you type.
+  let suggestion68,requested68='',retrieval68;
+  function start68(){
+    if(!mobile||!suggestion68||request||!ready||!widget||requested68===suggestion68.term)return;
+    const term=suggestion68.term;
+    try{requested68=term;api().openPage('search',{keyword:term})}catch{requested68=''}
+  }
+  function results68(page){
+    if(!mobile||!suggestion68||!widget||request)return;
+    if(page.type!=='SEARCH'){start68();return}
+    const q=String(page.keyword||page.keywords||page.filterParams?.keyword||'').trim().toLowerCase();
+    const {serial,term}=suggestion68;
+    if(q&&q!==term.toLowerCase())return;
+    const version=widget;
+    clearTimeout(retrieval68);
+    retrieval68=setTimeout(()=>{
+      if(request||!widget||widget!==version||lastPage!==page||serial!==suggestion68?.serial)return;
+      const items=[];
+      for(const row of widget.contentDocument.querySelectorAll('.grid-product__wrap-inner')){
+        const a=row.querySelector('a.grid-product__title[href],.grid-product__title a[href],a.grid-product__image[href]');
+        const name=row.querySelector('.grid-product__title')?.textContent.trim();
+        const brand=row.querySelector('.grid-product__subtitle')?.textContent.trim()||name;
+        const photo=row.querySelector('.grid-product__image img');
+        const image=photo?.currentSrc||photo?.src;
+        const priceText=row.querySelector('.grid-product__price')?.innerText.match(/\$[\d,]+\.\d\d/)?.[0];
+        const slug=a?.href?.match(/\/([^/?#]+-p\d{6,13})(?:[/?#]|$)/)?.[1];
+        if(!name||!slug||!image||!priceText||row.closest('.grid-product--out-of-stock'))continue;
+        if(!q&&!term.toLowerCase().split(/\s+/).every(s=>(name+' '+brand).toLowerCase().includes(s)))continue;
+        items.push({url:shop+'/online-store/'+slug,image,brand,name,priceText});
+        if(items.length>=5)break;
+      }
+      if(items.length)tell('suggestions',{items,serial});
+    },140)
+  }
+
   function finish(status,extra={}){
     if(!request)return;
     const {id,seq}=request;request=null;
@@ -8909,6 +8945,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
       const loaded=p=>{
         if(fr!==widget)return;
         lastPage=p;ready=true;
+        if(mobile&&suggestion68&&!request)results68(p);
         if(p.type==='CATEGORY'){readCategory();setTimeout(readCategory,550)}
         if(request)run();
       };
@@ -8924,12 +8961,19 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     const {type,id,seq,save}=event.data;
     if(type==='mh49:hello'){tell('ready',{});return}
     if(type==='mh49:prepare'){boot();return}
-    if(type==='mh49:away'){if(!request)dispose();return}
+    if(type==='mh49:away'){suggestion68=null;requested68='';if(!request)dispose();return}
+    if(mobile&&type==='mh49:suggest'&&!request){
+      const {serial,term}=event.data;
+      if(!Number.isSafeInteger(serial)||typeof term!=='string'||term.length<2||term.length>95||/[\x00-\x1F\x7F]/.test(term))return;
+      suggestion68={serial,term};requested68='';
+      try{boot();start68()}catch{}
+      return;
+    }
     if(type!=='mh49:favorite'||!Number.isSafeInteger(seq)||seq<=lastSelection||
        typeof id!=='string'||!/^\d{6,13}$/.test(id)||typeof save!=='boolean')return;
     lastSelection=seq;
     if(request){tell('result',{id,seq,status:'busy'});return}
-    request={id,seq,save};
+    request={id,seq,save};suggestion68=null;requested68='';
     watchdog=setTimeout(()=>{finish('timeout');dispose()},18500);
     try{boot();run()}catch(_){finish('unavailable');dispose()}
   });
@@ -9133,7 +9177,9 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     !/^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(url.pathname)||params.get('compId')!=='TPASection_mhdutxbi'||
     params.get('deviceType')!=='mobile'||params.get('viewMode')!=='site'||document.getElementById('mh-store-glass'))return;
  const css=document.createElement('style');css.id='mh-store-glass';
+ const polish68="\n/* Loaded only by the existing mobile storefront frame. Leave Ecwid's image\n   carousel, zoom overlay, selection state and native controls intact. */\n@layer mhProduct68 {\n @media screen and (max-width:1100px) and (forced-colors:none) {\n  .ec-store.ec-store__product-page .product-details > .product-details__gallery {\n    background:radial-gradient(ellipse at 50% 39%,#34343d,#202027 55%,#15151b 95%)!important;\n    border-radius:18px!important;\n    box-shadow:inset 0 0 0 1px #ffffff16,inset 0 1px #ffffff0d!important;\n  }\n  .ec-store.ec-store__product-page .product-details > .product-details__sidebar {\n    border-radius:17px!important;\n    box-shadow:var(--mh-store-gleam, inset 0 1px #ffffff0e)!important;\n    padding:clamp(13px,3.8vw,18px)!important;\n  }\n  .ec-store.ec-store__product-page .product-details__sidebar .product-details__product-title {\n    overflow-wrap:anywhere!important;\n  }\n  .ec-store.ec-store__product-page .product-details__sidebar .details-product-purchase__add-to-bag > button.form-control__button {\n    min-height:46px!important;\n    border-radius:13px!important;\n  }\n }\n /* A Wix app iframe's height tracks its document. Use the available width\n    rather than orientation or viewport height to decide when both columns fit. */\n @media screen and (min-width:540px) and (max-width:1100px) {\n  .ec-store.ec-store__product-page .product-details:not([hidden],[aria-hidden=true],[inert],[style*=\"display:none\"],[style*=\"display: none\"]):has(> .product-details__gallery:not([hidden],[aria-hidden=true]) img):has(> .product-details__sidebar:not([hidden],[aria-hidden=true]) .product-details__product-title) {\n    display:grid!important;\n    grid-template-columns:minmax(0,39fr) minmax(0,61fr)!important;\n    grid-template-rows:auto!important;\n    grid-template-areas:none!important;\n    grid-auto-flow:row!important;\n    column-gap:clamp(12px,2.6vw,24px)!important;\n    row-gap:0!important;\n    align-items:start!important;\n    width:100%!important;\n    min-width:0!important;\n    max-width:100%!important;\n    box-sizing:border-box!important;\n    padding-inline:0!important;\n    margin-inline:0!important;\n  }\n  .ec-store.ec-store__product-page .product-details:not([hidden],[aria-hidden=true],[inert],[style*=\"display:none\"],[style*=\"display: none\"]):has(> .product-details__gallery:not([hidden],[aria-hidden=true]) img):has(> .product-details__sidebar:not([hidden],[aria-hidden=true]) .product-details__product-title) > * {\n    grid-column:1 / -1!important;\n    grid-row:auto!important;\n    min-width:0!important;\n  }\n  .ec-store.ec-store__product-page .product-details:not([hidden],[aria-hidden=true],[inert],[style*=\"display:none\"],[style*=\"display: none\"]):has(> .product-details__gallery:not([hidden],[aria-hidden=true]) img):has(> .product-details__sidebar:not([hidden],[aria-hidden=true]) .product-details__product-title) > :is(.product-details__gallery,.product-details__sidebar,.product-details__description) {\n    width:100%!important;\n    max-width:100%!important;\n    box-sizing:border-box!important;\n    margin-inline:0!important;\n    margin-top:0!important;\n    margin-bottom:14px!important;\n    align-self:start!important;\n  }\n  .ec-store.ec-store__product-page .product-details:not([hidden],[aria-hidden=true],[inert],[style*=\"display:none\"],[style*=\"display: none\"]):has(> .product-details__gallery:not([hidden],[aria-hidden=true]) img):has(> .product-details__sidebar:not([hidden],[aria-hidden=true]) .product-details__product-title) > .product-details__gallery {\n    grid-column:1!important;\n    grid-row:1!important;\n    padding-inline:0!important;\n  }\n  .ec-store.ec-store__product-page .product-details:not([hidden],[aria-hidden=true],[inert],[style*=\"display:none\"],[style*=\"display: none\"]):has(> .product-details__gallery:not([hidden],[aria-hidden=true]) img):has(> .product-details__sidebar:not([hidden],[aria-hidden=true]) .product-details__product-title) > .product-details__sidebar {\n    grid-column:2!important;\n    grid-row:1!important;\n    padding:clamp(12px,2vw,18px)!important;\n  }\n  .ec-store.ec-store__product-page .product-details__sidebar :is(.details-product-price__value,.details-product-price__value .ec-price-item) {\n    font-size:22px!important;line-height:1.25!important;font-variant-numeric:tabular-nums;\n  }\n  .ec-store.ec-store__product-page .product-details__sidebar .product-details__product-price-row {\n    padding-bottom:8px!important;margin-bottom:8px!important;\n  }\n  .ec-store.ec-store__product-page .product-details__sidebar .product-details__product-title:not([data-magma-stage36-brand],[data-magma-desktop-brand],[data-magma-title]) {\n    letter-spacing:-.03em!important;\n  }\n }\n}\n\n/* Append in the mobile Ecwid frame only. Share the glass layer so this wins\n   over the old unlayered theme without competing with shipping visibility. */\n@layer magmaMobileGlass {\n @media screen and (max-width:1100px) {\n  .ec-store .ec-cart {\n   --c68-glass:linear-gradient(128deg,#ffffff0c,#ffffff01 52%,#d5456407),#16161bf2;\n   --c68-edge:#ffffff20;\n   --c68-image:radial-gradient(ellipse at 43% 28%,#39393e,#18181d);\n   --c68-pad:clamp(10px,3.4vw,15px);\n  }\n  .ec-store .ec-cart :is(.ec-cart__sidebar-inner,.ec-cart__body-inner) > .ec-page-title > :is(h1,h2) {\n   font-size:clamp(22px,6.1vw,26px)!important;line-height:1.25!important;\n   font-weight:600!important;letter-spacing:-.035em!important;overflow-wrap:anywhere\n  }\n  .ec-store .ec-cart :is(.ec-cart-item__wrap,.ec-cart-item__wrap-primary,.ec-cart-item__wrap-secondary,.ec-cart-coupon__input,.ec-cart-coupon__wrap,.ec-cart__credits-and-coupons,.ec-cart__body-inner,.ec-cart__sidebar-inner) {\n   min-width:0!important;box-sizing:border-box!important\n  }\n  .ec-store .ec-cart :is(.ec-cart-item__title,.ec-cart-item__name,.ec-cart-item__option,.magma-mor-name,.ec-cart-email__text,.form-control__message,.form-control__error) {\n   overflow-wrap:anywhere!important;white-space:normal!important\n  }\n  .ec-store .ec-cart .ec-cart-item:not(.ec-cart-item--summary) .ec-cart-item__wrap-secondary {\n   flex-wrap:wrap!important;align-items:center!important;gap:5px 8px!important\n  }\n  .ec-store .ec-cart :is(.ec-cart-item__price,.ec-cart-summary,.magma-mor-meta) {\n   font-variant-numeric:tabular-nums!important\n  }\n  .ec-store .ec-cart .ec-cart-item__price {margin-inline-start:auto!important}\n  .ec-store .ec-cart :is(.ec-cart-item__count--select,.ec-cart-item__control-inner,.ec-cart-step__change,.magma-mor-edit,[data-magma-cs14-back]) {\n   min-height:44px!important;box-sizing:border-box!important\n  }\n  .ec-store .ec-cart .ec-cart-item__control-inner {min-width:44px!important}\n  .ec-store .ec-cart .ec-cart-item__count--select {border-radius:11px!important}\n  .ec-store .ec-cart table.ec-cart-summary {\n   width:100%!important;max-width:100%!important;box-sizing:border-box!important;\n   border-collapse:separate!important;border-spacing:0!important;\n   margin-block:12px!important;padding:6px var(--c68-pad)!important\n  }\n  .ec-store .ec-cart table.ec-cart-summary tr > :is(td,th) {\n   padding:5px 0!important;vertical-align:top!important;line-height:1.45!important\n  }\n  .ec-store .ec-cart table.ec-cart-summary tr > :is(td,th):first-child {\n   white-space:normal!important;overflow-wrap:anywhere!important;padding-inline-end:8px!important\n  }\n  .ec-store .ec-cart table.ec-cart-summary tr > :is(td,th):last-child:not(:first-child) {text-align:end!important}\n  .ec-store .ec-cart table.ec-cart-summary tr.ec-cart-summary__row--total > :is(td,th) {\n   font-size:17px!important;padding-block-start:10px!important;font-weight:600!important\n  }\n\n  /* Keep native promo reveal, cancellation, validation and loading states.\n     The two-column markers are set only while the normal Apply form is open. */\n  .ec-store .ec-cart .ec-cart-coupon__wrap[data-magma-cart24-group] {\n   grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important\n  }\n  .ec-store .ec-cart .ec-cart-coupon__wrap[data-magma-cart24-group] > [data-magma-cart24-field-branch] {\n   min-width:0!important;width:100%!important\n  }\n  .ec-store .ec-cart .ec-cart-coupon__input :is(.form-control,input.form-control__text) {\n   box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important\n  }\n  .ec-store .ec-cart .ec-cart-coupon__input input.form-control__text,\n  .ec-store .ec-cart .ec-cart-coupon__button--apply button {\n   box-sizing:border-box!important;min-height:46px!important;max-height:none!important;height:auto!important;\n   line-height:22px!important;padding:11px 10px!important;border-radius:12px!important\n  }\n  .ec-store .ec-cart .ec-cart-coupon__input input.form-control__text {font-size:16px!important}\n  .ec-store .ec-cart .ec-cart-coupon__button--apply button {font-size:14px!important;white-space:normal!important}\n  .ec-store .ec-cart :is(.ec-cart__button--checkout,.ec-form__row--continue) button.form-control__button {\n   min-height:48px!important;border-radius:13px!important;white-space:normal!important\n  }\n  .ec-store .ec-cart :is(input,select,textarea,button,a,[tabindex]) {scroll-margin-block:80px 104px}\n  @media(max-width:767px) {\n   .ec-store .ec-cart .ec-cart__body:has(.ec-cart-step--email.ec-cart-step--current) {margin-block-start:12px!important}\n   .ec-store .ec-cart .ec-cart-step--email.ec-cart-step--current .ec-cart__credits-and-coupons {margin-block:0 12px!important}\n   .ec-store .ec-cart .ec-cart__products:not([data-magma-mobile-order-replaced]) {padding-inline:var(--c68-pad)!important}\n  }\n  @media(max-width:359px) {\n   .ec-store .ec-cart .ec-cart-coupon__wrap[data-magma-cart24-group] {gap:6px!important}\n   .ec-store .ec-cart .ec-cart-coupon__input input.form-control__text {padding-inline:7px!important}\n   .ec-store .ec-cart .ec-cart-item:not(.ec-cart-item--summary) {column-gap:8px!important}\n  }\n  @media(forced-colors:none) {\n   .ec-store .ec-cart.ec-cart--empty,\n   .ec-store .ec-cart :is(.ec-cart__products,[data-magma-mobile-order-v20],.ec-cart-step--current > .ec-cart-step__wrap,.ec-cart-step--done > .ec-cart-step__wrap > .ec-cart-step__block),\n   .ec-store .ec-cart table.ec-cart-summary {\n    background:var(--c68-glass)!important;border-color:var(--c68-edge)!important;border-radius:17px!important\n   }\n   .ec-store .ec-cart table.ec-cart-summary {\n    background:radial-gradient(ellipse at 100% 0,#ca24501e,transparent 63%),var(--c68-glass)!important;\n    border:1px solid var(--c68-edge)!important\n   }\n   .ec-store .ec-cart table.ec-cart-summary tr.ec-cart-summary__row--total > :is(td,th) {border-top:1px solid var(--c68-edge)!important}\n   .ec-store .ec-cart :is(.ec-cart-item:not(.ec-cart-item--summary) > .ec-cart-item__image,.magma-mor-img) {\n    background:var(--c68-image)!important;box-shadow:inset 0 0 0 1px #ffffff18!important;\n    border-radius:12px!important;padding:4px!important\n   }\n   .ec-store .ec-cart :is(.ec-cart__button--checkout,.ec-form__row--continue) button.form-control__button:enabled:not([aria-disabled=true],[aria-busy=true],.form-control--disabled *,.form-control--loading *):not(:active,:hover) {\n    background-image:linear-gradient(155deg,#ee1046,#c70736)!important;\n    box-shadow:inset 0 1px 0 #ffffff35,0 4px 16px #b7042a1f!important\n   }\n   .ec-store .ec-cart :is(button,a,select,textarea,input:not([type=radio],[type=checkbox])):focus-visible,\n   .ec-store .ec-cart .ec-cart-item__count--select:focus-within {\n    outline:2px solid #ff89a4!important;outline-offset:2px!important\n   }\n   @media(max-width:767px) {\n    .ec-store .ec-cart .ec-cart-step--email.ec-cart-step--current > .ec-cart-step__wrap:has(> .ec-cart__email + .ec-cart__checkout) {\n     background:transparent!important\n    }\n    .ec-store .ec-cart .ec-cart-step--email.ec-cart-step--current :is(.ec-cart__credits-and-coupons,.ec-cart__email,.ec-cart__email + .ec-cart__checkout) {\n     background:var(--c68-glass)!important;border-color:var(--c68-edge)!important\n    }\n    .ec-store .ec-cart .ec-cart-step--email.ec-cart-step--current .ec-cart__credits-and-coupons {border-radius:17px!important}\n    .ec-store .ec-cart .ec-cart-step--email.ec-cart-step--current .ec-cart__email {border-radius:17px 17px 0 0!important}\n    .ec-store .ec-cart .ec-cart-step--email.ec-cart-step--current .ec-cart__email + .ec-cart__checkout {border-radius:0 0 17px 17px!important}\n   }\n   @media(prefers-reduced-transparency:reduce) {\n    .ec-store .ec-cart {--c68-glass:#17161c;--c68-edge:#393740;--c68-image:#202026}\n   }\n  }\n }\n}\n";
  css.textContent="/* Only mount in the Wix mobile Ecwid storefront frame. */\n@layer magmaMobileGlass {\n  @media screen and (forced-colors:none) {\n    :root {\n      --mh-store-panel:\n        linear-gradient(148deg,rgba(255,255,255,.068),transparent 42%),\n        radial-gradient(ellipse at 95% 0,rgba(255,38,88,.057),transparent 58%),\n        linear-gradient(166deg,rgba(26,25,32,.92),rgba(15,15,20,.96));\n      --mh-store-edge:rgba(240,237,255,.155);\n      --mh-store-gleam:inset 0 1px 0 rgba(255,255,255,.065),0 4px 12px rgba(0,0,0,.13);\n    }\n    .ec-store .grid-category .grid-category__wrap-inner,\n    .ec-store .grid-product .grid-product__wrap-inner,\n    .ec-store .grid__description .magma-category-v81,\n    .ec-store.ec-store__product-page :is(.product-details__sidebar,.product-details__description .magma-layout-v81,.magma-stage351-trail,.magma-stage35-reviews),\n    .ec-store[data-magma-account63] :is([data-magma-account63-left],[data-magma-account63-right],[data-magma-account63-order]),\n    .ec-store [data-magma-favorites61-empty],\n    .ec-store .ec-footer[data-magma-favorites61-nav],\n    .ec-store .ec-cart.ec-cart--empty,\n    .ec-store .ec-cart :is(.ec-cart__products,[data-magma-cart17-step-group],[data-magma-cart16-step-group],[data-magma-mobile-order-v20]),\n    .ec-store .ec-cart .ec-cart-step--current > .ec-cart-step__wrap,\n    .ec-store .ec-cart .ec-cart-step--done:not(.ec-cart-step--current) > .ec-cart-step__wrap > .ec-cart-step__block {\n      background:var(--mh-store-panel) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    .ec-store :is(.grid-category__wrap-inner,.grid-product__wrap-inner):not(:focus-within,:active,:hover),\n    .ec-store :is(.magma-stage351-trail,.magma-stage35-reviews,[data-magma-account63-left],[data-magma-account63-right],.ec-cart--empty) {\n      box-shadow:var(--mh-store-gleam) !important;\n    }\n    .ec-store :is(.grid-category__wrap-inner,.grid-product__wrap-inner):is(:active,:focus-within) {\n      border-color:#e73860 !important;\n    }\n    .ec-store .grid-product .grid-product__image,\n    .ec-store .grid-category .grid-category__image,\n    .ec-store[data-magma-favorites61] .grid-product .grid-product__image {\n      background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.085),rgba(255,255,255,.015) 75%) !important;\n      border-color:rgba(255,255,255,.095) !important;\n    }\n    .ec-store .ec-cart .ec-cart-summary {\n      background:linear-gradient(165deg,#19181f,#101015) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    .ec-store .ec-cart .ec-cart-summary :is(td,th) {\n      background-color:transparent !important;\n    }\n    .ec-store .magma-mobile31b-filter:not(:active,:focus-visible,:disabled),\n    .ec-filters.ec-filters--popup.ec-filters--opened .ec-filters__top {\n      background:var(--mh-store-panel) !important;\n      border-color:var(--mh-store-edge) !important;\n    }\n    @media (prefers-reduced-transparency:reduce) {\n      :root { --mh-store-panel:#17161c; --mh-store-edge:#393740; --mh-store-gleam:none }\n    }\n  }\n}\n";
+ css.textContent+=polish68;
  (document.head||document.documentElement).append(css);
 })();
 
@@ -9183,3 +9229,82 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  window.Ecwid?.OnAPILoaded?.add?.(read);
  read();
 })();
+
+// MAGMA • native filter styling, Wix mobile storefront only
+;(()=>{
+ 'use strict';
+ const url=new URL(location.href),params=url.searchParams;
+ if(parent!==top||parent===window||url.origin!=='https://wix.ecwid.com'||
+    !/^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(url.pathname)||params.get('compId')!=='TPASection_mhdutxbi'||
+    params.get('deviceType')!=='mobile'||params.get('viewMode')!=='site'||document.getElementById('mh-filter-glass-68'))return;
+ const css=document.createElement('style');css.id='mh-filter-glass-68';
+ css.textContent="/* Wix phone storefront only. Ecwid controls navigation, scrolling and all range geometry. */\n@layer mhWidePhone {\n @media screen and (max-width:1100px) and (forced-colors:none) {\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) {\n   --mf68-panel:radial-gradient(ellipse 90% 280px at 94% 0,#90133129,transparent 75%),linear-gradient(155deg,#242329f5,#111116fa 65%);\n   --mf68-edge:#ffffff25;\n   --mf68-hot:#ff2857;\n   --mf68-glint:inset 0 1px #ffffff12,inset 0 0 0 1px #ffffff16;\n  }\n  .ec-filters.ec-filters--opened:is(.ec-filters--popup,.ec-filters--inline) > .ec-filters__wrap,\n  .ec-filters.ec-filters--popup .ec-filter__body .ec-openable-block--opened .ec-openable-block__wrap {\n   background:var(--mf68-panel)!important;\n   border-color:var(--mf68-edge)!important;\n   border-radius:18px!important;\n   box-shadow:var(--mf68-glint)!important\n  }\n  .ec-filters.ec-filters--popup .ec-filters__wrap-inner,\n  .ec-filters.ec-filters--popup .ec-openable-block--opened .ec-openable-block__wrap-inner {\n   background:transparent!important\n  }\n  .ec-filters.ec-filters--popup.ec-filters--opened .ec-filters__top,\n  .ec-filters.ec-filters--popup :is(.filters-sticky-bar,.filter-section-sticky-bar) {\n   background:linear-gradient(170deg,#242329,#17161cf7)!important;\n   border-color:var(--mf68-edge)!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) :is(.ec-filter__top,.ec-filter__head,.ec-filter) {\n   border-color:#ffffff19!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) :is(.ec-filters__title,.ec-filter__title) {\n   color:#fcfafb!important;font-family:Sora,Arial,sans-serif!important;letter-spacing:-.022em!important\n  }\n  .ec-filters.ec-filters--popup .ec-filter__head .form-control__select-text {\n   font-size:14px!important;font-weight:600!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) :is(.ec-filter__control-inner,.ec-filters__clear-link,.ec-filters__clear-all-link,.ec-filter__arrow,.form-control__ico-btn) {\n   color:#ff6385!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .ec-form-choice-group__item:has(input[type=checkbox]) {\n   box-sizing:border-box!important;min-height:44px!important;border-radius:10px!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .ec-form-choice-group__item:has(input[type=checkbox]:checked) {\n   background:linear-gradient(100deg,#ff285721,#ff28570c)!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .form-control__inline-label {\n   font:500 14px/1.4 Sora,Arial,sans-serif!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .ec-filter__items-count {\n   color:#c6c2ce!important;font-variant-numeric:tabular-nums\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .form-control__checkbox-view {\n   border-color:#9997a6!important;border-radius:6px!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) input:checked + .form-control__checkbox-view {\n   background-color:var(--mf68-hot)!important;border-color:var(--mf68-hot)!important\n  }\n  .ec-filters.ec-filters--popup :is(.ec-filter__price-from,.ec-filter__price-to,.ec-filters__search-block) .form-control,\n  .ec-filters.ec-filters--inline .ec-filter__price-wrap > :is(.ec-filter__price-from,.ec-filter__price-to) {\n   background:linear-gradient(#111116cf,#09090eab)!important;border-color:#ffffff42!important;\n   border-radius:12px!important;box-shadow:inset 0 1px #ffffff07!important\n  }\n  .ec-filters.ec-filters--popup :is(.ec-filter__price-from,.ec-filter__price-to,.ec-filters__search-block) .form-control:focus-within,\n  .ec-filters.ec-filters--inline .ec-filter__price-wrap > :is(.ec-filter__price-from,.ec-filter__price-to):focus-within {\n   border-color:var(--mf68-hot)!important;box-shadow:0 0 0 2px #ff285725!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) :is(.ec-filter__price-from,.ec-filter__price-to,.ec-filters__search-block) input {\n   font-size:16px!important;font-variant-numeric:tabular-nums;caret-color:#ff547b!important;\n   box-sizing:border-box!important;border-radius:12px!important\n  }\n  .ec-filters.ec-filters--popup :is(.ec-filter__price-from,.ec-filter__price-to,.ec-filters__search-block) input {\n   min-height:46px!important\n  }\n  /* Existing inline price fields carry a separate currency symbol and upper caption. */\n  .ec-store__category-page .ec-filters.ec-filters--inline.ec-filters--left .ec-filter--price .ec-filter__price-wrap input.form-control__text {\n   height:46px!important;padding-block:18px 0!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .ec-range__track-line {\n   background:#53515e!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .ec-range__slider {\n   background:var(--mf68-hot)!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) .ec-range__runner {\n   border-radius:50%!important;background:#1b141d!important;border-color:var(--mf68-hot)!important;\n   box-shadow:inset 0 0 0 2px var(--mf68-hot),0 0 0 4px #ff28571c!important\n  }\n  .ec-filters.ec-filters--popup :is(.filters-sticky-bar,.filter-section-sticky-bar,.filters-button-container,.filter-section-button-container) .form-control__button:not(:disabled,[aria-disabled=true]),\n  .ec-filters.ec-filters--inline .ec-filter--price .form-control__button:not(:disabled,[aria-disabled=true]) {\n   background:linear-gradient(165deg,#ed1648,#bc0b36)!important;\n   color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #ff486c!important;\n   border-radius:13px!important;box-shadow:inset 0 1px #ffffff24,0 5px 14px #be0d331f!important\n  }\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) :is(a,button,.ec-range__runner,[role=button]):focus-visible,\n  .ec-filters:is(.ec-filters--popup,.ec-filters--inline) input:focus-visible + .form-control__checkbox-view {\n   outline:2px solid #ff7292!important;outline-offset:2px!important\n  }\n  @media (prefers-reduced-transparency:reduce) {\n   .ec-filters:is(.ec-filters--popup,.ec-filters--inline) {--mf68-panel:#17161c;--mf68-glint:none}\n  }\n }\n}\n";
+ (document.head||document.documentElement).append(css);
+})();
+
+
+// Keep all ordering and validation in the visible Ecwid app. Mobile parent only.
+;(()=>{
+ 'use strict';
+ const url=new URL(location.href),p=url.searchParams,shop='https://www.magmahookah.com';
+ if(parent!==top||parent===window||url.origin!=='https://wix.ecwid.com'||!/^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(url.pathname)||
+    p.get('deviceType')!=='mobile'||p.get('compId')!=='TPASection_mhdutxbi'||p.get('viewMode')!=='site'||window.__mhFrame68)return;
+ window.__mhFrame68=true;
+ const shown=e=>e&&e.isConnected&&e.getClientRects().length&&e.offsetHeight>0&&e.offsetWidth>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('[inert],[hidden],[aria-hidden=true]');
+ const send=m=>parent.postMessage({type:'mh68:offer',...m},shop);
+ let prior,raf=0,stamp=-Infinity,observed=null,active=null;
+ const resize=window.ResizeObserver?new ResizeObserver(schedule):null;
+ function current(){
+   const root=document.querySelector('.ec-store.ec-store__product-page');
+   if(!root||document.hidden||!shown(root)||root.matches('.ec-store__checkout-page,.ec-store__cart-page')||
+       document.querySelector('.pswp--open,.ecwid-pswp--open,dialog[open]')||
+       [...document.querySelectorAll('[aria-modal=true],.ecwid-popup,.ecwid-overlay')].some(shown))return;
+   const id=root.className.match(/(?:^|\s)ec-store__product-page--(\d+)(?:\s|$)/)?.[1];
+   const panel=root.querySelector('.product-details__sidebar');
+   if(!id||!shown(panel))return;
+   const btns=[...panel.querySelectorAll('.details-product-purchase__add-to-bag > button.form-control__button')].filter(shown);
+   if(btns.length!==1)return;
+   const btn=btns[0];
+   if(!/^add to (cart|bag)$/i.test(btn.innerText.trim().replace(/\s+/g,' '))||btn.matches(':disabled,[aria-disabled=true],[aria-busy=true]'))return;
+   const choice=[...panel.querySelectorAll('.product-details__product-options,.details-product-option,.product-details-module.product-details__options,select:not(.details-product-purchase__qty select),input:not([type=hidden]),textarea')].filter(shown).find(el=>!el.closest('.details-product-purchase__qty,.details-product-purchase__quantity,.product-details__product-like,.qty-picker'));
+   const r=btn.getBoundingClientRect(),y=el=>Math.round(el.getBoundingClientRect().top+scrollY);
+   const price=panel.querySelector('.details-product-price__value,.product-details__product-price [itemprop=price],.product-details__product-price .ec-price-item');
+   const total=shown(price)&&price.innerText.match(/^\s*\$[\d,]+\.\d\d\s*$/)?price.innerText.trim():'';
+   return {btn,offer:{id,top:y(btn),height:Math.ceil(r.height),choice:!!choice,loc:y(choice||btn),price:total}};
+ }
+ function publish(force=false){
+   raf=0;const found=current();
+   if(observed!==found?.btn){
+     resize?.disconnect();observed=found?.btn;
+     if(observed){resize?.observe(observed);resize?.observe(document.body)}
+   }
+   active=found;
+   const data=found?.offer||{id:''},sig=JSON.stringify(data);
+   if(force||prior!==sig){prior=sig;send(data)}
+ }
+ function schedule(){if(!raf)raf=requestAnimationFrame(()=>publish())}
+ addEventListener('message',e=>{
+   if(e.source!==parent||e.origin!==shop)return;
+   if(e.data?.type==='mh68:check')return publish(true);
+   if(e.data?.type!=='mh68:add'||!active||performance.now()-stamp<900)return;
+   const {id,seq}=e.data;
+   if(!Number.isSafeInteger(seq)||id!==active.offer.id)return;
+   const now=current();
+   if(!now||now.btn!==active.btn||now.offer.id!==id||now.offer.choice||now.offer.price!==active.offer.price){publish(true);return}
+   stamp=performance.now();
+   parent.postMessage({type:'mh68:ack',id,seq},shop);
+   now.btn.click();schedule();
+ });
+ function start(){
+   if(!document.body)return;
+   new MutationObserver(records=>{
+    if(active||document.querySelector('.ec-store__product-page')||records.some(r=>r.target?.closest?.('.ec-store__product-page')||
+       [...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.ec-store__product-page')||n.querySelector('.ec-store__product-page')))))schedule()
+   }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-hidden','disabled','aria-disabled','aria-modal','class']});
+   addEventListener('pageshow',schedule);addEventListener('resize',schedule);document.addEventListener('visibilitychange',schedule);
+   document.addEventListener('change',schedule);document.addEventListener('load',schedule,true);
+   window.Ecwid?.OnPageLoaded?.add?.(schedule);schedule();
+ }
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+})();
+
