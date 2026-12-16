@@ -3333,7 +3333,10 @@ function productLink(candidate,id){
    const active=chips(panels);
    if(filter&&wixPhone){
      const inline=store.querySelector('.ec-filters--inline');
-     if(inline && innerWidth>470)filter.setAttribute('aria-expanded',String(inline.classList.contains('ec-filters--opened')));
+     if(inline && innerWidth>470){
+       const expanded=String(inline.classList.contains('ec-filters--opened'));
+       if(filter.getAttribute('aria-expanded')!==expanded)filter.setAttribute('aria-expanded',expanded);
+     }
      else filter.removeAttribute('aria-expanded');
    }
    if(filter){const label='Filter ('+activeFilterCount(store,panels)+')';const span=filter.querySelector('span');if(span.textContent!==label)span.textContent=label;}
