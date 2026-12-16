@@ -38,6 +38,13 @@
  window.ec.storefront.checkout_show_address_line_2=true;
  window.ec.order=window.ec.order||{};
  window.ec.order.extraFields=window.ec.order.extraFields||{};
+ // The native street remains the shipping address. Include the unit as
+ // its own non-customer-facing shipping detail for the order manager.
+ window.ec.order.extraFields.magma_delivery_unit={
+  title:'Delivery Unit / Room',type:'text',required:false,
+  checkoutDisplaySection:'shipping_address',orderDetailsDisplaySection:'shipping_info',
+  showInNotifications:false,showInInvoice:false
+ };
  window.ec.order.extraFields.magma_address_unit_confirmation={
   title:'Apt / Suite / Unit Confirmation',
   type:'checkbox',required:false,checkoutDisplaySection:'shipping_address',
@@ -6982,7 +6989,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
-/* MAGMA checkout V1.9.6 — native shipping selection, refined checkbox, payment simplification.
+/* MAGMA checkout V1.9.7 — submit delivery casing, preserve native unit on edit and verify shipping.
  * Shipping selection and Continue remain entirely native. Preserve price sorting.
  * Simplify payment presentation only when the sole native card method is checked.
  */
@@ -7084,6 +7091,201 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   return true;
  }
  const checkboxSelector='input[type="checkbox"]';
+ // Ecwid uses a native second line and a separate checkbox for "no unit".
+ // Keep the native inputs authoritative. Never rewrite a cart or billing address.
+ const addressStep='.ec-cart-step--address.ec-cart-step--current';
+ const doneStep='.ec-cart-step--address.ec-cart-step--done:not(.ec-cart-step--current)';
+ const unitCopy='.ec-form__cell--magma_delivery_unit';
+ const invalidUnit=/(?:^|[,\n]\s*)(?:(?:apt|apartment|unit|suite|ste|room|rm)\.?\s*)?#?\s*(?:unidentified|undefined|null|\[object object\])\s*[.,]?\s*$/i;
+ const addressText='input[type="text"],input:not([type])';
+ const valueSetter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+ const comparable=s=>s.normalize('NFC').replace(/\s+/g,'').toLowerCase();
+ const edited=new WeakSet();
+ let submitted=null;
+ function deliveryField(input){
+  if(!input?.matches?.(addressText)||input.disabled||input.readOnly||!visible(input)||
+     input.closest(unitCopy+',.ec-form__cell--autofill-hidden')||/\bbilling\b/i.test(input.autocomplete))return '';
+  const token=(input.autocomplete||'').trim().split(/\s+/).pop().replace(/^(?:on|off)$/i,'')||input.name;
+  if(/^(?:name|given-name|family-name|additional-name|first[-_]?name|last[-_]?name|full[-_]?name)$/i.test(token))return 'name';
+  if(/^(?:address-line1|street-address|street|address1)$/i.test(token))return 'street';
+  if(/^(?:address-line2|street2|address2)$/i.test(token))return 'unit';
+  if(/^(?:address-level2|city)$/i.test(token))return 'city';
+  return '';
+ }
+ function deliveryFields(step){
+  const fields={};
+  for(const input of step.querySelectorAll(addressText)){
+   const key=deliveryField(input);
+   if(key)(fields[key]||(fields[key]=[])).push(input);
+  }
+  return fields;
+ }
+ // Preserve mixed-case spellings, directional abbreviations, ordinals and IDs.
+ function formatDelivery(value,kind){
+  if(kind==='unit')return value.trim();
+  return value.trim().replace(/[\p{L}\p{M}\d]+/gu,(word,at,text)=>{
+   if(/\d/.test(word))return word.replace(/^(\d+)(st|nd|rd|th)$/i,(_,n,end)=>n+end.toLowerCase());
+   if(kind==='street'&&/^(?:N[EW]|S[EW]|PO|US|USA|RR|PMB|APO|FPO|DPO|LLC|USAFA)$/i.test(word))return word.toUpperCase();
+   if(kind==='name'&&/^(?:II|III|IV|VI|VII|VIII)$/i.test(word))return word.toUpperCase();
+   if(kind==='street'&&/^(?:c|o)$/i.test(word)&&(text[at-1]==='/'||text[at+1]==='/'))return word;
+   const first=word[0].toUpperCase();
+   if(first.length!==1)return word;
+   if(word!==word.toLowerCase()&&word!==word.toUpperCase())return first+word.slice(1);
+   const titled=first+word.slice(1).toLowerCase();
+   return kind==='name'?titled.replace(/^Mc(\p{L})(?=\p{L})/u,(_,c)=>'Mc'+c.toUpperCase()):titled;
+  });
+ }
+ function writeField(input,value,notify=false){
+  if(!input?.isConnected||input.disabled||input.readOnly)return;
+  if(input.value!==value)valueSetter.call(input,value);
+  else if(!notify)return;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  if(input.isConnected)input.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ function problem(input,message){
+  showError(input,message);
+  input.scrollIntoView({block:'center'});input.focus({preventScroll:true});
+  return false;
+ }
+ function syncCopy(step,value){
+  // A second, labeled record under shipping info also covers apps which
+  // flatten street lines. No value for a blank, invalid or removed unit.
+  const copy=step?.querySelector(unitCopy+' input:is([type="text"],:not([type]))');
+  if(copy)writeField(copy,invalidUnit.test(value)?'':value.trim());
+ }
+ function prepareDelivery(step,check){
+  const fields=deliveryFields(step),unit=fields.unit?.[0],street=fields.street?.[0];
+  if(!street){
+   const state=unitStates.get(step.closest('.ec-cart'));
+   return !state||!step.contains(state.apt)||!check||validateAddress(step.closest('.ec-cart'),state);
+  }
+  const cart=step.closest('.ec-cart');
+  const state=unitStates.get(cart);
+  const apt=unit||(state&&step.contains(state.apt)&&visible(state.apt)?state.apt:null);
+  const number=apt?.value.trim()||'';
+  if(check){
+   const message='Please enter the correct apartment, suite, or room number, or clear the field if you have none.';
+   if(apt&&invalidUnit.test(number))return problem(apt,message);
+   if(invalidUnit.test(street.value.trim())||/(?:unidentified|undefined|\[object object\])\s*$/i.test(street.value))return problem(street,'Please correct the street address and remove the unknown unit.');
+   if(apt){
+    const box=state?.apt===apt?state.checkbox:step.querySelector('.ec-form__cell--magma_address_unit_confirmation input[type="checkbox"]');
+    if(number&&box?.checked&&!box.disabled)box.click();
+    if(state?.apt===apt&&state.checkbox.isConnected){
+     if(!validateAddress(cart,state))return false;
+    }else if(!number&&box&&!box.checked){
+     return problem(apt,'Enter the apartment, suite, or room number or confirm that you have none.');
+    }
+    if(!number)clearError(apt);
+   }
+  }
+  for(const [kind,inputs] of Object.entries(fields)){
+   for(const input of inputs)writeField(input,formatDelivery(input.value,kind),check&&kind==='unit'&&!!number);
+  }
+  syncCopy(step,number);
+  if(check){
+   if(apt&&number&&(!apt.isConnected||apt.value.trim()!==number)){
+    if(apt.isConnected)problem(apt,'The apartment, suite, or room number changed. Please check it and continue.');
+    return false;
+   }
+   edited.delete(street);if(apt)edited.delete(apt);
+   submitted=number?{street:street.value.trim(),unit:number}:null;
+  }
+  return true;
+ }
+ // On "Change address" Ecwid can re-open a newline-separated street as a
+ // single input with the newline stripped. Split only an exact known pair.
+ function restoreDelivery(step){
+  if(!submitted?.completed)return;
+  const fields=deliveryFields(step),street=fields.street?.[0],apt=fields.unit?.[0];
+  if(!street||!apt||!street.value.trim())return;
+  const saved=submitted;
+  submitted=null;
+  if(edited.has(street)||edited.has(apt)||apt.value.trim())return;
+  const first=street.value.trim();
+  const combined=comparable(first);
+  if(combined!==comparable(saved.street+saved.unit)&&combined!==comparable(saved.street+','+saved.unit))return;
+  writeField(street,saved.street);
+  writeField(apt,saved.unit);
+  syncCopy(step,saved.unit);
+ }
+ const warningSelector='[data-magma-unit-warning]';
+ const malformed=/(?:^|[,\n])\s*(?:(?:apt|apartment|unit|suite|ste|room|rm)\.?\s*)?#?\s*(?:unidentified|undefined|null|\[object object\])\s*(?:,|\n|$)/i;
+ const alertText='We couldn’t verify the apartment, suite, or room number. Please edit Delivery Details and check your address before continuing.';
+ function unitMismatch(raw,saved){
+  if(malformed.test(raw))return true;
+  if(!saved)return false;
+  const street=comparable(saved.street),text=comparable(raw);
+  // Test a separate unit as a whole, so 7B cannot match 7B2 or 7C.
+  const [first,...rest]=raw.split(/\r?\n/);
+  if(rest.length&&street===comparable(first)){
+   const key=s=>comparable(s.replace(/^(?:(?:apt|apartment|unit|suite|ste|room|rm)\.?\s+)?#?\s*/i,''));
+   const expected=key(saved.unit),actual=key(rest.join(' '));
+   return actual!==expected&&!actual.startsWith(expected+',');
+  }
+  if(!street||!text.startsWith(street))return false;
+  const tail=text.slice(street.length);
+  // Only treat the unit as missing when the street ends here or resumes
+  // with a locality. Do not reject alternate address formatting.
+  const unit=comparable(saved.unit);
+  return !tail.startsWith(unit)&&!tail.startsWith(','+unit)&&(!tail||tail.startsWith(','));
+ }
+ function verifyDelivery(cart){
+  const done=cart.querySelector(doneStep);
+  const step=cart.querySelector('.ec-cart-step--delivery.ec-cart-step--current,.ec-cart-step--payment.ec-cart-step--current');
+  if(!done||!step)return false;
+  const lines=[...done.querySelectorAll('.ec-cart-step__text')].map(n=>n.textContent.trim()).filter(Boolean);
+  const saved=submitted;
+  if(saved){
+   saved.completed=true;
+   if(saved.checked!==step){
+    saved.checked=step;saved.rejected=false;
+    // Read the submitted street only. Never prefill or replace cart data.
+    const current=()=>submitted===saved&&saved.checked===step&&step.isConnected;
+    function readStreet(retry){
+     if(!current())return;
+     try{window.Ecwid?.Cart?.get?.(data=>{
+      if(!current())return;
+      const raw=data?.shippingPerson?.street;
+      if(typeof raw!=='string'||!raw.trim())return;
+      saved.rejected=unitMismatch(raw.trim(),saved);schedule();
+      // A newly mounted shipping step can briefly see the previous quote.
+      if(saved.rejected&&retry)setTimeout(()=>readStreet(false),350);
+     });}catch(_){}
+    }
+    readStreet(true);
+   }
+  }
+  const issue=lines.some(t=>unitMismatch(t,saved))||!!saved?.rejected;
+  let warning=done.querySelector(warningSelector);
+  if(!issue){warning?.remove();return false;}
+  if(!warning){
+   warning=document.createElement('p');warning.setAttribute('data-magma-unit-warning','');
+   warning.setAttribute(q+'error','');warning.setAttribute('role','alert');warning.tabIndex=-1;
+   warning.textContent=alertText;
+   (done.querySelector('.ec-cart-step__section')||done).appendChild(warning);
+  }
+  return true;
+ }
+ function onDeliveryAction(event){
+  const target=event.target;
+  if(event.type==='keydown'&&event.key!=='Enter')return;
+  const cart=target.closest?.(scope);
+  if(!cart)return;
+  const action=target.closest('button,a,[role="button"],input[type="submit"]');
+  const click=event.type==='click';
+  const key=event.type==='keydown';
+  if(key&&(event.isComposing||!target.matches(addressText)||target.getAttribute('aria-expanded')==='true'))return;
+  if(click&&(!action||!/^continue(?: to payment(?: details)?)?$|^go to payment$/i.test(clean(action)||action.value||'')))return;
+  const step=target.closest(addressStep);
+  if(step){
+   if(prepareDelivery(step,!key))return;
+  }else{
+   if(key||!target.closest('.ec-cart-step--delivery.ec-cart-step--current,.ec-cart-step--payment.ec-cart-step--current')||!verifyDelivery(cart))return;
+   const warning=cart.querySelector(warningSelector);
+   warning?.scrollIntoView({block:'center'});warning?.focus({preventScroll:true});
+  }
+  event.preventDefault();event.stopImmediatePropagation();
+ }
 
  const visualRadio='.form-control__radio-view,.form-control__radio-icon,[class*="radio__view"],[class*="radio__icon"],[class*="radio-indicator"],[class*="radio__indicator"]';
  const labelFor=(input,unit)=>Array.from(input.labels||[]).find(e=>unit.contains(e))||input.closest('label');
@@ -7110,6 +7312,10 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   function prop(e,k,v,priority=''){if(!nextStyles.has(e))nextStyles.set(e,new Map());nextStyles.get(e).set(k,v);if(!styles.has(e))styles.set(e,new Map());if(!styles.get(e).has(k))styles.get(e).set(k,[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)]);if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!==priority)e.style.setProperty(k,v,priority);}
   for(const cart of document.querySelectorAll(scope)){
    if(!visible(cart))continue;
+   const delivery=cart.querySelector(addressStep);
+   if(delivery)restoreDelivery(delivery);
+   else if(cart.querySelector(doneStep))verifyDelivery(cart);
+   else if(cart.querySelector('.ec-cart-step--email.ec-cart-step--current'))submitted=null;
    // Native payment labels include hidden order-summary text. Identify the
    // sole card method by its native group/name and visible title instead.
    // Keep the selected input in place; only conceal its redundant selector UI.
@@ -7150,11 +7356,12 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     const prev=step.previousElementSibling;
     if(prev&&prev.matches('.ec-cart-step')&&!prev.querySelector('input:not([type="hidden"]),textarea,select,iframe')&&/change (?:email|address)/i.test(clean(prev)))mark(prev,'stage-previous');
    }
-   // Identify the apartment field independently of the extra-field renderer.
+   // Only the actual delivery address owns the unit confirmation.
+   // Billing fields and the hidden autofill helpers can share the same names.
    const hint='Apartment, Suite, Unit #';
    const aptRx=/^(?:apartment|apt\b|suite\b|unit\b|building\b|address line 2)/i;
-   const apt=Array.from(cart.querySelectorAll('input[type="text"],input:not([type])')).find(e=>{
-    if(!visible(e))return false;
+   const apt=delivery&&Array.from(delivery.querySelectorAll(addressText)).find(e=>{
+    if(!visible(e)||e.disabled||e.readOnly||e.closest(unitCopy)||/\bbilling\b/i.test(e.autocomplete))return false;
     const cell=e.closest('.ec-form__cell,.form-control')||e.parentElement;
     return /address-line2/i.test(e.autocomplete||'')||/^(?:address.?line.?2|street2|address2)$/i.test(e.name||'')||aptRx.test(e.getAttribute('placeholder')||'')||e.hasAttribute('data-magma-cs14-line-two')||Array.from(cell?.querySelectorAll('label,.form-control__placeholder,.form-control__label')||[]).some(l=>aptRx.test(clean(l)));
    });
@@ -7176,7 +7383,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
     if(nativeLabels.length){if(apt.getAttribute('placeholder'))apt.setAttribute('placeholder','');}
     else if(apt.getAttribute('placeholder')!==hint)apt.setAttribute('placeholder',hint);
    }
-   const unitHeading=Array.from(cart.querySelectorAll('div,span,p,label,legend,h2,h3,h4,h5,h6')).find(e=>unitTitle.test(clean(e))&&!Array.from(e.children).some(c=>unitTitle.test(clean(c)))&&!e.closest('.ec-cart-item'));
+   const unitHeading=delivery&&Array.from(delivery.querySelectorAll('div,span,p,label,legend,h2,h3,h4,h5,h6')).find(e=>unitTitle.test(clean(e))&&!Array.from(e.children).some(c=>unitTitle.test(clean(c)))&&!e.closest('.ec-cart-item'));
    if(unitHeading){
     let unit=null,checkbox=null;
     for(let e=unitHeading.parentElement,n=0;e&&e!==cart&&n<10;e=e.parentElement,n++){
@@ -7384,6 +7591,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   for(const [e,old] of styles)for(const [k,[v,p]] of old)if(!nextStyles.get(e)?.has(k)){if(v)e.style.setProperty(k,v,p);else e.style.removeProperty(k);old.delete(k);}
   for(const [e,old] of styles)if(!old.size)styles.delete(e);
   for(const [e,as] of marks)for(const a of as)if(!next.get(e)?.has(a))e.removeAttribute(a);
+  if(submitted&&!document.querySelector(scope)&&document.querySelector('.ec-store:not(.ec-store__checkout-page) .ec-cart,.ec-store__product-page,.ec-store__category-page'))submitted=null;
   // A native remount can copy presentation attributes. Do not treat copied
   // markers as proof or let the desktop prepaint rule conceal an unproven node.
   if(paymentDesktop.matches)for(const e of document.querySelectorAll(scope+' :is(['+q+'single-payment-hidden],['+q+'payment-method-hidden])'))for(const k of ['single-payment-hidden','payment-method-hidden'])if(e.hasAttribute(q+k)&&!next.get(e)?.has(q+k))e.removeAttribute(q+k);
@@ -7403,7 +7611,8 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    const compact='box-sizing:border-box!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;'+flat;
    const checked=[pay+':has(input[type="radio"]:checked)',pay+'[aria-checked="true"]',pay+':has([role="radio"][aria-checked="true"])'];
    style.textContent=
-    rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:12px 13px!important;margin:0 0 10px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;box-shadow:none!important;outline:0!important;')
+    base+unitCopy+'{display:none!important;}'
+    +rule('unit','box-sizing:border-box!important;width:100%!important;min-width:0!important;padding:12px 13px!important;margin:0 0 10px!important;border:1px solid #403943!important;border-radius:9px!important;background:#17161b!important;font:400 12px/1.5 Sora,Arial,sans-serif!important;box-shadow:none!important;outline:0!important;')
     +rule('unit-heading','font:600 13px/1.4 Sora,Arial,sans-serif!important;color:#f6f4f1!important;margin:0 0 8px!important;')
     +rule('error','display:block!important;font:400 12px/1.45 Sora,Arial,sans-serif!important;color:#ff8aa4!important;margin:5px 0 8px!important;padding:0!important;text-transform:none!important;white-space:normal!important;overflow-wrap:anywhere!important;')
     +rule('invalid','border-color:#ff1044!important;')
@@ -7500,10 +7709,19 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   new MutationObserver(records=>{
    if(records.some(r=>!['disabled','aria-disabled','aria-busy'].includes(r.attributeName)||(paymentDesktop.matches&&r.target.closest?.('.ec-cart-step--payment.ec-cart-step--current'))))schedule();
   }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','aria-checked','disabled','aria-disabled','aria-busy','data-magma-ship-theme-row','data-magma-pay-theme-option','data-magma-pay-theme-heading','data-magma-cs14-line-two','data-magma-pay-theme-delivery','data-magma-ship-theme-address']});
-  // Preserve native validation; augment its messages and the active
-  // address step only. Never intercept carrier or payment selection.
+  // Send the actual values to Ecwid. Leave every consent, billing, email,
+  // phone, postal code, shipping method and payment control alone.
+  document.addEventListener('blur',event=>{
+   const input=event.target;
+   if(!input.closest?.(scope+' '+addressStep))return;
+   const kind=deliveryField(input);
+   if(!kind)return;
+   writeField(input,formatDelivery(input.value,kind));
+   if(kind==='unit')syncCopy(input.closest(addressStep),input.value);
+  },true);
   function onEdit(event){
    const input=event.target;
+   if(event.isTrusted&&input.matches?.(addressText)&&input.closest(scope+' '+addressStep))edited.add(input);
    for(const state of unitStates.values()){
     if(input===state.checkbox&&input.checked)clearError(input);
     if(input===state.apt&&input.value.trim())clearError(state.checkbox);
@@ -7522,22 +7740,11 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    const msg=fieldError(input,null);if(msg)showError(input,msg);
    // Do not prevent native validation messages or focus behavior.
   },true);
-  document.addEventListener('click',event=>{
-   if(!event.isTrusted)return;
-   const target=event.target?.closest?.('button,a,[role="button"]');
-   if(!target||!/^continue$/i.test(clean(target)))return;
-   for(const [cart,state] of unitStates){
-    if(!cart.contains(target)||!state.apt.isConnected||!visible(state.apt))continue;
-    const step=state.apt.closest('.ec-cart-step:not(.ec-cart-step--empty)');
-    if(step&&!step.contains(target))continue;
-    if(!validateAddress(cart,state)){event.preventDefault();event.stopImmediatePropagation();return;}
-   }
-  },true);
-  // Native form submission is intentionally not intercepted.
+  for(const type of ['click','submit','keydown'])document.addEventListener(type,onDeliveryAction,true);
   if(paymentDesktop.addEventListener)paymentDesktop.addEventListener('change',schedule);else paymentDesktop.addListener(schedule);
   window.addEventListener('pageshow',schedule);window.addEventListener('resize',schedule);schedule();
  }
- window[key]={version:'1.9.6',diagnostics:()=>({...report})};
+ window[key]={version:'1.9.7',diagnostics:()=>({...report})};
  if(document.body&&document.head)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 
