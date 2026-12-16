@@ -8514,13 +8514,69 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     const css=document.createElement('style');css.id='mh49-opt-in';
     css.textContent='.ec-cart__agreement .form-control:has(#form-control__checkbox-accept-marketing:not([required]):not([aria-required=true])) .form-control__inline-label::after{content:" (optional)";font-weight:400;white-space:nowrap;color:#c8c5cc}';
     css.textContent+='html#ecwid_html body#ecwid_body .ec-store .ec-cart-step--email.ec-cart-step--current .ec-cart__email[data-mh50-account-confirmed]:has(.ec-cart-email__text a.ec-link) .ec-cart-email__input:has(#ec-cart-email-input:valid:not([aria-invalid=true])):not(:focus-within){display:none!important}';
+    css.textContent+=`
+    #ecwid_body .ec-cart__email .mh-cart-address-choice{display:flex;align-items:center;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;margin:9px 0 0;font:400 13px/1.5 Sora,Arial,sans-serif;color:#c8c5cc}
+    #ecwid_body .ec-cart__email .mh-cart-address-choice button{border:0;background:none;color:#ff668c;cursor:pointer;font:600 13px/1.4 Sora,Arial,sans-serif;min-height:30px;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+    #ecwid_body .ec-cart__email .mh-cart-address-choice button:hover{color:#fff}
+    #ecwid_body .ec-cart__email .mh-cart-address-choice button:focus-visible{outline:2px solid #ff668c;outline-offset:3px}`;
     document.head.append(css);
   }
   // Some store themes force the editor open even while Ecwid shows its
   // signed-in confirmation. Require a matching valid account email and keep
   // the native Change email link in control. Invalid fields are never hidden.
   const compact='data-mh50-account-confirmed';
-  const undo=()=>document.querySelectorAll('['+compact+']').forEach(p=>p.removeAttribute(compact));
+  function clearChoice(){
+    document.querySelectorAll('.ec-cart__email .mh-cart-address-choice').forEach(p=>p.remove());
+  }
+  function undo(){
+    clearChoice();
+    document.querySelectorAll('['+compact+']').forEach(p=>p.removeAttribute(compact));
+  }
+  // Keep a previously entered cart address unless the shopper requests a switch.
+  // Read the current profile again when clicked, never put the address in markup.
+  function offerAccount(input,account){
+    const panel=input.closest('.ec-cart__email');
+    if(!panel?.querySelector('.ec-cart-email__text a.ec-link')||!input.offsetWidth||
+       !api?.Cart?.setCustomerEmail||!input.matches(':valid')||input.readOnly||input.disabled)return;
+    panel.removeAttribute(compact);
+    if(panel.querySelector('.mh-cart-address-choice'))return;
+    const row=document.createElement('div'),label=document.createElement('span'),use=document.createElement('button');
+    row.className='mh-cart-address-choice';label.setAttribute('role','status');
+    label.textContent='Your cart and account emails differ.';
+    use.type='button';use.textContent='Use account email';
+    row.append(label,use);panel.append(row);
+    let attempt=0;
+    use.addEventListener('click',()=>{
+      if(!row.isConnected||!input.isConnected||use.disabled||changed)return;
+      use.disabled=true;
+      const ticket=++attempt;
+      const fail=()=>{
+        if(!row.isConnected||ticket!==attempt)return;
+        attempt++;
+        use.disabled=false;label.textContent='Check the email above or enter it manually.';
+      };
+      const stop=setTimeout(fail,7000);
+      try{
+        api.Customer.get(c=>{
+          if(!row.isConnected||ticket!==attempt||!use.disabled||!input.isConnected||!input.closest(step)||changed||
+            Number(c?.id)!==account||!c?.email?.includes('@')){clearTimeout(stop);fail();return}
+          try{
+            api.Cart.setCustomerEmail(c.email,()=>{
+              clearTimeout(stop);
+              if(!row.isConnected||ticket!==attempt||!input.isConnected||changed||!use.disabled)return;
+              if(input.value!==c.email){
+                input.value=c.email;
+                input.dispatchEvent(new Event('input',{bubbles:true}));
+                input.dispatchEvent(new Event('change',{bubbles:true}));
+              }
+              row.remove();onRender();
+              panel.querySelector('.ec-cart-email__text a.ec-link')?.focus({preventScroll:true});
+            },()=>{clearTimeout(stop);fail()});
+          }catch(_){clearTimeout(stop);fail()}
+        });
+      }catch(_){clearTimeout(stop);fail()}
+    });
+  }
   function compactAccount(input){
     const panel=input.closest('.ec-cart__email'),link=panel?.querySelector('.ec-cart-email__text a.ec-link');
     if(!link||!link.offsetWidth||!/^change\s+email$/i.test(link.textContent.trim())||
@@ -8565,7 +8621,8 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
       if(ticket!==rev||!c||!(Number(c.id)>0)||typeof c.email!=='string'||!c.email.includes('@')||
         (owner&&Number(c.id)!==owner)||!input.isConnected||changed)return;
       if(input.value){
-        if(input.value.trim().toLowerCase()!==c.email.trim().toLowerCase()){undo();return}
+        if(input.value.trim().toLowerCase()!==c.email.trim().toLowerCase()){offerAccount(input,Number(c.id));return}
+        clearChoice();
         const panel=input.closest('.ec-cart__email');
         if(!panel)return;
         compactAccount(input);
@@ -8575,6 +8632,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         }
         return;
       }
+      clearChoice();
       if(!eligible(input)||!api?.Cart?.setCustomerEmail)return;
       sent.add(input);
       owner=Number(c.id);
