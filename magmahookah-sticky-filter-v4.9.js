@@ -204,8 +204,7 @@
       if (enabled !== true || ![top, header, height].every(Number.isFinite) ||
           header < 0 || header > 320 || height <= header + TOP + BOTTOM || height > 20000) return;
       const resized = !view || view.height !== height || view.header !== header;
-      const surface=e.data.surface===true;
-      view = {top, header, height, surface};
+      view = {top, header, height};
       if (!viewStyle) {
         viewStyle = document.createElement('style');
         viewStyle.id = 'mh28-filter-layout';
@@ -229,7 +228,6 @@
         if (!active || !active.filter.isConnected) refresh();
       }
       active?.followHeader(resized || e.data.handshake === true);
-      if(surface && active) active.confirmPaint();
     }
     window.addEventListener('message',receive);
     disconnectView = () => {
@@ -280,197 +278,11 @@
 
     // Keep the actual controls on a separate composited layer. A paused
     // animation can be positioned without a style mutation on every tick.
-    var motion = null, confirmFrame = 0;
-    function confirmPaint(){
-      if(!confirmFrame && mirrorUpdate)confirmFrame=requestAnimationFrame(()=>{
-        confirmFrame=0;
-        if(alive && view?.surface && mirrorUpdate)parent.postMessage({
-          type:'mh30:painted',mode:parent===window.top?'test':'feedback',top:view.top
-        },'https://www.magmahookah.com');
-      });
-    }
-    // Wix scrolls the outer document. Chrome can discard the whole tall,
-    // cross-origin store surface between compositor commits on a large fling.
-    // Cache the current *visible* catalogue controls while idle, never in the
-    // scroll handler. Only pixels go to the verified parent. No form values
-    // except the numeric catalogue price bounds. No copy is interactive.
-    let mirrorStop, mirrorUpdate;
-    function prepareSurface() {
-      if (mirrorStop || !view?.surface || !window.createImageBitmap || !window.ResizeObserver) return;
-      const wrap = filter.querySelector('.ec-filters__wrap');
-      if (!wrap || !wrap.querySelector('.ec-filters__wrap-inner')) return;
-      const origin = 'https://www.magmahookah.com', mode = parent===window.top?'test':'feedback';
-      let timer, generation = 0, hasSurface = false, stopped = false;
-      function clear(){
-        if (hasSurface) parent.postMessage({type:'mh30:clear',mode},origin);
-        hasSurface = false;
-      }
-      function queue(){
-        clearTimeout(timer);
-        generation++;
-        clear();
-        if (!stopped) timer = setTimeout(paintPanel,150);
-      }
-      async function paintPanel(){
-        const ticket = generation;
-        if (stopped || !view?.surface || !wrap.isConnected || !travelLimit ||
-            (filter.contains(document.activeElement) &&
-              !document.activeElement.matches('input[type="checkbox"],input[type="radio"]'))) return;
-        if(document.fonts?.status==='loading'){document.fonts.ready.then(queue);return}
-        // Don't capture free text, open overlays or unknown widget layouts.
-        if ([...wrap.querySelectorAll('input:not([type="checkbox"]):not([type="radio"])')].some(n=>
-          n.value && !(n.closest('.ec-filter--price') && /^[$\d,. ]{1,16}$/.test(n.value)))) return;
-        try {
-          const rect = wrap.getBoundingClientRect();
-          const {width:w,height:h} = rect;
-          if (w<160 || w>360 || h<80 || h>1400) return;
-          const d = Math.max(1,Math.min(2,devicePixelRatio||1)), px = v=>parseFloat(v)||0;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.ceil(d*w);canvas.height = Math.ceil(d*h);
-          const ctx = canvas.getContext('2d');
-          if (!ctx?.roundRect) return;
-          ctx.scale(d,d);
-          function box(x,y,width,height,color,rad=0,outline=0){
-            if (!color || color==='rgba(0, 0, 0, 0)' || width<=0 || height<=0) return;
-            ctx.beginPath();
-            ctx.roundRect(x,y,width,height,Math.max(0,rad));
-            if (outline) {ctx.lineWidth=outline; ctx.strokeStyle=color;ctx.stroke()}
-            else {ctx.fillStyle=color;ctx.fill()}
-          }
-          function line(x,y,path,color,weight){
-            ctx.save();ctx.translate(x,y);ctx.lineWidth=weight;ctx.lineCap='round';
-            ctx.strokeStyle=color;ctx.stroke(new Path2D(path));ctx.restore();
-          }
-          function text(s,t,x,cy){
-            if (!t || !px(s.fontSize) || s.color==='rgba(0, 0, 0, 0)') return;
-            ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;
-            if ('letterSpacing' in ctx) ctx.letterSpacing=px(s.letterSpacing)+'px';
-            ctx.fillStyle=s.color;
-            const m=ctx.measureText('Hg');
-            ctx.fillText(t,x,cy+((m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)||px(s.fontSize)*.72)/2);
-          }
-          function walk(n,lo,hi){
-            const r=n.getBoundingClientRect(), x=r.left-rect.left,y=r.top-rect.top,W=r.width,H=r.height;
-            if (!W||!H||y>=hi||y+H<=lo) return;
-            const s=getComputedStyle(n);
-            if (s.visibility!=='visible'||s.opacity==='0')return;
-            ctx.save();
-            ctx.globalAlpha*=Number(s.opacity);
-            const rad=px(s.borderRadius),bw=px(s.borderTopWidth),bg=s.backgroundImage;
-            if (n.classList.contains('ec-range__runner')){
-              box(x+4.5,y+4.5,15,15,'#ff1044',8);box(x+7,y+7,10,10,'#19171c',5);
-            }else{
-              box(x,y,W,H,s.backgroundColor,rad);
-              if (bg.startsWith('linear-gradient')){
-                const colors=bg.match(/rgba?\([^)]+\)/g)||[],grad=ctx.createLinearGradient(x,y,x,y+H);
-                if(colors.length>1){
-                  colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
-                  box(x,y,W,H,grad,rad);
-                }
-              }
-              if(bw&&bw===px(s.borderRightWidth)&&bw===px(s.borderLeftWidth))
-                box(x+bw/2,y+bw/2,W-bw,H-bw,s.borderTopColor,rad,bw);
-              else {
-                if(bw)box(x,y,W,bw,s.borderTopColor);
-                const bh=px(s.borderBottomWidth);if(bh)box(x,y+H-bh,W,bh,s.borderBottomColor);
-              }
-            }
-            if(s.overflowY!=='visible'){
-              lo=Math.max(lo,y);hi=Math.min(hi,y+H);
-              ctx.beginPath();ctx.rect(x,y,W,H);ctx.clip();
-            }
-            const pseudo=k=>getComputedStyle(n,'::'+k);
-            function label(c){
-              if(c.display==='none'||!c.content||!c.content.startsWith('"')||c.content.length<=2)return;
-              const t=c.content.slice(1,-1),abs=c.position==='absolute';
-              const top=abs?y+px(c.top)+bw:y;
-              text(c,t,abs?x+px(c.left)+px(s.borderLeftWidth):x,top+(abs?(px(c.height)||H):H)/2);
-            }
-            if(n.classList.contains('ec-filters__top')){
-              const c=pseudo('before');
-              if (c.content && c.content.startsWith('"') && c.content.length>2)
-                text(c,c.content.slice(1,-1),x,y+(H-px(s.paddingBottom)-px(s.borderBottomWidth))/2);
-              line(x+W-18,y+4,'M2 4h13 M2 8h13 M2 12h13 M6 2v4 M12 6v4 M7 10v4','#ff1747',1.45);
-            }else if(n.classList.contains('form-control__checkbox-view')){
-              const c=pseudo('after');
-              if(c.display!=='none'){
-                box(x+1,y+1,W-2,H-2,c.backgroundColor,3);
-                box(x+1.5,y+1.5,W-3,H-3,c.borderTopColor,3,1);
-              }
-              if(n.closest('label')?.querySelector('input:checked')) {
-                box(x+1,y+1,W-2,H-2,'#ff1044',3);line(x,y,'M5 10l3 3 6-6','#fff',1.8);
-              }
-              ctx.restore();return;
-            }else if(n.classList.contains('form-control__arrow')){
-              const svg=n.querySelector('svg');
-              const up=svg&&getComputedStyle(svg).transform.startsWith('matrix(-1');
-              line(x,y,up?'M3 9l4-4 4 4':'M3 5l4 4 4-4',s.color,1.1);
-              ctx.restore();return;
-            }else if(n.classList.contains('form-control__ico-btn')){
-              line(x+5,y+2,'M3 10a5 5 0 1 1 1 1L0 14',s.color,1.4);
-              ctx.restore();return;
-            }else if(n.tagName==='INPUT'){
-              if (n.type!=='checkbox'&&n.type!=='radio'){
-                const value=n.closest('.ec-filter--price')?n.value:'';
-                text(value?s:pseudo('placeholder'),value||n.placeholder,x+px(s.paddingLeft),y+H/2);
-              }
-            }else if(n.matches('.form-control,.form-control__select-text,.form-control__inline-label,.form-control__button-text')){
-              label(pseudo('before'));label(pseudo('after'));
-            }
-            for (const child of n.childNodes) {
-              if (child.nodeType===1) walk(child,lo,hi);
-              else if(child.nodeType===3&&child.textContent.trim()&&px(s.fontSize)){
-                const range=document.createRange();range.selectNodeContents(child);
-                const q=range.getBoundingClientRect();
-                if(q.width)text(s,child.textContent.trim(),q.left-rect.left,q.top-rect.top+q.height/2);
-              }
-            }
-            // Preserve the store's inset field outline and arrow marks during motion.
-            if(s.boxShadow.endsWith(' 0px 0px 0px 1px inset'))
-              box(x+.5,y+.5,W-1,H-1,s.boxShadow.split(')')[0]+')',rad,1);
-            if(['auto','scroll'].includes(s.overflowY)&&n.scrollHeight>n.clientHeight+2){
-              const sw=Math.min(10,Math.max(0,W-n.clientWidth));
-              if(sw>2){
-                const len=H-18,thumb=Math.max(14,len*H/n.scrollHeight);
-                box(x+W-sw,y,sw,H,'#1d1d20',sw/2);
-                if(n.classList.contains('ec-filter__items-inner')){
-                  line(x+W-sw,y+1,'M2 5l3-3 3 3Z','#f31348',1);
-                  line(x+W-sw,y+H-8,'M2 2l3 3 3-3Z','#f31348',1);
-                }
-                box(x+W-sw+2,y+9+(len-thumb)*n.scrollTop/(n.scrollHeight-n.clientHeight),
-                  sw-4,thumb,'#f31348',4);
-              }
-            }
-            ctx.restore();
-          }
-          walk(wrap,0,h);
-          const image=await createImageBitmap(canvas);
-          if(stopped||ticket!==generation||!view?.surface||!wrap.isConnected){image.close();return}
-          const offset=rect.top-filter.getBoundingClientRect().top;
-          parent.postMessage({type:'mh30:surface',mode,image,base:base+offset,left:rect.left,
-            pin:view.header+TOP+offset,travel:travelLimit,width:w,height:h},origin,[image]);
-          hasSurface=true;
-        } catch (_) { clear(); } // The native panel remains the default.
-      }
-      const changes=new MutationObserver(queue);
-      changes.observe(wrap,{childList:true,subtree:true,characterData:true,attributes:true,
-        attributeFilter:['checked','aria-expanded','aria-checked','hidden']});
-      const sizes=new ResizeObserver(queue);sizes.observe(wrap);
-      const events=['input','change','focusin','focusout','scroll','transitionend'];
-      for(const name of events)wrap.addEventListener(name,queue,{capture:true,passive:true});
-      mirrorUpdate=()=>{if(!wrap.isConnected){mirrorStop();prepareSurface()}else queue()};
-      mirrorStop=()=>{
-        stopped=true;clear();clearTimeout(timer);
-        sizes.disconnect();changes.disconnect();
-        for(const name of events)wrap.removeEventListener(name,queue,true);
-        mirrorStop=mirrorUpdate=null;
-      };
-      document.fonts?.ready.then(queue);
-      queue();
-    }
+    // Keep Ecwid's own panel visible throughout scrolling. A separate canvas
+    // cannot preserve the layered glass background or native text wrapping.
+    var motion = null;
 
     function clearHeader() {
-      mirrorStop?.();cancelAnimationFrame(confirmFrame); confirmFrame=0;
       if (motion) {
         motion.cancel(); motion = null;
         set('transform','translate3d(0,' + current + 'px,0)');
@@ -516,7 +328,6 @@
           } catch (_) {}
         }
       }
-      if(view.surface && resized){prepareSurface();mirrorUpdate?.()}
       iframeTop = view.top;
       target = clamp(view.header + TOP - iframeTop - base, 0, travelLimit);
       const next = Math.round(target * 100) / 100;
@@ -583,18 +394,8 @@
     }
     function schedule() { if (alive && !raf) raf = requestAnimationFrame(paint); }
 
-    let leadingWheel=-Infinity;
     function onWheel(e) {
-      if (view) {
-        if(view.surface && mirrorUpdate && !e.ctrlKey && Math.abs(e.deltaY)>Math.abs(e.deltaX) &&
-          !filter.contains(e.target)){
-          const now=performance.now();
-          if(now-leadingWheel>140)parent.postMessage({type:'mh31:wheel',
-            mode:parent===window.top?'test':'feedback'},'https://www.magmahookah.com');
-          leadingWheel=now;
-        }
-        return;
-      }
+      if (view) return;
       if (e.ctrlKey || filter.contains(e.target) ||
           Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 ||
           !Number.isFinite(iframeTop)) return;
@@ -661,7 +462,6 @@
     return {
       filter: filter,
       followHeader: followHeader,
-      confirmPaint,
       undo: function () {
         if (!alive) return;
         alive = false;
@@ -857,7 +657,7 @@
     if (!sortGroup || sortGroup === searchGroup) return;
 
     const protectedNames = [
-      'refine by', 'brand', 'price',
+      'refine by', 'brand', 'brand line', 'price',
       'category', 'search by phrase'
     ];
 
@@ -1110,149 +910,6 @@
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start, {once: true});
 })();
-
-/*
- * MAGMAHOOKAH — Hide redundant Category filter on main Shisha and Hookahs pages
- * Only Ecwid CATEGORY 191136590 (Shisha) and 191486349 (Hookahs).
- * Keep Brand, Price, Search, sidebar sticky v4.9, Category V2 on other pages.
- * CSS-only visibility toggle: filters and product data are not changed.
- * Add this AFTER the existing v4.9 + Sort cleanup + Category V2 blocks.
- */
-(() => {
-  'use strict';
-
-  const KEY = '__magmaShishaRedundantCategoryV1';
-  window[KEY]?.dispose?.();
-
-  const SHISHA_CATEGORY_ID = 191136590;
-  const HOOKAHS_CATEGORY_ID = 191486349;
-  const redundantCategoryIds = new Set([SHISHA_CATEGORY_ID, HOOKAHS_CATEGORY_ID]);
-  const HTML_FLAG = 'magma-shisha-hide-duplicate-category';
-  const STYLE_ID = 'magma-shisha-hide-duplicate-category-style';
-  let disposed = false;
-  let subscribed = false;
-  let lastPage = null;
-  let poll = null;
-  let style = null;
-
-  function ensureStyle() {
-    if (disposed) return;
-    style = document.getElementById(STYLE_ID);
-    if (style) return;
-    style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = `
-      html${'#ecwid_html'.repeat(12)}.${HTML_FLAG}
-      body#ecwid_body .ec-filters:is(.ec-filters--inline,.ec-filters--popup):has(.ec-filter--attribute-Brand)
-      .ec-filter--category {
-        display: none !important;
-      }
-    `;
-    (document.head || document.documentElement).appendChild(style);
-  }
-
-  function showOrHide(categoryId, pageType) {
-    if (disposed) return;
-    ensureStyle();
-    const hide = pageType === 'CATEGORY' &&
-      redundantCategoryIds.has(Number(categoryId));
-    document.documentElement.classList.toggle(HTML_FLAG, hide);
-  }
-
-  // Official Ecwid storefront API gives the exact category id (no URL guessing).
-  function onPageLoaded(page) {
-    if (disposed) return;
-    lastPage = page || null;
-    showOrHide(page?.categoryId, page?.type);
-  }
-
-  function onPageLoad() {
-    // Clear the flag promptly when navigating away from the Shisha category.
-    // OnPageLoaded sets it again once the destination is known.
-    if (!disposed) document.documentElement.classList.remove(HTML_FLAG);
-  }
-
-  function subscribe() {
-    if (disposed || subscribed) return;
-    const api = window.Ecwid;
-    if (!api?.OnPageLoaded || typeof api.OnPageLoaded.add !== 'function') {
-      return;
-    }
-    try {
-      api.OnPageLoaded.add(onPageLoaded);
-      api.OnPageLoad?.add?.(onPageLoad);
-      subscribed = true;
-    } catch (err) {
-      console.warn('[MAGMA] Shisha filter: Ecwid page listener unavailable.', err);
-    }
-  }
-
-  // If custom JS runs after Ecwid's first page event, use only an unambiguous
-  // current category URL or the category's exact on-page title as fallback.
-  // Never infer Shisha from navigation links, breadcrumbs, or product names.
-  function initialFallback() {
-    if (disposed || lastPage) return;
-    const href = window.location.href;
-    const id = href.match(/-c(\d+)(?=$|[/?#&])/i)?.[1];
-    if (id) {
-      showOrHide(id, 'CATEGORY');
-      return;
-    }
-
-    const title = document.querySelector(
-      '.ec-store.ec-store__category-page h1, ' +
-      '.ec-store.ec-store__category-page .ec-page-title'
-    );
-    const label = title?.textContent?.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (label === 'hookah tobacco & shisha' ||
-        label === 'hookah tobacco and shisha') {
-      showOrHide(SHISHA_CATEGORY_ID, 'CATEGORY');
-    } else if (label === 'hookahs') {
-      showOrHide(HOOKAHS_CATEGORY_ID, 'CATEGORY');
-    } else {
-      document.documentElement.classList.remove(HTML_FLAG);
-    }
-  }
-
-  function start() {
-    if (disposed) return;
-    ensureStyle();
-    subscribe();
-    initialFallback();
-    poll = setInterval(() => {
-      if (!subscribed) subscribe();
-      if (!lastPage) initialFallback();
-    }, 1200);
-  }
-
-  function dispose() {
-    disposed = true;
-    if (poll) clearInterval(poll);
-    document.documentElement.classList.remove(HTML_FLAG);
-    // Ecwid may not support removing individual event listeners. The
-    // disposed guard makes callbacks from older injections inert.
-    style?.remove();
-    if (window[KEY]?.dispose === dispose) delete window[KEY];
-  }
-
-  window[KEY] = {
-    dispose,
-    status: () => ({
-      apiSubscribed: subscribed,
-      pageType: lastPage?.type || 'not-received',
-      categoryId: lastPage?.categoryId ?? null,
-      hideShishaCategory: document.documentElement.classList.contains(HTML_FLAG)
-    })
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start, {once: true});
-  } else {
-    start();
-  }
-})();
-
-
 
 /* MAGMA V8.6 - Dynamic Product Breadcrumbs */
 (function () {
@@ -8598,26 +8255,121 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
  const key='__magmaFilterByHeadingV1';
  if(window[key])return;
  window[key]=true;
- const title='.ec-filters .ec-filters__title';
  const panel='.ec-filters';
  const match=/^(?:refine\s+by|filters|filter products|filter)$/i;
- let frame=0;
+ // Mixed inventories have a meaningful product-type facet. A normal category
+ // already identifies the type. Line names apply only to these parent pages.
+ const mixed=new Set(['0','209510814','192272864']); // Store, All Products, Accessories
+ // Element and Sebero have native Brand values per line. The other
+ // collections store lines as child categories under a single Brand.
+ const brandLines=new Set(['192268636','192212507']); // Element, Sebero
+ const categoryLines=new Set(['195771034','191487103','204798011']); // Sarma, Tangiers, SATYR
+ const originalLabels=new WeakMap();
+ let frame=0,subscribed=false,currentId='';
+ function categoryId(p){
+  // Popup filters can be mounted outside the store. For inline panels prefer
+  // the owning grid, including during Ecwid's in-place route changes.
+  let store=p.closest('.ec-store');
+  if(!store){
+   const grids=document.querySelectorAll('.ec-store:is(.ec-store__category-page,.ec-store__search-page)');
+   if(grids.length===1)store=grids[0];
+  }
+  if(store?.matches('.ec-store__search-page,[data-magma-search32]'))return '';
+  const rendered=store?.className.match(/(?:^|\s)ec-store__category-page--(\d+)(?:\s|$)/);
+  return rendered?.[1]||currentId;
+ }
+ function caption(el,pattern,value){
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode())){
+   if(n.parentElement?.closest('svg,script,style,select,option,.ec-filter__control,.ec-filter__items-applied'))continue;
+   const label=n.nodeValue.trim();
+   if(label!==value&&pattern.test(label))n.nodeValue=n.nodeValue.replace(label,value);
+  }
+  const a=el.getAttribute('aria-label');
+  if(a&&a!==value&&pattern.test(a.trim()))el.setAttribute('aria-label',value);
+ }
+ function sectionTitle(section,label,asLine){
+  if(!section)return;
+  const pattern=label==='Brand'?/^(?:brand|brand line)$/i:/^(?:category|brand line)$/i;
+  for(const el of section.querySelectorAll('.ec-filter__head .form-control__select-text,.ec-filter__body .ec-filter__title')){
+   caption(el,pattern,asLine?'Brand Line':label);
+  }
+ }
+ function optionLabels(p,mode,section){
+  // Only shorten visible filter text and its matching applied chips.
+  // Preserve native values, handlers, counts and product-card names.
+  const aliases=new Map();
+  function change(el,format){
+   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
+   while((n=walker.nextNode())){
+    const prev=originalLabels.get(n);
+    const full=prev?.shown===n.nodeValue?prev.full:n.nodeValue;
+    const shown=format(full);
+    if(n.nodeValue!==shown)n.nodeValue=shown;
+    if(shown!==full)originalLabels.set(n,{full,shown});
+    else if(prev)originalLabels.delete(n);
+   }
+  }
+  const old=p.getAttribute('data-mh-facet');
+  if(old!==mode&&(old==='category-line'||old==='bowls')){
+   for(const el of p.querySelectorAll('.form-control__inline-label,.ec-filters__applied-body,.ec-filter__items-applied'))change(el,s=>s);
+  }
+  if(!section)return;
+  for(const el of section.querySelectorAll('.form-control__inline-label')){
+   change(el,raw=>{
+    const name=raw.trim();
+    if(!name)return raw;
+    const short=mode==='bowls'?name.replace(/\bhookah\b/gi,'').replace(/\s+/g,' ').trim()
+      :name.replace(/\s+\d+\s*g$/i,'');
+    if(!short||short===name)return raw;
+    aliases.set(name.toLowerCase(),short);
+    return raw.replace(name,short);
+   });
+  }
+  if(!aliases.size)return;
+  for(const el of [p.querySelector('.ec-filters__applied-body'),section.querySelector('.ec-filter__items-applied')]){
+   if(el)change(el,raw=>raw.split(/([,;])/).map(part=>{
+    const label=part.trim(),short=aliases.get(label.toLowerCase());
+    return short?part.replace(label,short):part;
+   }).join(''));
+  }
+ }
+ function update(p){
+  const id=categoryId(p);
+  const brand=p.querySelector('.ec-filter--attribute-Brand');
+  const category=p.querySelector('.ec-filter--category');
+  let mode='';
+  if(brandLines.has(id)||categoryLines.has(id)){
+   // Choice counts can drop while filtering or opening a mobile section.
+   // Never switch the source just because a line has been selected.
+   mode=category&&(categoryLines.has(id)||!brand)?'category-line':'line';
+  }else if(id==='192289189'&&brand)mode='bowls'; // Hookah Bowls only
+  else if(id&&!mixed.has(id)&&brand)mode='brand';
+  optionLabels(p,mode,mode==='category-line'?category:mode==='bowls'?brand:null);
+  if(mode){
+   if(p.getAttribute('data-mh-facet')!==mode)p.setAttribute('data-mh-facet',mode);
+  }else p.removeAttribute('data-mh-facet');
+  sectionTitle(brand,'Brand',mode==='line');
+  sectionTitle(category,'Category',mode==='category-line');
+  for(const el of p.querySelectorAll('.ec-filters__title')){
+   if(!el.closest('.ec-filter'))caption(el,match,'Filter By');
+  }
+ }
  function render(){
   frame=0;
-  for(const el of document.querySelectorAll(title)){
-   if(el.closest('.ec-filter'))continue;
-   const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
-   while((n=w.nextNode())){
-    if(n.parentElement?.closest('svg,script,style,select,option'))continue;
-    if(match.test(n.nodeValue.trim()))n.nodeValue=n.nodeValue.replace(/\S(?:[\s\S]*\S)?/,'Filter By');
-   }
-   const a=el.getAttribute('aria-label');
-   if(a&&match.test(a.trim()))el.setAttribute('aria-label','Filter By');
+  if(!subscribed&&typeof window.Ecwid?.OnPageLoaded?.add==='function'){
+   subscribed=true;
+   window.Ecwid.OnPageLoaded.add(page=>{
+    currentId=page?.type==='CATEGORY'?String(page.categoryId??''):'';
+    queue();
+   });
   }
+  for(const p of document.querySelectorAll(panel))update(p);
  }
  function queue(){if(!frame)frame=requestAnimationFrame(render);}
  function relevant(m){
   const target=m.target.nodeType===1?m.target:m.target.parentElement;
+  if(m.type==='attributes')return target?.matches('.ec-store,.ec-filters,.ec-filter');
   if(target?.closest(panel))return true;
   return Array.from(m.addedNodes||[]).some(n=>n.nodeType===1&&(n.matches(panel)||n.querySelector(panel)));
  }
@@ -8627,6 +8379,25 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
   const panelCSS='html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body#ecwid_body .ec-store .ec-filters.ec-filters--inline';
   const field=panelCSS+' .ec-filter--search .ec-filter__keyword-wrap';
   style.textContent=`
+   @layer mhFilterPanel {
+    .ec-filters--inline .ec-filters__top::after,
+    .ec-filters--popup .ec-filters__title::before {
+     content:none!important;display:none!important;
+    }
+    .ec-filters[data-mh-facet="brand"] .ec-filter--category,
+    .ec-filters[data-mh-facet="bowls"] .ec-filter--category,
+    .ec-filters[data-mh-facet="line"] .ec-filter--category,
+    .ec-filters[data-mh-facet="category-line"] .ec-filter--attribute-Brand {
+     display:none!important;
+    }
+    /* Keep the line filter in the Brand position without moving Ecwid nodes. */
+    .ec-filters[data-mh-facet="category-line"] :has(> .ec-filter--price):has(> .ec-filter--category) {
+     display:flex!important;flex-direction:column!important;
+    }
+    .ec-filters[data-mh-facet="category-line"] .ec-filter--category {
+     order:-1!important;
+    }
+   }
    @media(min-width:768px){
     ${panelCSS}.ec-filters--left .ec-filters__top::before {
      content:"Filter By"!important;text-transform:none!important;
@@ -8642,7 +8413,9 @@ html#ecwid_html body#search_panel .ecwid-search-widget.ec-storefront-v3:focus-wi
    }
   `;
   document.head.appendChild(style);
-  new MutationObserver(ms=>{if(ms.some(relevant))queue();}).observe(document.body,{subtree:true,childList:true,characterData:true});
+  new MutationObserver(ms=>{if(!frame&&ms.some(relevant))queue();}).observe(document.body,{
+   subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']
+  });
   queue();
  }
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
