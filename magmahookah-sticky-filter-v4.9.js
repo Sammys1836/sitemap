@@ -9453,6 +9453,34 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  const sheet=d.createElement('style');
  sheet.id='mh-product-photos';
  sheet.textContent=`@layer mhProductPhotos {
+ /* Four Shisha category logos. Fit the visible lettering within both width and
+    height limits, allowing for the transparent borders of the original PNGs. */
+ .ec-store .grid-category__image[data-category-id="192212507"] {--mh-logo-w:84%;--mh-logo-h:82%}
+ .ec-store .grid-category__image[data-category-id="202794501"] {--mh-logo-w:115%;--mh-logo-h:272%}
+ .ec-store .grid-category__image[data-category-id="191485088"] {--mh-logo-w:98%;--mh-logo-h:164%;--mh-logo-y:47.25%}
+ .ec-store .grid-category__image[data-category-id="192286381"] {--mh-logo-w:108%;--mh-logo-h:167%;--mh-logo-x:49.6%}
+ .ec-store .grid-category__image:is([data-category-id="192212507"],[data-category-id="202794501"],[data-category-id="191485088"],[data-category-id="192286381"]) :is(.grid-category__bg-image,.grid-category__picture) {
+   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+   margin:0!important;padding:0!important;transform:none!important;scale:none!important;
+ }
+ .ec-store .grid-category__image:is([data-category-id="192212507"],[data-category-id="202794501"],[data-category-id="191485088"],[data-category-id="192286381"]) img.grid-category__picture-img {
+   position:absolute!important;inset:50% auto auto 50%!important;
+   width:var(--mh-logo-w)!important;height:var(--mh-logo-h)!important;
+   max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
+   object-fit:contain!important;object-position:var(--mh-logo-x,50%) var(--mh-logo-y,50%)!important;
+   transform:translate(calc(0% - var(--mh-logo-x,50%)),calc(0% - var(--mh-logo-y,50%)))!important;
+   scale:none!important;translate:none!important;padding:0!important;margin:0!important;
+ }
+ /* The rounded mask follows the artwork, not the surrounding 4:3 panel.
+    Take back only the transparent margin outside its visible edge. */
+ .ec-store .grid-product .grid-product__image-wrap :is(.grid-product__picture,.grid-product__picture-additional)[data-mh-poster] {
+   padding:3px!important;scale:var(--mh-poster-fit,1)!important;
+ }
+ @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+   .ec-store .grid-product .grid-product__image-wrap :is(.grid-product__picture,.grid-product__picture-additional)[data-mh-poster] {
+     padding:calc(3px + 2%)!important;
+   }
+ }
  .ec-store .grid-product .grid-product__image {
    position:relative!important; overflow:hidden!important; background-color:transparent!important;
  }
@@ -9497,8 +9525,14 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  for(const [shape,files] of Object.entries({
   box_400_400_6:"5411899127+4 5411907591+4 5411830473+4 5411911068+4 5411845125+4 5411830646+4 5411845211+4 5411830467+4 5411830628+4 5411830381+4 5411907641+4 5411830622+4 5411805469+4 5411845241+4 5411911026+4 5411907535+4 5411907553+4 5411830491+4 5411907577+4 5411911074+4 5411899103+4 5411929765+4 5411911044+4",
   box_400_400_5:"5411830313+4 5411845009+4 5411830586+4 5411845023+4 5411805459+4 5411899093+4 5411845137+4 5411845131+4 5411845147+4 5411907597+4 5411830604+4 5411907565+4",
+  art_400_400_0:"5401934695+4 5402007069+4 5357694687+4 5357699557+4 5357693246+3 5357738250 5357699677+4 5357738260+4 5357675714+4 5357699545+4 5357694681+4 5357694699+4 5357720258+4 5357699587+4 5357736283+4 5357720317+4 5357720384+4 5357694675+4 5357699563+4 5357699575+4 5357720360+4 5357720378+4 5357699707+4 5357693154+4 5357694663+4 5357675732+4 5357720252+4 5357694711+4 5357720303+4 5357736441+4 5418129266+4 5462197349+4 5462194707+4",
+  art_267_400_0:"5402025243+4",
   ink:"5419734098+4 5357070761+4 5419687455+4 5419687473+4 5419777603+4 5357071030+4 5357070818+4 5419777507+4 5419777615+4 5357070781+4 5357070798+4 5357058983+4 5357071036+4 5419674699+4 5419734092+4 5418215503+4 5420206285+4 5412483113+4 5412511294+4 5412483143+4 5412511300+4 5420187121+4 5438920154+4 5437980257+4 5462194745+4 5855213151+4 5855165085+4 5855281018+4 5855293506+4 5855292506+4 5855281038+4 5855281030+4 5855281012+4 5855281024+4 5857510878+4 5857552130+4 5857552144+4 5857412209+4 5857562446+4 5857562360+4 5857552160+4 5857623360+4 5858065160+4 5858067091+4 5858066744+4 5858070756+4 5858067214+4 5858020756+4 5858062252+4 5857623439+4 5857930575+4 5858020768+4 5858058279+4 5858070774+4 5858067926+4 5858067202+4 5858068428+4 5858070799+4 5858068464+4 5875058435+4",
+  art_400_300_0:"5402044756+4",
   papaya:"5357675708+4",
+  art_400_282_0:"5357738340+4 5357720390+4 5357699745+4 5357720410+4 5357738379+4 5357736429+4 5357738316+4 5357736435+4",
+  art_400_398_0:"5357720366+4",
+  art_225_400_0:"5357720402+4",
   bottom:"5357738322+4",
   topline:"5357736345+4",
   round_400_394_16:"5515483195+4",
@@ -9508,13 +9542,18 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   can:"5412621176+4 5412686883+4 5412576468+4 5412621170+4 5412680608+4 5412680614+4 5412686851+4 5412694597+4 5412680584+4 5412694543+4 5412704268+4 5412680662+4 5412680536+4 5412704274+4 5412694561+4",
   round_400_396_16:"5515479573+4",
   round_400_394_15:"5515483022+4 5555542796+4",
-  box_400_400_12:"5467116784+4 5467116790+4 5467092362+4 5467092368+4 5467084857+4 5467116814+4 5467122072+4 5467122024+4 5467084875+4 5467122060+4 5467122066+4 5467092356+4 5467122042+4 5467092404+4 5467084869+4 5467092410+4 5467092386+4 5467122006+4 5467122048+4 5467122054+4 5467116802+4 5467116820+4 5467033732+4 5467033744+4 5467084863+4 5467116826+4 5467092422+4 5467122078+4 5467033726+4 5467084845+4 5467116796+4 5467122030+4 5466984160+4 5466982484+4 5466982490+4 5466982472+4 5466984166+4 5467002466+4 5467002484+4",
-  box_320_400_11:"5467122036+4",
+  label_400_400_12:"5467116784+4 5467116790+4 5467092362+4 5467092368+4 5467084857+4 5467116814+4 5467122072+4 5467122024+4 5467084875+4 5467122060+4 5467122066+4 5467092356+4 5467122042+4 5467092404+4 5467084869+4 5467092410+4 5467092386+4 5467122006+4 5467122048+4 5467122054+4 5467116802+4 5467116820+4 5467033732+4 5467033744+4 5467084863+4 5467116826+4 5467092422+4 5467122078+4 5467033726+4 5467084845+4 5467116796+4 5467122030+4",
+  label_320_400_11:"5467122036+4",
+  art_300_400_0:"5437874245+4",
   disc:"5437980263+4",
   sides:"5436891604+4",
   disc2:"5437968837+4",
-  box_400_400_11:"5465703913+4 5465698194+4 5465713065+4 5465698206+4 5465713071+4 5465703931+4 5465703937+4 5465733006+4 5465733012+4 5465713089+4 5465698234+4 5465698240+4 5465703973+4 5465713053+4 5465713059+4 5465698200+4 5465733000+4 5465698212+4 5465698218+4 5465713077+4 5465713083+4 5465703943+4 5465713125+4 5465747753+4 5465703919+4 5465698732+4 5465698738+4 5465703925+4 5465698744+4 5465713047+4 5465698224+4 5465746758+4 5467002460+4 5466984184+4 5466984172+4 5467002472+4 5466984196+4 5467033610+4 5466982478+4 5466984178+4 5467002478+4 5466984190+4 5466982496+3 5467084750 5529524876+4",
+  classic_400_400_11:"5465703913+4 5465698194+4 5465713065+4 5465698206+4 5465713071+4 5465703931+4 5465703937+4 5465733006+4 5465733012+4 5465713089+4 5465698234+4 5465698240+4 5465703973+4 5465713053+4 5465713059+4 5465698200+4 5465733000+4 5465698212+4 5465698218+4 5465713077+4 5465713083+4 5465703943+4 5465713125+4 5465747753+4 5465703919+4 5465698732+4 5465698738+4 5465703925+4 5465698744+4 5465713047+4 5465698224+4 5465746758+4",
+  box_400_400_11:"5467002460+4 5466984184+4 5466984172+4 5467002472+4 5466984196+4 5467033610+4 5466982478+4 5466984178+4 5467002478+4 5466984190+4 5466982496+3 5467084750 5529524876+4",
   box_320_400_10:"5467033616+4",
+  box_400_400_12:"5466984160+4 5466982484+4 5466982490+4 5466982472+4 5466984166+4 5467002466+4 5467002484+4",
+  art_320_400_0:"5462226050+4 5462236813+4 5462245252+4 5462216746+3 5462245250 5462226106+4 5462236837+4",
+  art_400_320_0:"5462220122+4",
   box_400_400_7:"5529441663+4 5529471367+4 5529463604+4 5529525366+4 5529526134+4",
   box_400_400_13:"5529441840+4 5529471375+4 5556303499 5556358750+3 5529526124+4 5529526112+4",
   box_400_400_14:"5529463568+4 5529471268+4",
@@ -9543,10 +9582,26 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
    can:vector(400,400,'<path d="M52 57 C52 14 347 14 347 57 L345 306 C345 397 56 397 56 306 Z"/>'),
    papaya:vector(400,400,'<path d="M59 162 C56 131 171 102 244 102 C299 102 326 114 328 131 L336 228 C337 259 230 287 162 287 C108 287 81 278 77 260 Z"/>')
  };
+ // Use the true photo proportions so letterboxed art has rounded corners too.
+ // Leave packaging silhouettes, product detail galleries and zoom unchanged.
+ const posters=new Map();
+ function poster(key,w,h,x=0,y=x,width=w-2*x,height=h-2*y,radius){
+   const r=radius??Math.round(Math.min(width,height)*.087);
+   const mask=vector(w,h,'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="'+r+'"/>');
+   const fit=Math.min(w/width,h/height).toFixed(5);
+   posters.set(key,{mask,fit});
+ }
+ poster('bottom',400,282,0,0,400,281);
+ poster('topline',400,332,0,4,399,328);
+ poster('sides',300,400,22,0,256,400);
  for(const shape of new Set(byFile.values())){
    if(shapes[shape]||typeof shape==="number")continue;
    const [type,width,height,pad]=shape.split('_'),w=+width,h=+height,p=+pad;
    const r=type==='round'?Math.round((w-2*p)/4):0;
+   // Some Sebero editions put the product text very close to the lower corners.
+   const label=type==='label' ? .05 : type==='classic' ? .065 : 0;
+   poster(shape,w,h,p,p,w-2*p,h-2*p,r||(label?Math.round(label*(Math.min(w,h)-2*p)):undefined));
+   if(type==='art')continue;
    shapes[shape]=vector(w,h,'<rect x="'+p+'" y="'+p+'" width="'+(w-2*p)+'" height="'+(h-2*p)+'" rx="'+r+'"/>');
  }
  const maskRule='@layer mhProductPhotos{[data-mh-cutout]{-webkit-mask:var(--mh-cutout,none) center/contain no-repeat content-box!important;mask:var(--mh-cutout,none) center/contain no-repeat content-box!important}}';
@@ -9566,16 +9621,24 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
  function paint(el){
    const raw=el.tagName==='IMG'?(el.getAttribute('src')||el.currentSrc||''):'';
    const match=(raw+' '+el.style.backgroundImage).match(/https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/126092259\/(?:products\/\d+\/)?(\d+)\.(?:jpe?g|webp|png)/i);
-   const key=match&&byFile.get(+match[1]);
+   const candidate=match&&byFile.get(+match[1]);
+   const art=posters.get(candidate);
+   const tile=art&&el.matches('.grid-product__picture,.grid-product__picture-additional,img.catalog-photo,.mh-product img,.mh-found img,.magma-mor-img img,.ec-cart-item__picture-inner,.ec-cart-item img');
+   const key=tile?art:(art&&!shapes[candidate]?null:candidate);
    if(typeof key==='number')outlines(el);
    if(active.get(el)===key&&(!key||typeof key==='number'||el.style.getPropertyValue('--mh-cutout')))return;
    if(active.has(el)){
-     active.delete(el);el.removeAttribute('data-mh-cutout');el.removeAttribute('data-mh-photo');el.style.removeProperty('--mh-cutout');
+     active.delete(el);el.removeAttribute('data-mh-poster');el.style.removeProperty('--mh-poster-fit');
+     el.removeAttribute('data-mh-cutout');el.removeAttribute('data-mh-photo');el.style.removeProperty('--mh-cutout');
    }
    if(!key)return;
    active.set(el,key);
    if(typeof key==='number')el.setAttribute('data-mh-photo',String(key));
-   else el.style.setProperty('--mh-cutout',shapes[key]);
+   else if(tile){
+     el.style.setProperty('--mh-cutout',art.mask);
+     el.style.setProperty('--mh-poster-fit',art.fit);
+     el.setAttribute('data-mh-poster','');
+   }else el.style.setProperty('--mh-cutout',shapes[key]);
    el.setAttribute('data-mh-cutout','');
  }
  const changed=new MutationObserver(list=>{for(const m of list)paint(m.target)});
