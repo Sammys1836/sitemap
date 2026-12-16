@@ -8834,3 +8834,109 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
   });
   tell('ready',{});
 })();
+
+// MAGMA desktop customer display. Only a short display name crosses the
+// storefront boundary. The account record and form values stay in Ecwid.
+;(()=>{
+  'use strict';
+  const u=new URL(location.href),q=u.searchParams,host='https://www.magmahookah.com';
+  const store=u.pathname.startsWith('/wix/app/store/')&&q.get('compId')==='TPASection_mhdutxbi';
+  const search=u.pathname==='/wix/app/search'&&q.get('compId')==='comp-mi6mning';
+  const cart=u.pathname==='/wix/app/cart_v2'&&q.get('compId')==='comp-mjackm91';
+  if(u.origin!=='https://wix.ecwid.com'||parent===window||parent!==top||! (store||search||cart)||
+     q.get('viewMode')!=='site'||q.get('deviceType')!=='desktop'||window.__mhGreeting54)return;
+  window.__mhGreeting54=true;
+  const clean=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/gu,' '):'';
+  const proper=s=>s.replace(/\p{L}[\p{L}\p{M}]*/gu,word=>{
+    const [head,...tail]=[...word],rest=tail.join('');
+    return head.toUpperCase()+(word===word.toUpperCase()?rest.toLowerCase():rest);
+  });
+  const name=s=>{
+    const v=clean(s);
+    return v.length<=80&&/^[\p{L}][\p{L}\p{M} .’'-]*$/u.test(v)&&
+      !/^(email|e-mail|your email|name|account|my account|customer|guest|guest account|edit|sign out|sign in|unknown|user|n\/a|none|null|undefined)$/i.test(v)?proper(v):'';
+  };
+  const first=s=>name(s).split(' ')[0].replace(/\.$/,'').slice(0,32);
+  const username=s=>{
+    const user=clean(s).split('@')[0].split(/[._+\d]/)[0];
+    if(user.length<2||user.length>24||/^(info|contact|sales|hello|admin|support|orders?|noreply|no-reply|mail|service|office|shop|checkout|test|example)$/i.test(user))return '';
+    return first(user);
+  };
+  let listening=false,epoch=0,tries=0,last='',settle,late,auth,watched;
+  function tell(signed,label='',rank=0,reset=false){
+    if(!listening)return;
+    const stamp=[signed,label,rank].join('|');
+    if(!reset&&stamp===last)return;
+    last=stamp;
+    parent.postMessage({type:'mh54:welcome',signed,label,rank,reset},host);
+  }
+  function native(){
+    if(!store||!document.querySelector('button[data-magma-account17-proxy]')?.offsetWidth)return null;
+    const info=document.querySelector('.ec-cart__account-info');
+    if(!info?.offsetWidth)return null;
+    const title=info.querySelector('.ec-cart-step--email .ec-cart-step__title');
+    const value=info.querySelector('.ec-cart-step--email .ec-cart-step__text');
+    const node=info.querySelector('[data-magma-account19-name]')||title;
+    const label=name(node?.textContent);
+    if(label&&node&&!node.children.length&&node.textContent!==label)node.textContent=label;
+    if(watched!==info){
+      auth?.disconnect();watched=info;
+      auth=new MutationObserver(schedule);
+      auth.observe(info,{subtree:true,characterData:true,childList:true});
+    }
+    return {first:first(label),user:username(value?.textContent)};
+  }
+  function display(c,reset=false){
+    const local=native();
+    const active=!!(c&&(Number(c.id)>0||c.registered)&&typeof c.email==='string');
+    if(!active&&!local){
+      if(reset||store&&document.querySelector('[data-magma-account63="guest"]'))tell(false,'',0,true);
+      return;
+    }
+    const explicit=local?.first||(active&&(first(c.firstName)||first(c.name)||first(c.username)));
+    const account=active?first(c.billingPerson?.name):'';
+    const user=local?.user||(active&&username(c.email));
+    const matches=account&&user&&user.toLowerCase().startsWith(account.toLowerCase());
+    const label=explicit||(matches?account:user)||'';
+    tell(true,label,explicit?3:matches?2:label?1:0,reset);
+  }
+  function refresh(){
+    const n=++epoch;
+    if(store)display(null);
+    const api=window.Ecwid;
+    if(!api?.Customer?.get||!listening)return;
+    try{api.Customer.get(c=>{if(n===epoch)display(c)})}catch(_){}
+  }
+  function schedule(){
+    clearTimeout(settle);clearTimeout(late);settle=setTimeout(refresh,120);late=setTimeout(refresh,1400);
+  }
+  function bind(){
+    const api=window.Ecwid;
+    if(!api?.OnSetProfile?.add){
+      if(++tries<45)setTimeout(bind,500);
+      return;
+    }
+    api.OnSetProfile.add(c=>{
+      epoch++;
+      if(!c){clearTimeout(settle);clearTimeout(late);tell(false,'',0,true);return}
+      tell(false,'',0,true);schedule();
+    });
+    api.OnPageLoaded?.add?.(schedule);
+    schedule();
+  }
+  addEventListener('message',e=>{
+    if(e.origin!==host||e.source!==parent||e.data?.type!=='mh54:ask')return;
+    listening=true;last='';schedule();
+  });
+  document.addEventListener('click',e=>{
+    if(!store)return;
+    const b=e.target?.closest?.('button,a');
+    if(b&&(b.hasAttribute('data-magma-account17-proxy')||/^sign out$/i.test(clean(b.textContent)))){
+      ++epoch;clearTimeout(settle);clearTimeout(late);tell(false,'',0,true);
+    }
+  },true);
+  addEventListener('pageshow',schedule);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
+  bind();schedule();
+  parent.postMessage({type:'mh54:ready'},host);
+})();
