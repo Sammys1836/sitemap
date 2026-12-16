@@ -2643,14 +2643,16 @@ function productLink(candidate,id){
    }
    rec.actionStyles.clear();
  }
- function syncCardActions(rec){
+ function canShowActions(rec){
    const {native,link}=rec,parent=native.parentElement;
-   const enabled=getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim()==='v1';
    // Keep the original purchase control and DOM parent. Allow decorative siblings;
    // any additional interactive controls retain their original layout.
    const siblings=parent?[...parent.children].filter(e=>e!==native&&e!==link&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden'):[];
    const extraControls=siblings.some(e=>e.matches('a,button,input,select,textarea,[role="button"],[role="link"]')||e.querySelector('a,button,input,select,textarea,[role="button"],[role="link"]'));
-   const safe=enabled&&parent&&parent===link.parentElement&&!extraControls;
+   return parent&&parent===link.parentElement&&!extraControls;
+ }
+ function syncCardActions(rec,safe){
+   const {native,link}=rec,parent=native.parentElement;
    if(safe){
      put(parent,'data-magma-signature-cart-row');
      const mobile=actionMobile.matches;
@@ -2660,7 +2662,7 @@ function productLink(candidate,id){
      forceActionStyle(rec,link,{'flex':'1 1 0%','width':'0px','min-width':'0px','margin':'0px','padding':mobile?'4px 4px':'8px 2px',...(mobile?{'font-size':'9.5px','line-height':'1.2','letter-spacing':'-0.2px','white-space':'nowrap','height':'38px','min-height':'38px','max-height':'38px','box-sizing':'border-box','-webkit-text-size-adjust':'100%','text-size-adjust':'100%'}:{})});
      forceActionStyle(rec,native,{'flex':'0 0 '+width,'width':width,'min-width':width,'max-width':width,'margin':'0px',...(mobile?{'height':'38px','min-height':'38px','max-height':'38px','background-size':'16px 16px, 100% 100%'}:{})});
      if(native.style.getPropertyValue('display')!=='flex'||native.style.getPropertyPriority('display')!=='important')native.style.setProperty('display','flex','important');
-     if(getComputedStyle(native).display!=='none'&&getComputedStyle(native).visibility!=='hidden')return;
+     return;
    }
    clearActionStyles(rec);
    parent?.removeAttribute('data-magma-signature-cart-row');
@@ -2676,24 +2678,27 @@ function productLink(candidate,id){
    }
    cardRecords.delete(card);
  }
- function install(card,detail){
-   const prev=cardRecords.get(card);
+ function visible(el){
+   const style=getComputedStyle(el);
+   return style.display!=='none'&&style.visibility!=='hidden';
+ }
+ function prepareCard(card,detail,prev){
    if(prev){
      const native=prev.native;
-     if(detail&&prev.href===detail.href&&prev.source===detail.a&&card.contains(native)&&card.contains(prev.link)&&native.parentElement===prev.link.parentElement&&!native.matches(':disabled,[aria-disabled="true"]')&&/^buy now$/i.test(norm(native.textContent))){
-       if(getComputedStyle(prev.link).display==='none'||getComputedStyle(prev.link).visibility==='hidden'){restore(card,prev);return;}
-       syncCardActions(prev);
-       return;
-     }
+     if(detail&&prev.href===detail.href&&prev.source===detail.a&&card.contains(native)&&card.contains(prev.link)&&native.parentElement===prev.link.parentElement&&!native.matches(':disabled,[aria-disabled="true"]')&&/^buy now$/i.test(norm(native.textContent)))return {card,rec:prev,existing:true};
      restore(card,prev);
    }
    if(!detail)return;
    const buttons=[...new Set(card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button'))].filter(e=>e.matches('button,a,[role="button"]')&&!e.matches(':disabled,[aria-disabled="true"]')&&/^buy now$/i.test(norm(e.textContent)));
    if(buttons.length!==1)return;
    const native=buttons[0],parent=native.parentElement;
-   if(!parent||parent.closest('a,button,[role="button"]'))return;
-   if(native.querySelector('input,select,textarea')||getComputedStyle(native).display==='none'||getComputedStyle(native).visibility==='hidden')return;
+   if(!parent||parent.closest('a,button,[role="button"]')||native.querySelector('input,select,textarea'))return;
+   return {card,detail,native};
+ }
+ function createLink(card,detail,native){
+   const parent=native.parentElement;
    const link=document.createElement('a');link.className='magma-signature-view';link.href=detail.href;
+   link.dataset.mhLayout='batch-v1';
    const target=detail.a.getAttribute('target');if(target)link.setAttribute('target',target);
    const rel=detail.a.getAttribute('rel');if(rel)link.setAttribute('rel',rel);
    link.textContent='View Product';
@@ -2711,12 +2716,34 @@ function productLink(candidate,id){
    });
    const display=native.style.getPropertyValue('display'),priority=native.style.getPropertyPriority('display');
    parent.insertBefore(link,native);
-   if(getComputedStyle(link).display==='none'||getComputedStyle(link).visibility==='hidden'){link.remove();return;}
-   put(native,nativeMark);
-   const rec={native,link,href:detail.href,source:detail.a,display,priority};
-   cardRecords.set(card,rec);
-   syncCardActions(rec);
-   if(!parent.hasAttribute('data-magma-signature-cart-row')&&getComputedStyle(native).display!=='none')restore(card,rec);
+   return {native,link,href:detail.href,source:detail.a,display,priority};
+ }
+ function installBatch(cards){
+   // Each phase reads the whole grid before the next phase writes. A style
+   // flush per button can block Wix from expanding its store iframe for seconds.
+   const batch=[];
+   for(const card of cards){
+     const task=prepareCard(card,productRoute(card),cardRecords.get(card));
+     if(task)batch.push(task);
+   }
+   if(!batch.length)return;
+   const enabled=getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim()==='v1';
+   for(const item of batch)if(!item.existing)item.show=visible(item.native);
+   for(const item of batch)if(item.show)item.rec=createLink(item.card,item.detail,item.native);
+   for(const item of batch)if(item.rec){
+     item.show=visible(item.rec.link);
+     if(item.show)item.safe=enabled&&canShowActions(item.rec);
+   }
+   for(const {card,rec,existing,show,safe} of batch){
+     if(!rec)continue;
+     if(!show){if(existing)restore(card,rec);else rec.link.remove();continue;}
+     if(!existing){put(rec.native,nativeMark);cardRecords.set(card,rec);}
+     syncCardActions(rec,safe);
+   }
+   const hidden=batch.filter(t=>t.show&&t.safe&&!visible(t.rec.native));
+   for(const t of hidden)syncCardActions(t.rec,false);
+   const failed=batch.filter(t=>t.show&&!t.existing&&!t.rec.native.parentElement.hasAttribute('data-magma-signature-cart-row')&&getComputedStyle(t.rec.native).display!=='none');
+   for(const t of failed)restore(t.card,t.rec);
  }
  function duplicates(card,wanted){
    const h=card.querySelector('.grid-product__title-inner');if(!h)return;
@@ -2730,23 +2757,28 @@ function productLink(candidate,id){
      if((visibleBrand&&(same(visibleBrand,brand)||same(visibleBrand,short)||prefix))||(!visibleBrand&&prefix)){wanted.add(sub);put(sub,duplicate);}
    }
  }
- let queued=false;
+ let queued=false,observer;
  function render(){
    queued=false;const wanted=new Set(),wantedDups=new Set();
    if(active())for(const card of document.querySelectorAll(selector)){
      if(!card.querySelector('.grid-product__wrap-inner')||!card.querySelector('.grid-product__title-inner')||!card.querySelector('.grid-product__price'))continue;
-     wanted.add(card);put(card,mark);duplicates(card,wantedDups);install(card,productRoute(card));
+     wanted.add(card);put(card,mark);duplicates(card,wantedDups);
    }
    for(const [card,rec] of cardRecords)if(!wanted.has(card))restore(card,rec);
+   if(wanted.size)installBatch(wanted);
    for(const e of marks)if(!wanted.has(e))e.removeAttribute(mark);
    marks.clear();for(const e of wanted)marks.add(e);
    for(const e of dupRecords)if(!wantedDups.has(e))e.removeAttribute(duplicate);
    dupRecords.clear();for(const e of wantedDups)dupRecords.add(e);
+   // Ignore only this synchronous rendering pass. Ecwid's subsequent changes
+   // still trigger a fresh check, including replacement or removal of a link.
+   observer?.takeRecords();
  }
- window.magmaSignatureDiagnostics=()=>({cartBuild:'2.1.7',cartCSS:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim(),cartRows:[...document.querySelectorAll('[data-magma-signature-cart-row]')].map(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns,viewWidth:e.querySelector('a.magma-signature-view')?.getBoundingClientRect().width,cartWidth:e.querySelector('[data-magma-signature-native]')?.getBoundingClientRect().width})),version:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim(),cards:[...document.querySelectorAll(selector)].map(card=>({title:norm(card.querySelector('.grid-product__title-inner')?.textContent),native:[...card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display})),view:[...card.querySelectorAll('a.magma-signature-view')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display,href:e.href})),border:getComputedStyle(card.querySelector('.grid-product__wrap-inner')||card).borderColor}))});
+ window.magmaSignatureDiagnostics=()=>({cartBuild:'2.1.8',cartCSS:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cart').trim(),cartRows:[...document.querySelectorAll('[data-magma-signature-cart-row]')].map(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns,viewWidth:e.querySelector('a.magma-signature-view')?.getBoundingClientRect().width,cartWidth:e.querySelector('[data-magma-signature-native]')?.getBoundingClientRect().width})),version:getComputedStyle(document.documentElement).getPropertyValue('--magma-signature-cards').trim(),cards:[...document.querySelectorAll(selector)].map(card=>({title:norm(card.querySelector('.grid-product__title-inner')?.textContent),native:[...card.querySelectorAll('.grid-product__button .form-control__button,.grid-product__buy-now .form-control__button')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display})),view:[...card.querySelectorAll('a.magma-signature-view')].map(e=>({text:norm(e.textContent),display:getComputedStyle(e).display,href:e.href})),border:getComputedStyle(card.querySelector('.grid-product__wrap-inner')||card).borderColor}))});
  function schedule(){if(!queued){queued=true;requestAnimationFrame(render);}}
  function start(){
-   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled','data-magma-desktop-brand']});
+   observer=new MutationObserver(schedule);
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','href','disabled','aria-disabled','data-magma-desktop-brand']});
    const l=document.getElementById('magma-external-css-diagnostic-v1');if(l)l.addEventListener('load',schedule,{once:true});
    if(actionMobile.addEventListener)actionMobile.addEventListener('change',schedule);else actionMobile.addListener(schedule);
    window.addEventListener('pageshow',schedule);schedule();
