@@ -9029,7 +9029,7 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
         items.push({url:shop+'/online-store/'+slug,image,brand,name,priceText});
         if(items.length>=limit)break;
       }
-      if(items.length||!mobile)tell('suggestions',{items,serial});
+      if(items.length||!mobile||limit>5)tell('suggestions',{items,serial});
     },140)
   }
 
@@ -9136,12 +9136,12 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
     if(type==='mh49:suggest'&&!request){
       const {serial,term}=event.data;
       if(!Number.isSafeInteger(serial)||typeof term!=='string'||term.length<2||term.length>95||/[\x00-\x1F\x7F]/.test(term))return;
-      // New desktop headers rank a page of matches before selecting five.
-      const limit=!mobile&&event.data.rankCandidates===true?60:5;
+      // Updated search controls rank a page of matches before selecting five.
+      const limit=event.data.rankCandidates===true?60:5;
       suggestion68={serial,term,limit};requested68='';
       if(!mobile){if(!widget)searchOnly=true;retireSearch()}
       // Ecwid may skip OnPageLoaded for an unchanged search.
-      if(!mobile&&lastPage?.type==='SEARCH'&&
+      if((!mobile||limit>5)&&lastPage?.type==='SEARCH'&&
          String(lastPage.keyword||lastPage.keywords||lastPage.filterParams?.keyword||'').trim()===term){
         requested68=term;results68(lastPage);return;
       }
