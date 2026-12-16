@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" inert>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline' https://*.ecwid.com https://*.cloudfront.net; connect-src https://*.ecwid.com https://*.cloudfront.net https://ecwid-rosetta.s3.amazonaws.com; img-src data: blob:; font-src data:; frame-src 'none'; form-action 'none'; object-src 'none'">
+<title>MAGMA product suggestions</title>
+<style>
+/* Read text and URLs only. Skip painting the offscreen product cards. */
+#mh-lookup .grid-product__wrap-inner {content-visibility:hidden!important;contain-intrinsic-size:190px 260px}
+input,select,textarea,button,[tabindex],a {visibility:hidden!important}
+</style>
+</head>
+<body inert>
+<div id="mh-lookup"></div>
+<script>
+// A read-only instance of the store's Ecwid widget. No Wix page, navigation
+// controls or focusable search fields. Only the visible list loads photos.
+(()=>{
+ 'use strict';
+ const shop='https://www.magmahookah.com';
+ if(self===top||parent!==top||location.origin!=='https://sitemap.magmahookah.com')return;
+ const tell=(type,data={})=>parent.postMessage({type:'mh68:'+type,...data},shop);
+ let loading=false,initialized=false,next=null,current=null,last=null,readTimer;
+ const key=s=>s.trim().toLowerCase();
+ function collect(){
+   const items=[];
+   for(const row of document.querySelectorAll('#mh-lookup .grid-product__wrap-inner')){
+     if(row.closest('.grid-product--out-of-stock'))continue;
+     const title=row.querySelector('.grid-product__title');
+     const name=title?.textContent.trim();
+     const link=row.querySelector('a.grid-product__title[href],.grid-product__title a[href],a.grid-product__image[href]');
+     const path=(link?.getAttribute('href')||'').split('#').pop().split('?')[0];
+     const slug=path.match(/(?:^|\/)([^/?#]+?)(?:-p|\/p\/)(\d{6,13})(?:\/|$)/);
+     const id=row.closest('[data-product-id]')?.getAttribute('data-product-id')||row.querySelector('[data-product-id]')?.getAttribute('data-product-id');
+     if(!name||!slug||(id&&slug[2]!==id)||/[\\%]/.test(slug[1]))continue;
+     const img=row.querySelector('.grid-product__image img');
+     const image=[img?.currentSrc,img?.src,img?.getAttribute('data-src'),img?.getAttribute('data-lazy-src')].find(s=>s?.startsWith('https://'));
+     const priceText=row.querySelector('.grid-product__price')?.textContent.match(/\$[\d,]+\.\d\d/)?.[0];
+     const brand=row.querySelector('.grid-product__subtitle')?.textContent.trim()||name;
+     if(image&&priceText)items.push({name,brand,priceText,image,url:shop+'/online-store/'+slug[1]+'-p'+slug[2]});
+     if(items.length===60)break;
+   }
+   return items;
+ }
+ function pump(){
+   if(current||!next)return;
+   if(last&&key(last.term)===key(next.term)){
+     tell('items',{serial:next.serial,items:last.items});next=null;return;
+   }
+   current=next;next=null;
+   if(!loading){
+     loading=true;
+     // Start with the requested search, skipping the initial category grid.
+     try{history.replaceState(null,'','#!/~/search/keyword='+encodeURIComponent(current.term))}
+     catch{tell('unavailable');return}
+     window.ecwid_script_defer=true;
+     window.ec={config:{navigation_scrolling:'DISABLED',baseUrl:shop+'/online-store'}};
+     window._xnext_initialization_scripts=[{widgetType:'ProductBrowser',id:'mh-lookup',arg:['id=mh-lookup','views=grid(1,60)']}];
+     const script=document.createElement('script');
+     script.src='https://app.ecwid.com/script.js?126092259&data_platform=code';
+     script.onerror=()=>tell('unavailable');
+     script.onload=()=>{
+       try{Ecwid.OnPageLoaded.add(loaded);Ecwid.init()}catch{tell('unavailable')}
+     };
+     document.head.append(script);
+   }else{
+     try{Ecwid.openPage('search',{keyword:current.term})}catch{tell('unavailable')}
+   }
+ }
+ function loaded(page){
+   if(!current)return;
+   const term=String(page.keyword||page.keywords||page.filterParams?.keyword||'');
+   if(page.type!=='SEARCH'||key(term)!==key(current.term)){
+     // A different widget version may start on its default page.
+     if(!initialized){
+       initialized=true;
+       try{Ecwid.openPage('search',{keyword:current.term})}catch{tell('unavailable')}
+     }
+     return;
+   }
+   initialized=true;
+   clearTimeout(readTimer);
+   const job=current;
+   // Ecwid can announce a page before it attaches its grid.
+   function finish(retry){
+     if(job!==current)return;
+     if(next&&key(next.term)!==key(job.term)){current=null;pump();return}
+     const items=collect();
+     if(!items.length&&retry<3){readTimer=setTimeout(()=>finish(retry+1),180);return}
+     last={term:job.term,items};
+     tell('items',{serial:job.serial,items});current=null;pump();
+   }
+   readTimer=setTimeout(()=>finish(0),140);
+ }
+ addEventListener('message',e=>{
+   if(e.origin!==shop||e.source!==parent||e.data?.type!=='mh68:lookup')return;
+   const {serial,term}=e.data;
+   if(!Number.isSafeInteger(serial)||typeof term!=='string'||term.length<2||term.length>95||/[\x00-\x1f\x7f]/.test(term))return;
+   next={term,serial};pump();
+ });
+ tell('ready');
+})();
+</script>
+</body></html>
