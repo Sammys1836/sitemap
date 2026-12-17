@@ -36,29 +36,34 @@ export function mountCustomerArea(host,options={}){
  const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
  style.textContent=theme+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
  note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
- const storeKey='mh-auth-v1';
+ const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
+ // The browser preview keeps its session in this isolated script only.
+ const memory=new Map();
+ const tabStore=options.preview?{
+  getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)
+ }:sessionStorage;
  // Recovery and confirmation links often open a new tab. Share only short-lived
  // PKCE material across tabs. Never copy a password, session or token here.
  const verifier=k=>k.startsWith(storeKey+'-')&&k.endsWith('-code-verifier');
  const storage={
   getItem(k){
-   if(!verifier(k))return sessionStorage.getItem(k);
+   if(!verifier(k))return tabStore.getItem(k);
    try{
     const item=JSON.parse(localStorage.getItem(k));
     if(item?.expires>Date.now()&&typeof item.value==='string')return item.value;
     localStorage.removeItem(k);
    }catch{}
-   return sessionStorage.getItem(k);
+   return tabStore.getItem(k);
   },
   setItem(k,value){
    if(verifier(k)){
-    try{localStorage.setItem(k,JSON.stringify({value,expires:Date.now()+3600000}));sessionStorage.removeItem(k);return;}catch{}
+    try{localStorage.setItem(k,JSON.stringify({value,expires:Date.now()+3600000}));tabStore.removeItem(k);return;}catch{}
    }
-   sessionStorage.setItem(k,value);
+   tabStore.setItem(k,value);
   },
   removeItem(k){
    if(verifier(k))try{localStorage.removeItem(k);}catch{}
-   sessionStorage.removeItem(k);
+   tabStore.removeItem(k);
   }
  };
  const client=createClient(endpoint,key,{auth:{flowType:'pkce',storageKey:storeKey,storage,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
