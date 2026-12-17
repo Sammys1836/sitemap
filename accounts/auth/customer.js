@@ -1,3 +1,5 @@
+import {star,unitCheck,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
+import preferences from './preferences.css';
 // First-party account UI. Never attach to the Ecwid checkout or other frames.
 import { createClient } from '@supabase/supabase-js';
 import theme from '../theme.css';
@@ -16,12 +18,12 @@ const fields={
 };
 const field=(name,s={},wide=false)=>{
  const [label,autocomplete,type='text',size=90]=fields[name];
- let attrs=['display_name','instagram','phone','line2'].includes(name)?'':'required ';
+ let attrs=['instagram','line2'].includes(name)?'':'required ';
  if(name==='username')attrs+='autocapitalize="none" spellcheck="false" pattern="[a-zA-Z][a-zA-Z0-9._\\-]{2,29}" title="Start with a letter. Use 3–30 letters, numbers, dots, hyphens or underscores."';
  if(name==='country')attrs+='pattern="[A-Za-z]{2}" title="Two-letter country code, such as US"';
  if(name==='instagram')attrs+='pattern="@?[a-zA-Z0-9._]{1,30}" title="Use up to 30 letters, numbers, underscores or periods"';
  if(['next','repeat'].includes(name))attrs+='minlength="12"';
- return '<label class="'+(wide?'wide':'widePhone')+'">'+label+'<input type="'+type+'" name="'+name+'" '+attrs+' maxlength="'+size+'" autocomplete="'+autocomplete+'" value="'+(type==='password'?'':esc(s[name]))+'"></label>';
+ return '<label class="'+(wide?'wide':'widePhone')+'">'+label+(attrs.startsWith('required')?star:'')+'<input type="'+type+'" name="'+name+'" '+attrs+' maxlength="'+size+'" autocomplete="'+autocomplete+'" value="'+(type==='password'?'':esc(s[name]))+'"></label>';
 };
 function result(r){if(r.error)throw r.error;return r.data}
 const send=(label,alt='')=>'<div class="formend">'+alt+'<button type="submit" class="accent">'+label+'</button></div>';
@@ -34,7 +36,7 @@ const safeSku=id=>Number.isSafeInteger(id)&&id>0;
 export function mountCustomerArea(host,options={}){
  if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
  const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
- style.textContent=theme+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
+ style.textContent=theme+preferences+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
  note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
  const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
  // The browser preview keeps its session in this isolated script only.
@@ -70,6 +72,20 @@ export function mountCustomerArea(host,options={}){
  const auth=client.auth;
  let current=null,profile=null,addresses=[],saved=[],orders=null,tab='home',busy=false,revision=0,closed=false,idx=-1,google=false,offset=0;
  const authUI=inner=>{app.innerHTML='<div class="auth">'+inner+'</div>';};
+ let custom='';
+ function refreshPicture(){
+  if(!current)return;
+  paint(app,custom||googlePicture(current),profile?.display_name||current.user_metadata?.name,custom);
+ }
+ bindForms(app);
+ bindPhotos(app,async (url,box)=>{
+  if(!current)return;
+  const uid=current.id;
+  await options.photos?.set(uid,url);
+  if(current?.id!==uid)return;
+  custom=url;refreshPicture();
+  box.querySelector('.photoMsg').textContent=url?'Photo updated.':'Custom photo removed.';
+ });
  const back=()=>btn('signin','Back To Sign In','text signin-link');
  const gButton=()=>google?btn('google',googleIcon+'Continue With Google','google'):'';
  function signIn(){
@@ -77,7 +93,7 @@ export function mountCustomerArea(host,options={}){
  }
  function profileSheet(isNew){
   const seed=isNew?{first_name:current.user_metadata?.given_name||'',last_name:current.user_metadata?.family_name||'',display_name:current.user_metadata?.name||'',username:current.user_metadata?.requested_username||''}:profile;
-  return sheet('profile',isNew?'Step 1 · Account Details':'Account Details',grid(profileFields,seed)+send(isNew?'Continue To Shipping Address':'Save Details',isNew?btn('logout','Sign Out'):''));
+  return sheet('profile',isNew?'Step 1 · Account Details':'Account Details',photoControls(googlePicture(current))+(isNew?'<label>Email Address'+star+'<input type="email" readonly required value="'+esc(current.email)+'"></label>':'')+grid(isNew?profileFields.filter(k=>k!=='instagram'):profileFields,seed)+send(isNew?'Continue To Shipping Address':'Save Details',isNew?btn('logout','Sign Out'):''));
  }
  function shippingSetup(){
   idx=-1;tab='shipping';
@@ -87,7 +103,7 @@ export function mountCustomerArea(host,options={}){
  function addressSheet(setup=false){
   const a=addresses[idx]||{label:setup?'Home':'',country:'US',recipient:profile.first_name+' '+profile.last_name,phone:profile.phone};
   return sheet('address',setup?'Step 2 · Shipping Address':idx===-1?'Add Address':'Edit Address',
-   (setup?'<p class="desc">Save your default shipping address for faster checkout. You can add more addresses or change your default in My Account.</p>':'')+grid(['label','recipient','line1','line2','city','state','zip','country','phone'],a)+(setup?send('Save Address And Finish')+btn('skipShipping','Skip For Now','text signin-link'):'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default Shipping Address</label>'+send('Save Address',btn('addresses','Cancel'))));
+   (setup?'<p class="desc">Save your default shipping address for faster checkout. You can add more addresses or change your default in My Account.</p>':'')+grid(['label','recipient','line1','line2'],a)+unitCheck(a.line2?.trim())+grid(['city','state','zip','country','phone'],a)+(setup?send('Save Address And Finish')+btn('skipShipping','Skip For Now','text signin-link'):'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default Shipping Address</label>'+send('Save Address',btn('addresses','Cancel'))));
  }
  const storeBtn=(name,label)=>btn(name,label,'outline','arrow');
  function addressCard(a,i){
@@ -107,18 +123,23 @@ export function mountCustomerArea(host,options={}){
   if(tab==='wishlist')content='<section class="panel">'+title('My Wishlist',storeBtn('nativeWishlist','Store Favorites'))+(saved.length?saved.map(({product_id:n},i)=>'<div class="line"><a style="color:white" href="/online-store/#!/~/product/id='+n+'">'+esc(options.products?.[n]?.name||'Product #'+n)+'</a>'+btn('unwish','Remove','ghost','',i)+'</div>').join(''):'<p>Open Store Favorites to view your existing wishlist.</p>')+'</section>';
   if(tab==='orders')content='<section class="panel">'+title('My Orders',storeBtn('nativeOrders','Order History & Buy Again'))+
     (!orders?'<p>Loading orders…</p>':orders.status!=='ready'?'<p>Open your store order history to view earlier purchases and buy again.</p>':!orders.orders.length?'<p>No orders found.</p>':orders.orders.map(o=>'<article class="line"><div><h3>#'+esc(o.number)+'</h3><p>'+esc(o.createdAt.slice(0,10))+' · '+esc(o.fulfillmentStatus.replaceAll('_',' '))+'</p>'+o.items.map(p=>'<div>'+p.quantity+' × '+esc(p.name)+'</div>').join('')+'</div><b>'+esc(o.currency)+' '+o.total.toFixed(2)+'</b></article>').join(''))+'<div class="buttons">'+(offset?btn('first','Newest'):'')+(orders?.nextOffset?btn('next','Older Orders'):'')+'</div></section>';
-  app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);
+  app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
  }
  async function load(){
   const tag=++revision;
   const u=result(await auth.getUser()).user;
   if(current&&current.id!==u.id){clear();return signIn();}
   if(tag!==revision||closed)return;
+  if(!current&&options.photos){
+   const photo=await options.photos.get(u.id).catch(()=>'');
+   if(tag!==revision||closed)return;
+   custom=typeof photo==='string'&&photo.startsWith('data:image/webp;base64,')?photo:'';
+  }
   current=u;
   const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
   if(tag!==revision||closed)return;
   profile=owned;
-  if(!profile){authUI(profileSheet(true));return;}
+  if(!profile){authUI(profileSheet(true));refreshPicture();return;}
   const [a,w]=await Promise.all([
     client.from('addresses').select('*').eq('user_id',u.id).order('is_default',{ascending:false}).order('created_at'),
     client.from('wishlist').select('product_id').eq('user_id',u.id).order('created_at',{ascending:false})
@@ -133,7 +154,7 @@ export function mountCustomerArea(host,options={}){
   orders=r.error||!r.data?{status:'pending'}:r.data;display();
  }
  function clear(){
-  ++revision;current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
+  ++revision;custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
  }
  const passwordMatches=d=>d.next===d.repeat&&d.next.length>=12;
  async function submit(form){
@@ -164,7 +185,7 @@ export function mountCustomerArea(host,options={}){
    }
    if(!current)return;
    if(task==='profile'){
-    const record=Object.fromEntries(profileFields.map(k=>[k,d[k]]));
+    const record=Object.fromEntries(profileFields.map(k=>[k,d[k]??'']));
     if(profile)result(await client.from('profiles').update(record).eq('id',current.id).select('id').single());
     else {
      result(await client.from('profiles').insert({...record,id:current.id}).select('id').single());

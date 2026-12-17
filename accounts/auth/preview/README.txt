@@ -18,3 +18,4 @@ No access to other sites is requested. The sign-in flow redirects through Supaba
 
 New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
+Custom profile pictures are saved in local extension storage for this browser only. Removing the extension removes those photos. Google pictures require a Google identity that supplies a photo.

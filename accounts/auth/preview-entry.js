@@ -11,7 +11,11 @@ if(here()&&!document.querySelector('#mh-private-preview')){
  document.body.append(shell);
  shell.showModal();
  const face=new FontFace("Sora","url("+font+")",{weight:"400 800"});document.fonts.add(face);face.load().catch(()=>{});
- const unit=mountCustomerArea(root.querySelector('section'),{preview:true});
+ const unit=mountCustomerArea(root.querySelector('section'),{preview:true,photos:{
+  async get(uid){const key='photo-'+uid;return (await globalThis.chrome?.storage?.local?.get(key))?.[key];},
+  async set(uid,value){const key='photo-'+uid;const store=globalThis.chrome?.storage?.local;if(!store)return;
+   if(value)await store.set({[key]:value});else await store.remove(key);}
+ }});
  const timer=setInterval(()=>{if(!here()||!shell.isConnected)stop()},500);
  function stop(){document.fonts.delete(face);clearInterval(timer);removeEventListener('pagehide',stop);unit?.dispose();shell.remove();}
  root.querySelector('button').onclick=stop;
