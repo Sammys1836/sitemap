@@ -117,7 +117,7 @@ class MockStore:
             return send({"id": UID})
         if path == "/rest/v1/addresses":
             if verb == "POST":
-                row = dict(**body, id="22222222-2222-4222-8222-222222222222", is_default=False)
+                row = dict(**body, id="22222222-2222-4222-8222-222222222222", is_default=not self.addresses)
                 self.addresses.append(row)
                 return send({"id": row["id"]}, 201)
             if "id" in query:
@@ -248,6 +248,7 @@ def exercise_login(browser, width, google=False):
 def exercise_signup(browser):
     mock = MockStore(browser, 390)
     mock.profile = None
+    mock.addresses = []
     p = mock.page
     action(p, "register")
     expect(p.locator("[data-act=google]")).to_have_count(0)
@@ -267,7 +268,10 @@ def exercise_signup(browser):
     expect(p.locator("input[name=username]")).to_have_value("tester")
     fill(p, first_name="Test", last_name="Shopper")
     submit(p, "profile")
+    expect(p.locator("input[name=recipient]")).to_have_value("Test Shopper")
+    action(p,"skipShipping")
     expect(p.locator(".banner")).to_contain_text("Test")
+    assert not mock.addresses
     assert mock.profile["id"] == UID
     mock.close()
     print("PASS signup, password confirmation, finish setup, new profile")

@@ -9,9 +9,12 @@ The live site is unchanged. Only a browser with this extension sees the panel.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
 4. Look for Private Preview. Click Continue with Google. Choose your test account.
-5. After Google returns, look for Choose Your Username or My Account.
+5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
 The preview session is held in memory. Reloading closes that session locally.
 Closing the preview does not delete saved data. Use Sign Out before closing.
 No access to other sites is requested. The sign-in flow redirects through Supabase to Google.
+
+New profiles can save a default shipping address or choose Skip For Now.
+Existing profiles without addresses can select Preview Shipping Step on the dashboard.

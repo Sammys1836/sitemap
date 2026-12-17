@@ -29,7 +29,7 @@ function renderRail(model,tab){
 }
 function banner(p){
  const name=p.display||p.first||'';
- return '<section class="banner panel"><div><h2>Welcome back'+(name?', '+esc(name):'')+'</h2><p>Track orders, revisit favorites and manage your details.</p></div><svg class="motif" viewBox="0 0 300 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">'+
+ return '<section class="banner panel"><div><h2>Welcome Back'+(name?', '+esc(name):'')+'</h2><p>Track orders, revisit favorites and manage your details.</p></div><svg class="motif" viewBox="0 0 300 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">'+
  Array.from({length:16},(_,i)=>'<path d="M'+(4+i*6)+' 174 C'+(220-i*5)+' '+(138-i*5)+' '+(106+i*10)+' '+(75+i*4)+' '+(231+i*8)+' -16" stroke="rgba(255,105,139,'+(.14+.014*i)+')"/>').join('')+'</svg></section>';
 }
 function savedStrip(items){
@@ -37,7 +37,7 @@ function savedStrip(items){
  return '<div class="strip">'+items.slice(0,3).map(p=>'<div>'+photo(p)+'<b class="ellipsis" title="'+esc(p.name)+'">'+esc(p.short||p.name)+'</b>'+(p.price!=null?'<span>'+money(p.price)+'</span>':'')+'</div>').join('')+'</div>';
 }
 function addressText(a,primary=false){
- return '<div class="align">'+icon('addresses')+'<h3>'+esc(a.label||'Shipping address')+'</h3>'+(primary?'<span class="badge default">Default</span>':'')+'</div><p class="address"><strong>'+esc(a.recipient)+'</strong>'+[a.line1,a.line2,[a.city,[a.state,a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.country&&!['US','United States'].includes(a.country)?a.country:'',a.phone].filter(Boolean).map(esc).join('<br>')+'</p>';
+ return '<div class="align">'+icon('addresses')+'<h3>'+esc(a.label||'Shipping Address')+'</h3>'+(primary?'<span class="badge default">Default</span>':'')+'</div><p class="address"><strong>'+esc(a.recipient)+'</strong>'+[a.line1,a.line2,[a.city,[a.state,a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.country&&!['US','United States'].includes(a.country)?a.country:'',a.phone].filter(Boolean).map(esc).join('<br>')+'</p>';
 }
 function frame(model,tab,content){
  return '<div class="row pageTitle"><h1>My Account</h1><div class="buttons">'+btn('logout','Sign Out','ghost','logout')+'</div></div><div class="stage">'+renderRail(model,tab)+'<div class="well" tabindex="-1">'+content+'</div></div>';

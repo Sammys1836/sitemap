@@ -7,12 +7,12 @@ const key='sb_publishable_1OLdLkPgtQvmSuC5SDTtUA_rxF0rlQJ'; // publishable brows
 const dest='https://www.magmahookah.com/online-store/account';
 const destination=new URL(dest);
 const fields={
- username:['Username','username','text',30],first_name:['First name','given-name'],last_name:['Last name','family-name'],
- display_name:['Display name','nickname'],instagram:['Instagram username','off','text',31],phone:['Phone','tel','tel',40],
- email:['Email address','email','email',254],password:['Password','current-password','password',256],
- next:['New password','new-password','password',256],repeat:['Confirm password','new-password','password',256],
- label:['Address label','off'],recipient:['Full name','shipping name','text',180],line1:['Street address','shipping address-line1','text',180],line2:['Apt, suite or unit','shipping address-line2','text',180],
- city:['City','shipping address-level2'],state:['State or province','shipping address-level1'],zip:['ZIP or postal code','shipping postal-code','text',20],country:['Country code','shipping country','text',2]
+ username:['Username','username','text',30],first_name:['First Name','given-name'],last_name:['Last Name','family-name'],
+ display_name:['Display Name','nickname'],instagram:['Instagram Username','off','text',31],phone:['Phone','tel','tel',40],
+ email:['Email Address','email','email',254],password:['Password','current-password','password',256],
+ next:['New Password','new-password','password',256],repeat:['Confirm Password','new-password','password',256],
+ label:['Address Label','off'],recipient:['Full Name','shipping name','text',180],line1:['Street Address','shipping address-line1','text',180],line2:['Apt, Suite Or Unit','shipping address-line2','text',180],
+ city:['City','shipping address-level2'],state:['State Or Province','shipping address-level1'],zip:['ZIP Or Postal Code','shipping postal-code','text',20],country:['Country Code','shipping country','text',2]
 };
 const field=(name,s={},wide=false)=>{
  const [label,autocomplete,type='text',size=90]=fields[name];
@@ -70,28 +70,34 @@ export function mountCustomerArea(host,options={}){
  const auth=client.auth;
  let current=null,profile=null,addresses=[],saved=[],orders=null,tab='home',busy=false,revision=0,closed=false,idx=-1,google=false,offset=0;
  const authUI=inner=>{app.innerHTML='<div class="auth">'+inner+'</div>';};
- const back=()=>btn('signin','Back to Sign In','text signin-link');
- const gButton=()=>google?btn('google',googleIcon+'Continue with Google','google'):'';
+ const back=()=>btn('signin','Back To Sign In','text signin-link');
+ const gButton=()=>google?btn('google',googleIcon+'Continue With Google','google'):'';
  function signIn(){
   authUI(sheet('login','Sign In',field('username',{},true)+field('password',{},true)+send('Sign In')+gButton()+ '<div class="row bottom">'+btn('register','Create Account','text')+btn('forgot','Forgot Password?','text')+'</div>'+btn('finish','Finish Email Verification','text signin-link')));
  }
  function profileSheet(isNew){
   const seed=isNew?{first_name:current.user_metadata?.given_name||'',last_name:current.user_metadata?.family_name||'',display_name:current.user_metadata?.name||'',username:current.user_metadata?.requested_username||''}:profile;
-  return sheet('profile',isNew?'Choose Your Username':'Account Details',grid(profileFields,seed)+send(isNew?'Finish Setup':'Save Details',isNew?btn('logout','Sign Out'):''));
+  return sheet('profile',isNew?'Step 1 · Account Details':'Account Details',grid(profileFields,seed)+send(isNew?'Continue To Shipping Address':'Save Details',isNew?btn('logout','Sign Out'):''));
  }
- function addressSheet(){
-  const a=addresses[idx]||{country:'US',recipient:profile.first_name+' '+profile.last_name,phone:profile.phone};
-  return sheet('address',idx===-1?'Add Address':'Edit Address',grid(['label','recipient','line1','line2','city','state','zip','country','phone'],a)+'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default shipping address</label>'+send('Save Address',btn('addresses','Cancel')));
+ function shippingSetup(){
+  idx=-1;tab='shipping';
+  authUI(addressSheet(true));
+  app.querySelector('h2')?.scrollIntoView({block:'nearest'});
+ }
+ function addressSheet(setup=false){
+  const a=addresses[idx]||{label:setup?'Home':'',country:'US',recipient:profile.first_name+' '+profile.last_name,phone:profile.phone};
+  return sheet('address',setup?'Step 2 · Shipping Address':idx===-1?'Add Address':'Edit Address',
+   (setup?'<p class="desc">Save your default shipping address for faster checkout. You can add more addresses or change your default in My Account.</p>':'')+grid(['label','recipient','line1','line2','city','state','zip','country','phone'],a)+(setup?send('Save Address And Finish')+btn('skipShipping','Skip For Now','text signin-link'):'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default Shipping Address</label>'+send('Save Address',btn('addresses','Cancel'))));
  }
  const storeBtn=(name,label)=>btn(name,label,'outline','arrow');
  function addressCard(a,i){
-  return '<section class="panel">'+addressText(a,a.is_default)+'<div class="bottom buttons">'+btn('edit','Edit','text','edit',i)+(a.is_default?'':btn('default','Set Default','outline','',i))+btn('remove','Remove','ghost danger','',i)+'</div>'+(options.useAddress?'<div class="bottom">'+btn('use','Use for Cart','accent','cart',i)+'</div>':'')+'</section>';
+  return '<section class="panel">'+addressText(a,a.is_default)+'<div class="bottom buttons">'+btn('edit','Edit','text','edit',i)+(a.is_default?'':btn('default','Set Default','outline','',i))+btn('remove','Remove','ghost danger','',i)+'</div>'+(options.useAddress?'<div class="bottom">'+btn('use','Use For Cart','accent','cart',i)+'</div>':'')+'</section>';
  }
  function display(){
   if(closed||!current||!profile)return;
   const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length||null};
   let content='';
-  if(tab==='home')content=banner(model.profile)+'<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+'<p>Review past orders and buy available items again.</p></section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add'))+'</section></div>';
+  if(tab==='home')content=banner(model.profile)+'<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+'<p>Review past orders and buy available items again.</p></section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add')+(options.preview?btn('tryShipping','Preview Shipping Step','text signin-link'):''))+'</section></div>';
   const providers=current.app_metadata?.providers;
   const googleOnly=Array.isArray(providers)&&providers.includes('google')&&!providers.includes('email');
   const setupPassword=()=>'<section class="panel">'+title('Password Sign-In')+'<p>You use Google to sign in. To also sign in with your username and a password, request a setup link at '+esc(current.email)+'.</p><div class="bottom">'+btn('setupPassword','Send Password Setup Link','outline')+'</div></section>';
@@ -160,7 +166,11 @@ export function mountCustomerArea(host,options={}){
    if(task==='profile'){
     const record=Object.fromEntries(profileFields.map(k=>[k,d[k]]));
     if(profile)result(await client.from('profiles').update(record).eq('id',current.id).select('id').single());
-    else result(await client.from('profiles').insert({...record,id:current.id}).select('id').single());
+    else {
+     result(await client.from('profiles').insert({...record,id:current.id}).select('id').single());
+     if(closed)return;
+     profile=record;return shippingSetup();
+    }
     await load();note.textContent='Your profile is saved.';return;
    }
    if(task==='address'){
@@ -172,7 +182,10 @@ export function mountCustomerArea(host,options={}){
     let r=idx<0?client.from('addresses').insert({...d,user_id:current.id}):client.from('addresses').update(d).eq('id',addresses[idx].id).eq('user_id',current.id);
     const row=result(await r.select('id').single());
     if(make)result(await client.rpc('set_default_address',{p_id:row.id}));
-    tab='addresses';await load();note.textContent='Address saved.';return;
+    const onboarding=tab==='shipping';
+    tab=onboarding?'home':'addresses';
+    if(onboarding)authUI('<p role="status">Address saved. Loading your dashboard…</p>');
+    await load();note.textContent='Address saved.';return;
    }
    if(task==='email'){
     if(d.email===current.email)return err('Enter a different email address.');
@@ -203,8 +216,10 @@ export function mountCustomerArea(host,options={}){
   if(a==='google'&&google){result(await auth.signInWithOAuth({provider:'google',options:{redirectTo:dest,scopes:'openid email profile',queryParams:{prompt:'select_account'}}}));return;}
   if(a==='forgot'){authUI(sheet(a,'Reset Password',field('email')+send('Send Reset Email')+back()));return;}
   if(a==='finish'){authUI(sheet(a,'Finish Setup','<p class="desc">After confirming your email, sign in once to choose your username.</p>'+grid(['email','password'])+send('Continue')+back()));return;}
-  if(a==='register'){authUI(sheet(a,'Create an Account',grid(['username','email','next','repeat'])+'<p class="sample">Choose a password with at least 12 characters. Confirm your email once to finish setup.</p>'+send('Create Account')+gButton()+back()));return;}
+  if(a==='register'){authUI(sheet(a,'Create An Account',grid(['username','email','next','repeat'])+'<p class="sample">Choose a password with at least 12 characters. Confirm your email once to finish setup.</p>'+send('Create Account')+gButton()+back()));return;}
   if(!current||!profile)return;
+  if(a==='tryShipping'&&options.preview&&!addresses.length)return shippingSetup();
+  if(a==='skipShipping'&&tab==='shipping'){tab='home';return await load();}
   if(['home','details','addresses','wishlist','orders'].includes(a)){
    tab=a;if(tab==='orders')return await fetchOrders();display();return;
   }
@@ -270,11 +285,11 @@ export function mountCustomerArea(host,options={}){
     const {error,data}=await auth.exchangeCodeForSession(code,flow?{flowId:flow}:undefined);
     if(error){await provider;signIn();note.textContent='That link has expired or was opened in another browser. Open a fresh link in the browser where you started.';return;}
     if(recovering||data?.redirectType==='recovery'){
-     current=data.user;authUI(sheet('recovery','Set a Password',grid(['next','repeat'])+send('Save Password')));return;
+     current=data.user;authUI(sheet('recovery','Set A Password',grid(['next','repeat'])+send('Save Password')));return;
     }
   }
   const session=result(await auth.getSession()).session;
-  if(session){try{await load();}catch{clear();authUI(btn('logout','Start a New Session'));}return;}
+  if(session){try{await load();}catch{clear();authUI(btn('logout','Start A New Session'));}return;}
   if(!closed){signIn();if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';}
  });
  return {dispose(){closed=true;clear();sub.data.subscription.unsubscribe();auth.stopAutoRefresh();auth.dispose?.();root.replaceChildren();},
