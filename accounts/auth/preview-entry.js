@@ -40,11 +40,6 @@ function start(){
   async openStore(op,email){await action(frame(),op,email);view(true);},
   async signOutStore(email){return action(frame(),'logout',email);},
   async useAddress(address,email){const f=frame();await makeCheckout(f).useAddress(address,email);view(true);},
-  photos:{
-   async get(uid){const key='photo-'+uid;return (await globalThis.chrome?.storage?.local?.get(key))?.[key];},
-   async set(uid,value){const key='photo-'+uid;const store=globalThis.chrome?.storage?.local;if(!store)return;
-    if(value)await store.set({[key]:value});else await store.remove(key);}
-  }
  });
  if(!unit)return stop();
  slot.setAttribute(marker,'account');

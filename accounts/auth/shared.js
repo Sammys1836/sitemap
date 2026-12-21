@@ -23,7 +23,7 @@ function renderRail(model,tab){
  const p=model.profile, name=p.display||[p.first,p.last].filter(Boolean).join(' ')||'My Account';
  const letters=name.split(/\s+/u).filter(Boolean).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase();
  return '<aside class="sidebar panel"><div class="ident"><div class="avatar">'+esc(letters)+'</div><div class="grow"><b class="ellipsis">'+esc(name)+'</b><div class="email ellipsis">'+esc(p.email)+'</div></div></div><nav class="switch" aria-label="My Account">'+tabdefs.map(([key,label,short])=>{
-  const n=key==='wishlist'&&model.wishlistCount!=null?model.wishlistCount:key==='addresses'?model.addresses.length:null;
+  const n=key==='wishlist'&&model.wishlistCount!=null?model.wishlistCount:key==='addresses'?model.addresses.length:key==='orders'?model.orderCount:null;
   return '<button type="button" aria-label="'+label+'" data-act="'+key+'"'+(tab===key?' aria-current="page"':'')+'>'+icon(key)+'<span class="desktop">'+label+'</span><span class="mobile">'+short+'</span>'+(n!=null?'<span class="counter">'+Number(n)+'</span>':'')+'</button>';
  }).join('')+'</nav>'+btn('logout','Sign Out','exit','logout')+'</aside>';
 }

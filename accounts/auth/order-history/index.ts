@@ -54,7 +54,12 @@ function order(row: Row, customerId: number) {
     items:row.items.map(item=>{
       if (typeof item?.name!=='string'|| !Number.isSafeInteger(item.quantity) ||
           item.quantity<1) throw new Error('Invalid item');
-      return {name:item.name,quantity:item.quantity};
+      const productId=item.productId, image=item.imageUrl;
+      const imageUrl=typeof image==='string' && image.length<=512 &&
+        /^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/126092259\/[a-zA-Z0-9_./-]+$/.test(image) && !image.includes('..')?image:null;
+      return {name:item.name,quantity:item.quantity,
+       ...(typeof productId==='number' && Number.isSafeInteger(productId) && productId>0?{productId}:{}),
+       ...(imageUrl?{imageUrl}:{})};
     })
   };
 }
@@ -123,7 +128,7 @@ export function orderHistory(env: Env,http: typeof fetch = fetch) {
       if(current?.id!==id||normalized(current.email)!==email)return pending();
       const params=new URLSearchParams({
         customerId:String(id), offset:String(offset),limit:String(limit),
-        responseFields:'total,offset,items(id,customerId,createTimestamp,total,paymentStatus,fulfillmentStatus,items(name,quantity))'
+        responseFields:'total,offset,items(id,customerId,createTimestamp,total,paymentStatus,fulfillmentStatus,items(name,quantity,productId,imageUrl))'
       });
       const orders=await get(store+'/orders?'+params,auth);
       if(!orders.ok)return reject(503);
@@ -133,7 +138,7 @@ export function orderHistory(env: Env,http: typeof fetch = fetch) {
       const clean=result.items.map((item: Row)=>order(item,id));
       if(!await active())return reject(403);
       const next=offset+clean.length;
-      return reply({status:'ready',orders:clean,nextOffset:clean.length&&next<result.total?next:null});
+      return reply({status:'ready',total:result.total,orders:clean,nextOffset:clean.length&&next<result.total?next:null});
     }catch{return reject(503);}
   };
 }

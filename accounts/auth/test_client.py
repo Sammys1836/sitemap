@@ -108,8 +108,8 @@ class MockStore:
             return send(USER)
         if path == "/functions/v1/order-history":
             order = dict(number="A123", createdAt="2026-01-01", fulfillmentStatus="DELIVERED", total=30.99,
-                         currency="USD", items=[{"name": "Example order", "quantity": 1}])
-            return send(dict(status="ready", orders=[order]))
+                         currency="USD", items=[{"name": "Example order", "quantity": 1,"productId":123}])
+            return send(dict(status="ready",total=1, orders=[order]))
         if path == "/rest/v1/profiles":
             if verb == "GET":
                 return send([self.profile] if self.profile else [])
@@ -136,6 +136,9 @@ class MockStore:
             self.addresses.sort(key=lambda a: not a["is_default"])
             return route.fulfill(status=204, headers=CORS)
         if path == "/rest/v1/wishlist":
+            if verb == "POST":
+                self.saved.insert(0,body)
+                return route.fulfill(status=201,headers=CORS)
             if verb == "DELETE":
                 self.saved.clear()
                 return route.fulfill(status=204, headers=CORS)

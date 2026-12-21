@@ -49,7 +49,7 @@ test('exact customer & order ownership, filtered fields, nonprivileged session r
  assert.equal(calls[2].u.searchParams.get('user_id'),'eq.'+id)
  assert.equal(calls[4].u.searchParams.get('customerId'),'41')
  assert.equal(calls[5].u.pathname,'/rest/v1/profiles')
- assert.deepEqual(body,{status:'ready',orders:[{id:'ABC-1',number:'ABC-1',createdAt:'2024-01-01T00:00:00.000Z',
+ assert.deepEqual(body,{status:'ready',total:1,orders:[{id:'ABC-1',number:'ABC-1',createdAt:'2024-01-01T00:00:00.000Z',
  total:8.75,currency:'USD',paymentStatus:'PAID',fulfillmentStatus:'SHIPPED',items:[{name:'Sample',quantity:2}]}],nextOffset:null})
 })
 test('orders are paginated and do not accept caller-supplied identifiers',async()=>{
@@ -87,4 +87,10 @@ test('fail closed when any one order is foreign or ambiguous',async()=>{
   const r=await run({page:{offset:0,total:2,items:[order,{...order,customerId:value}]}})
   assert.equal(r.status,503);assert.deepEqual(r.body,{error:'unavailable'})
  }
+})
+test('only valid product ids and this store’s images are returned',async()=>{
+ const imageUrl='https://d2j6dbq0eux0bg.cloudfront.net/images/126092259/products/123/456.jpg';
+ const items=[{name:'First',quantity:1,productId:123,imageUrl},{name:'Second',quantity:2,productId:-1,imageUrl:'https://example.com/a.jpg'}]
+ const {body}=await run({page:{total:1,offset:0,items:[{...order,items}]}})
+ assert.deepEqual(body.orders[0].items,[items[0],{name:'Second',quantity:2}])
 })

@@ -46,7 +46,7 @@ export function googlePicture(user){
  return '';
 }
 export function photoControls(google,offline=false){
- return '<div class="photoBox"><div class="avatar"> </div><div><h3>Profile Picture</h3><p class="desc">'+(offline?'Sample account · Google photo available after Google sign-in.':google?'Your Google photo is used unless you choose another picture.':'Choose a photo or keep your initials.')+'</p><div class="buttons"><button type="button" class="outline mini" data-photo-pick>Choose Photo</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile Picture"><button type="button" class="text" data-photo-clear>'+ (google?'Use Google Photo':'Remove Photo')+'</button></div><small>JPG, PNG or WebP up to 5 MB · '+(offline?'Preview only':'Custom photos stay in this browser')+'</small><p class="photoMsg" aria-live="polite"></p></div></div>';
+ return '<div class="photoBox"><div class="avatar"> </div><div><h3>Profile Picture</h3><p class="desc">'+(offline?'Sample account · Google photo available after Google sign-in.':google?'Your Google photo is used unless you choose another picture.':'Choose a photo or keep your initials.')+'</p><div class="buttons"><button type="button" class="outline mini" data-photo-pick>Choose Photo</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile Picture"><button type="button" class="text" data-photo-clear>'+ (google?'Use Google Photo':'Remove Photo')+'</button></div><small>JPG, PNG or WebP up to 5 MB · '+(offline?'Preview only':'Saved to your account')+'</small><p class="photoMsg" aria-live="polite"></p></div></div>';
 }
 export function paint(scope,url,name,custom){
  for(const a of scope.querySelectorAll('.avatar')){

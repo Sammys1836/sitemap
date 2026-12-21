@@ -18,4 +18,4 @@ This extension also runs in the embedded Wix Ecwid store frame. Select Open Ecwi
 
 New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
-Custom profile pictures are saved in local extension storage for this browser only. Removing the extension removes those photos. Google pictures require a Google identity that supplies a photo.
+Your account photo and wishlist are saved to your profile. Choose your photo again if it was saved only in an older extension. Use My Orders to save products to My Wishlist. Store Favorites remains separate until store integration is complete. Open a product to check current pricing, options and availability. Google pictures require a Google identity that supplies a photo.

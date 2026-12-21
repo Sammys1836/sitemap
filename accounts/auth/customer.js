@@ -1,3 +1,4 @@
+import {dashboard,wishlist,historyPanel} from './dashboard.js';
 import fusion from './fusion.css';
 import {star,unitCheck,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
 import preferences from './preferences.css';
@@ -73,7 +74,7 @@ export function mountCustomerArea(host,options={}){
  const auth=client.auth;
  let current=null,profile=null,addresses=[],saved=[],orders=null,tab='home',busy=false,revision=0,closed=false,idx=-1,google=false,offset=0;
  const authUI=inner=>{app.innerHTML='<div class="auth">'+inner+'</div>';};
- let custom='';
+ let custom='',recent=null,requestId=0;
  function refreshPicture(){
   if(!current)return;
   paint(app,custom||googlePicture(current),profile?.display_name||current.user_metadata?.name,custom);
@@ -82,7 +83,10 @@ export function mountCustomerArea(host,options={}){
  bindPhotos(app,async (url,box)=>{
   if(!current)return;
   const uid=current.id;
-  await options.photos?.set(uid,url);
+  if(!profile){
+   custom=url;refreshPicture();box.querySelector('.photoMsg').textContent='Your photo will be saved when you finish this step.';return;
+  }
+  result(await client.from('profiles').update({photo_webp:url||null}).eq('id',uid).select('id').single());
   if(current?.id!==uid)return;
   custom=url;refreshPicture();
   box.querySelector('.photoMsg').textContent=url?'Photo updated.':'Custom photo removed.';
@@ -112,18 +116,19 @@ export function mountCustomerArea(host,options={}){
  }
  function display(){
   if(closed||!current||!profile)return;
-  const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length||null};
+  const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length,orderCount:recent?.total};
   let content='';
-  if(tab==='home')content='<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+(orders?.status==='ready'&&orders.orders.length?'<div class="line"><div><h3>Order #'+esc(orders.orders[0].number)+'</h3><p>'+esc(orders.orders[0].fulfillmentStatus.replaceAll('_',' '))+'</p></div><b>'+esc(orders.orders[0].currency)+' '+orders.orders[0].total.toFixed(2)+'</b></div>':'<p>Review past orders and buy available items again.</p>')+'</section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add')+(options.preview?btn('tryShipping','Preview Shipping Step','text signin-link'):''))+'</section></div>';
+  if(tab==='home')content=dashboard({addresses,saved,products:options.products,recent,preview:options.preview});
   const providers=current.app_metadata?.providers;
-  const googleOnly=Array.isArray(providers)&&providers.includes('google')&&!providers.includes('email');
+  const googleLinked=providers?.includes('google')||current.identities?.some(i=>i.provider==='google');
+  const googleOnly=googleLinked&&!providers?.includes('email');
+  const security='<section class="panel">'+title('Sign-In &amp; Security')+'<div class="line"><b>Google</b><span class="badge">'+(googleLinked?'Connected':'Not Connected')+'</span></div></section>';
   const setupPassword=()=>'<section class="panel">'+title('Password Sign-In')+'<p>You use Google to sign in. To also sign in with your username and a password, request a setup link at '+esc(current.email)+'.</p><div class="bottom">'+btn('setupPassword','Send Password Setup Link','outline')+'</div></section>';
-  if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
+  if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+security+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
   if(tab==='addresses')content='<section class="panel collection">'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
   if(tab==='editor')content=addressSheet();
-  if(tab==='wishlist')content='<section class="panel">'+title('My Wishlist',storeBtn('nativeWishlist','Store Favorites'))+(saved.length?saved.map(({product_id:n},i)=>'<div class="line"><a style="color:white" href="/online-store/#!/~/product/id='+n+'">'+esc(options.products?.[n]?.name||'Product #'+n)+'</a>'+btn('unwish','Remove','ghost','',i)+'</div>').join(''):'<p>Open Store Favorites to view your existing wishlist.</p>')+'</section>';
-  if(tab==='orders')content='<section class="panel">'+title('My Orders',storeBtn('nativeOrders','Order History & Buy Again'))+
-    (!orders?'<p>Loading orders…</p>':orders.status!=='ready'?'<p>Open your store order history to view earlier purchases and buy again.</p>':!orders.orders.length?'<p>No orders found.</p>':orders.orders.map(o=>'<article class="line"><div><h3>#'+esc(o.number)+'</h3><p>'+esc(o.createdAt.slice(0,10))+' · '+esc(o.fulfillmentStatus.replaceAll('_',' '))+'</p>'+o.items.map(p=>'<div>'+p.quantity+' × '+esc(p.name)+'</div>').join('')+'</div><b>'+esc(o.currency)+' '+o.total.toFixed(2)+'</b></article>').join(''))+'<div class="buttons">'+(offset?btn('first','Newest'):'')+(orders?.nextOffset?btn('next','Older Orders'):'')+'</div></section>';
+  if(tab==='wishlist')content=wishlist(saved,options.products);
+  if(tab==='orders')content=historyPanel(orders,saved,offset);
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
  }
  let connectedUser='';
@@ -132,22 +137,22 @@ export function mountCustomerArea(host,options={}){
   const u=result(await auth.getUser()).user;
   if(current&&current.id!==u.id){clear();return signIn();}
   if(tag!==revision||closed)return;
-  if(!current&&options.photos){
-   const photo=await options.photos.get(u.id).catch(()=>'');
-   if(tag!==revision||closed)return;
-   custom=typeof photo==='string'&&photo.startsWith('data:image/webp;base64,')?photo:'';
-  }
+  const changed=current&&current.email!==u.email;
+  if(changed){recent=orders=null;offset=0;}
   current=u;
   const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
   if(tag!==revision||closed)return;
   profile=owned;
+  custom=owned?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?owned.photo_webp:'';
   if(!profile){authUI(profileSheet(true));refreshPicture();return;}
   const [a,w]=await Promise.all([
     client.from('addresses').select('*').eq('user_id',u.id).order('is_default',{ascending:false}).order('created_at'),
-    client.from('wishlist').select('product_id').eq('user_id',u.id).order('created_at',{ascending:false})
+    client.from('wishlist').select('product_id,product_name,image_url').eq('user_id',u.id).order('created_at',{ascending:false})
   ]);
   if(tag!==revision||closed)return;
   addresses=result(a);saved=result(w).filter(x=>safeSku(x.product_id));display();
+  if(tab==='home')void fetchOrders(0,true);
+  if(tab==='orders')void fetchOrders(offset);
   if(options.connectStore&&connectedUser!==u.id){
    connectedUser=u.id;
    const valid=()=>!closed&&current?.id===u.id&&current.email===u.email;
@@ -158,14 +163,21 @@ export function mountCustomerArea(host,options={}){
    if(state==='connected')note.textContent='Signed in to the store.';
   }
  }
- async function fetchOrders(n=0){
-  const tag=revision;offset=n;orders=null;display();
-  const r=await client.functions.invoke('order-history',{body:{offset:n}});
-  if(closed||tag!==revision||tab!=='orders')return;
-  orders=r.error||!r.data?{status:'pending'}:r.data;display();
+ async function fetchOrders(n=0,summary=false){
+  const tag=revision,seq=++requestId;
+  if(!summary){offset=n;orders=null;display();}
+  let page={status:'error'};
+  try{
+   const r=await client.functions.invoke('order-history',{body:{offset:n},signal:AbortSignal.timeout(16000)});
+   if(!r.error&&(r.data?.status==='pending'||(r.data?.status==='ready'&&Array.isArray(r.data.orders))))page=r.data;
+  }catch{}
+  if(closed||tag!==revision||seq!==requestId)return;
+  if(n===0)recent=page;
+  if(!summary)orders=page;
+  if(tab===(summary?'home':'orders'))display();
  }
  function clear(){
-  ++revision;connectedUser='';custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
+  ++revision;offset=0;recent=null;connectedUser='';custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
  }
  const passwordMatches=d=>d.next===d.repeat&&d.next.length>=12;
  async function submit(form){
@@ -201,7 +213,12 @@ export function mountCustomerArea(host,options={}){
     else {
      result(await client.from('profiles').insert({...record,id:current.id}).select('id').single());
      if(closed)return;
-     profile=record;return shippingSetup();
+     profile=record;
+     if(custom){
+      const r=await client.from('profiles').update({photo_webp:custom}).eq('id',current.id).select('id').single();
+      if(r.error)note.textContent='Profile saved. Please add your photo again in Account Details.';
+     }
+     return shippingSetup();
     }
     await load();note.textContent='Your profile is saved.';return;
    }
@@ -253,7 +270,20 @@ export function mountCustomerArea(host,options={}){
   if(a==='tryShipping'&&options.preview&&!addresses.length)return shippingSetup();
   if(a==='skipShipping'&&tab==='shipping'){tab='home';return await load();}
   if(['home','details','addresses','wishlist','orders'].includes(a)){
-   tab=a;if(tab==='orders')return await fetchOrders();display();return;
+   tab=a;if(tab==='orders'){void fetchOrders();return;}
+   if(tab==='home'){await load();return;}
+   display();return;
+  }
+  if(a==='retryOrders'||a==='refreshOrders'){void fetchOrders(0,tab==='home');return;}
+  if(a==='saveItem'&&tab==='orders'&&safeSku(i)){
+   const item=orders?.orders?.flatMap(o=>o.items).find(p=>p.productId===i);
+   if(!item||saved.some(x=>x.product_id===i))return;
+   const row={product_id:i,product_name:item.name.slice(0,512)||null,image_url:item.imageUrl||null};
+   const uid=current.id;
+   const r=await client.from('wishlist').insert({...row,user_id:uid});
+   if(closed||current?.id!==uid)return;
+   if(r.error){if(r.error.code==='23505')return await load();throw r.error;}
+   saved.unshift(row);display();note.textContent='Saved to My Wishlist.';return;
   }
   if(a==='next'||a==='first')return await fetchOrders(a==='next'?orders.nextOffset:0);
   if(a==='nativeOrders'||a==='nativeWishlist'){
