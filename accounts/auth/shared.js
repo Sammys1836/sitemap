@@ -25,12 +25,16 @@ function renderRail(model,tab){
  return '<aside class="sidebar panel"><div class="ident"><div class="avatar">'+esc(letters)+'</div><div class="grow"><b class="ellipsis">'+esc(name)+'</b><div class="email ellipsis">'+esc(p.email)+'</div></div></div><nav class="switch" aria-label="My Account">'+tabdefs.map(([key,label,short])=>{
   const n=key==='wishlist'&&model.wishlistCount!=null?model.wishlistCount:key==='addresses'?model.addresses.length:null;
   return '<button type="button" aria-label="'+label+'" data-act="'+key+'"'+(tab===key?' aria-current="page"':'')+'>'+icon(key)+'<span class="desktop">'+label+'</span><span class="mobile">'+short+'</span>'+(n!=null?'<span class="counter">'+Number(n)+'</span>':'')+'</button>';
- }).join('')+'</nav></aside>';
+ }).join('')+'</nav>'+btn('logout','Sign Out','exit','logout')+'</aside>';
 }
 function banner(p){
- const name=p.display||p.first||'';
- return '<section class="banner panel"><div><h2>Welcome Back'+(name?', '+esc(name):'')+'</h2><p>Track orders, revisit favorites and manage your details.</p></div><svg class="motif" viewBox="0 0 300 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">'+
- Array.from({length:16},(_,i)=>'<path d="M'+(4+i*6)+' 174 C'+(220-i*5)+' '+(138-i*5)+' '+(106+i*10)+' '+(75+i*4)+' '+(231+i*8)+' -16" stroke="rgba(255,105,139,'+(.14+.014*i)+')"/>').join('')+'</svg></section>';
+ let a='',s=43,r=()=>((s=s*16807%2147483647)/2147483647);
+ for(let i=0;i<90;i++){
+  let t=i/90;
+  a+='<path d="M0 '+(163-70*t)+' C170 '+(170-115*t)+' 198 '+(-40+200*t)+' 350 '+(93+31*t)+' S545 '+(-90+222*t)+' 700 '+(36-50*t)+'" stroke="rgba(255,'+Math.round(20+75*Math.pow(t,6))+',75,'+(.09+.31*t)+')" stroke-width=".8"/>';
+ }
+ for(let i=0;i<150;i++)a+='<circle cx="'+(125+575*r())+'" cy="'+(r()*166)+'" r="'+(.25+r()**4*1.35)+'" fill="#ff7281" opacity="'+r()*.85+'"/>';
+ return '<section class="panel lava banner"><div><h1>My Account</h1><h2>Welcome Back, '+esc(p.display||p.first)+'</h2><p>Manage your orders, wishlist and shipping addresses.</p></div><svg viewBox="0 0 700 166" preserveAspectRatio="none" aria-hidden="true">'+a+'</svg></section>';
 }
 function savedStrip(items){
  if(!items.length)return '<p class="desc">Open your wishlist to see saved products.</p>';
@@ -40,7 +44,7 @@ function addressText(a,primary=false){
  return '<div class="align">'+icon('addresses')+'<h3>'+esc(a.label||'Shipping Address')+'</h3>'+(primary?'<span class="badge default">Default</span>':'')+'</div><p class="address"><strong>'+esc(a.recipient)+'</strong>'+[a.line1,a.line2,[a.city,[a.state,a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.country&&!['US','United States'].includes(a.country)?a.country:'',a.phone].filter(Boolean).map(esc).join('<br>')+'</p>';
 }
 function frame(model,tab,content){
- return '<div class="row pageTitle"><h1>My Account</h1><div class="buttons">'+btn('logout','Sign Out','ghost','logout')+'</div></div><div class="stage">'+renderRail(model,tab)+'<div class="well" tabindex="-1">'+content+'</div></div>';
+ return (tab==='home'?banner(model.profile):'<div class="row pageTitle"><h1>My Account</h1></div>')+'<div class="stage">'+renderRail(model,tab)+'<div class="well" tabindex="-1">'+content+'</div>'+btn('logout','Sign Out','ghost mobileExit','logout')+'</div>';
 }
 function wishTile(model){
  return '<section class="panel">'+title('My Wishlist',link('wishlist','View All'))+savedStrip(model.wishlist)+'</section>';

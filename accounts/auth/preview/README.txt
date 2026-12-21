@@ -2,10 +2,10 @@ MagmaHookah.com | Private Account Preview
 
 This desktop Chrome preview uses the real Magma Customer Accounts service.
 Choose a Google test account. Signing in may create a real customer record.
-Do not enter payment details. Ecwid orders and checkout are separate.
+Use a dedicated test account. Do not enter payment details. Only the server-approved pilot can attempt Ecwid single sign-on.
 The live site is unchanged. Only a browser with this extension sees the panel.
 
-1. Unzip the package. Open chrome://extensions in Chrome on your Mac.
+1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
 4. Look for Private Preview. Click Continue with Google. Choose your test account.
@@ -14,7 +14,7 @@ The live site is unchanged. Only a browser with this extension sees the panel.
 
 The preview session is held in memory. Reloading closes that session locally.
 Closing the preview does not delete saved data. Use Sign Out before closing.
-No access to other sites is requested. The sign-in flow redirects through Supabase to Google.
+This extension also runs in the embedded Wix Ecwid store frame. Select Open Ecwid to see the native store. The sign-in flow redirects through Supabase to Google.
 
 New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.

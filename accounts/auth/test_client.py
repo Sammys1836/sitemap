@@ -157,7 +157,7 @@ def fill(page, **fields):
 
 
 def action(page, name, index=0):
-    page.locator("button[data-act=" + name + "]").nth(index).click()
+    page.locator("button[data-act=" + name + "]:visible").nth(index).click()
 
 
 def submit(page, form):

@@ -39,6 +39,16 @@
        if(finished)return;
        if(!active||active.id!==c.id||active.ownerId!==owner||active.email!==c.email||
           document.querySelector('.ec-store__cart-page,.ec-store__checkout-page'))return finish('different');
+       if(action==='logout'&&window.__mhPilotCustomer===active.id&&typeof api.setSsoProfile==='function'){
+        api.setSsoProfile('');
+        const check=()=>{if(!finished)api.Customer.get(now=>{
+         if(finished)return;
+         if(!now){delete window.__mhPilotCustomer;finish('ok');}
+         else if(now.id!==active.id)finish('different');
+         else setTimeout(check,200);
+        });};
+        check();return;
+       }
        if(action==='logout')return api.Customer.signOut(ok=>finish(ok===true?'ok':'unavailable'));
        if(action==='wishlist')api.openPage('account/favorites');
        else (document.querySelector('.ec-cart__body')||document.querySelector('.ec-store__account-page'))?.scrollIntoView({block:'start'});

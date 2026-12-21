@@ -1,3 +1,4 @@
+import fusion from './fusion.css';
 import {star,unitCheck,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
 import preferences from './preferences.css';
 // First-party account UI. Never attach to the Ecwid checkout or other frames.
@@ -36,7 +37,7 @@ const safeSku=id=>Number.isSafeInteger(id)&&id>0;
 export function mountCustomerArea(host,options={}){
  if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
  const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
- style.textContent=theme+preferences+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
+ style.textContent=theme+preferences+fusion+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
  note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
  const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
  // The browser preview keeps its session in this isolated script only.
@@ -113,18 +114,19 @@ export function mountCustomerArea(host,options={}){
   if(closed||!current||!profile)return;
   const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length||null};
   let content='';
-  if(tab==='home')content=banner(model.profile)+'<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+'<p>Review past orders and buy available items again.</p></section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add')+(options.preview?btn('tryShipping','Preview Shipping Step','text signin-link'):''))+'</section></div>';
+  if(tab==='home')content='<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+(orders?.status==='ready'&&orders.orders.length?'<div class="line"><div><h3>Order #'+esc(orders.orders[0].number)+'</h3><p>'+esc(orders.orders[0].fulfillmentStatus.replaceAll('_',' '))+'</p></div><b>'+esc(orders.orders[0].currency)+' '+orders.orders[0].total.toFixed(2)+'</b></div>':'<p>Review past orders and buy available items again.</p>')+'</section><div class="twocol"><section class="panel">'+title('My Wishlist')+'<p>Find your favorite products.</p><div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section><section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+(addresses.length?addressText(addresses[0],addresses[0].is_default):btn('addaddr','Add Address','outline','add')+(options.preview?btn('tryShipping','Preview Shipping Step','text signin-link'):''))+'</section></div>';
   const providers=current.app_metadata?.providers;
   const googleOnly=Array.isArray(providers)&&providers.includes('google')&&!providers.includes('email');
   const setupPassword=()=>'<section class="panel">'+title('Password Sign-In')+'<p>You use Google to sign in. To also sign in with your username and a password, request a setup link at '+esc(current.email)+'.</p><div class="bottom">'+btn('setupPassword','Send Password Setup Link','outline')+'</div></section>';
   if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
-  if(tab==='addresses')content='<section>'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
+  if(tab==='addresses')content='<section class="panel collection">'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
   if(tab==='editor')content=addressSheet();
   if(tab==='wishlist')content='<section class="panel">'+title('My Wishlist',storeBtn('nativeWishlist','Store Favorites'))+(saved.length?saved.map(({product_id:n},i)=>'<div class="line"><a style="color:white" href="/online-store/#!/~/product/id='+n+'">'+esc(options.products?.[n]?.name||'Product #'+n)+'</a>'+btn('unwish','Remove','ghost','',i)+'</div>').join(''):'<p>Open Store Favorites to view your existing wishlist.</p>')+'</section>';
   if(tab==='orders')content='<section class="panel">'+title('My Orders',storeBtn('nativeOrders','Order History & Buy Again'))+
     (!orders?'<p>Loading orders…</p>':orders.status!=='ready'?'<p>Open your store order history to view earlier purchases and buy again.</p>':!orders.orders.length?'<p>No orders found.</p>':orders.orders.map(o=>'<article class="line"><div><h3>#'+esc(o.number)+'</h3><p>'+esc(o.createdAt.slice(0,10))+' · '+esc(o.fulfillmentStatus.replaceAll('_',' '))+'</p>'+o.items.map(p=>'<div>'+p.quantity+' × '+esc(p.name)+'</div>').join('')+'</div><b>'+esc(o.currency)+' '+o.total.toFixed(2)+'</b></article>').join(''))+'<div class="buttons">'+(offset?btn('first','Newest'):'')+(orders?.nextOffset?btn('next','Older Orders'):'')+'</div></section>';
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
  }
+ let connectedUser='';
  async function load(){
   const tag=++revision;
   const u=result(await auth.getUser()).user;
@@ -146,6 +148,15 @@ export function mountCustomerArea(host,options={}){
   ]);
   if(tag!==revision||closed)return;
   addresses=result(a);saved=result(w).filter(x=>safeSku(x.product_id));display();
+  if(options.connectStore&&connectedUser!==u.id){
+   connectedUser=u.id;
+   const valid=()=>!closed&&current?.id===u.id&&current.email===u.email;
+   const state=await options.connectStore(()=>client.functions.invoke('store-login',{body:{}}),{id:u.id,email:u.email},valid).catch(()=> 'unavailable');
+   if(!valid()||note.textContent)return;
+   if(state==='review')note.textContent='Your existing store account needs verification. Use Open Ecwid for now.';
+   if(state==='unavailable')note.textContent='Store sign-in is separate right now. Use Open Ecwid to check your store account.';
+   if(state==='connected')note.textContent='Signed in to the store.';
+  }
  }
  async function fetchOrders(n=0){
   const tag=revision;offset=n;orders=null;display();
@@ -154,7 +165,7 @@ export function mountCustomerArea(host,options={}){
   orders=r.error||!r.data?{status:'pending'}:r.data;display();
  }
  function clear(){
-  ++revision;custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
+  ++revision;connectedUser='';custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
  }
  const passwordMatches=d=>d.next===d.repeat&&d.next.length>=12;
  async function submit(form){

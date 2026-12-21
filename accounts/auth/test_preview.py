@@ -1,14 +1,27 @@
-import os
+import os, time, base64, json
 from pathlib import Path
 import test_client as t
 from playwright.sync_api import sync_playwright,expect
 t.BUNDLE=Path('preview/preview.js').read_text()
-t.HTML='<!doctype html><main>Storefront</main><script src="/customer-account.js"></script>'
+target='https://wix.ecwid.com/wix/app/store/account?deviceType=desktop&viewMode=site&compId=TPASection_mhdutxbi'
+t.HTML=f'<!doctype html><style>body{{background:black;margin:0}}iframe{{width:100%;border:0}}</style><header id="SITE_HEADER">Storefront</header><div id="TPASection_mhdutxbi" style="height:480px;overflow:hidden"><iframe src="{target}"></iframe></div><footer id="SITE_FOOTER">Footer</footer><script src="/customer-account.js"></script>'
+native="""<div class="ec-store__account-page">Native account</div><script>
+window.actions=[];window.user={ownerId:126092259,id:88,email:"local@example.invalid"};
+window.Ecwid={getOwnerId:()=>126092259,openPage:p=>actions.push(p),Customer:{get:fn=>fn(window.user),signOut:fn=>{actions.push("logout");fn(true)}}};
+</script>"""+''.join('<script>'+Path('preview/'+n+'-frame.js').read_text()+'</script>' for n in ['sso','session','checkout'])
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
  # Use an intercepted Google photo to exercise fallback and manual overrides.
  original=t.MockStore.mock
+ pilot=False
  def mock_avatar(self,route):
+  if route.request.url.endswith('/functions/v1/store-login'):
+   assert route.request.post_data_json=={}
+   if not pilot:return route.fulfill(json={"status":"native"})
+   msg={"appClientId":"custom-app-126092259-4","userId":t.UID,"profile":{"email":t.EMAIL}}
+   payload=base64.b64encode(json.dumps(msg).encode()).decode()+' '+'a'*64+' '+str(int(time.time()))
+   return route.fulfill(json={"status":"ready","customerId":88,"payload":payload})
+  if route.request.url==target:return route.fulfill(content_type="text/html",body=native)
   if route.request.url=="https://lh3.googleusercontent.com/sample":
    return route.fulfill(content_type="image/png",body=Path('preview/logo.png').read_bytes())
   return original(self,route)
@@ -27,7 +40,7 @@ with sync_playwright() as pw:
  t.submit(p,"profile")
  expect(p.locator("input[name=phone]")).to_have_value("5550100")
  expect(p.locator("input[name=recipient]")).to_have_value("Test Shopper")
- assert p.evaluate('document.querySelector("dialog").scrollWidth<=innerWidth')
+ assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
  t.fill(p,line1="1 Sample St",city="Miami",state="Florida",zip="33101")
  t.submit(p,"address")
  assert not f.addresses
@@ -54,7 +67,7 @@ with sync_playwright() as pw:
   f.addresses=[]
   p=f.page
   expect(p.locator('[data-act=google]')).to_be_visible()
-  assert p.evaluate('document.querySelector("dialog").scrollWidth<=innerWidth')
+  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
   p.screenshot(path=f'/tmp/mh{width}.png')
   t.fill(p,username='tester',password=t.PASSWORD)
   t.submit(p,'login')
@@ -75,8 +88,37 @@ with sync_playwright() as pw:
   expect(p.locator(".banner")).to_be_visible()
   assert not f.addresses
   assert not p.evaluate('Object.keys(sessionStorage).length || Object.keys(localStorage).length')
-  p.get_by_role('button',name='Close',exact=True).click()
-  expect(p.locator('dialog')).to_have_count(0)
+  t.action(p,"orders")
+  expect(p.locator(".well")).to_contain_text("A123")
+  t.action(p,"nativeOrders")
+  expect(p.locator("iframe")).to_be_visible()
+  p.get_by_role('button',name='Back To My Account',exact=True).click()
+  t.action(p,"wishlist")
+  t.action(p,"nativeWishlist")
+  p.frames[1].wait_for_function("actions.includes('account/favorites')")
+  p.get_by_role('button',name='Back To My Account',exact=True).click()
+  p.evaluate("history.pushState(null,'','/online-store/cart')")
+  expect(p.locator('#mh-private-preview')).to_have_count(0)
+  expect(p.locator("iframe")).to_be_visible()
   f.close()
   print('PASS',width)
+ pilot=True
+ for guest in [True,False]:
+  f=t.MockStore(b,1050)
+  p=f.page
+  iframe=p.frames[1]
+  iframe.evaluate('''window.Ecwid.setSsoProfile=v=>{actions.push(v?'in':'out');window.user=v?{id:88,email:'local@example.invalid',ownerId:126092259}:null};void 0''')
+  iframe.evaluate('window.user=null' if guest else "user.email='another@example.invalid'")
+  t.fill(p,username='tester',password=t.PASSWORD)
+  t.submit(p,'login')
+  if guest:
+   expect(p.locator('[role=status]')).to_contain_text('Signed in to the store')
+   t.action(p,'logout')
+   iframe.wait_for_function("actions.length===2",polling=100)
+   assert iframe.evaluate("actions")==['in','out']
+  else:
+   expect(p.locator('[role=status]')).to_contain_text('separate')
+   assert iframe.evaluate('actions')==[]
+  f.close()
+ print('PASS pilot login, logout, independent native account preserved')
  b.close()

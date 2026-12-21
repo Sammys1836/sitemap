@@ -5,8 +5,8 @@ export {mountCustomerArea};
 const account=()=>window===top&&location.origin==='https://www.magmahookah.com'&&
  location.pathname.replace(/\/$/,'')==='/online-store/account';
 const ecwid='https://wix.ecwid.com';
-function valid(frame){
- if(!frame?.isConnected||frame.ownerDocument!==document||!(frame instanceof HTMLIFrameElement))return false;
+export function valid(frame){
+ if(frame?.hasAttribute('srcdoc')||!frame?.isConnected||frame.ownerDocument!==document||!(frame instanceof HTMLIFrameElement))return false;
  try{
   const u=new URL(frame.src),q=u.searchParams;
   const one=k=>q.getAll(k).length===1?q.get(k):null;
@@ -15,7 +15,7 @@ function valid(frame){
    ['mobile','desktop'].includes(one('deviceType'));
  }catch{return false;}
 }
-async function action(frame,operation,email){
+export async function action(frame,operation,email){
  if(!account()||!valid(frame)||!email)throw Error('Store unavailable');
  const nonce=crypto.randomUUID(), bytes=new TextEncoder().encode(nonce+'|'+email.trim().toLowerCase());
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');

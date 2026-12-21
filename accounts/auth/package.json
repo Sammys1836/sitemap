@@ -9,6 +9,6 @@
   },
   "scripts": {
     "build": "esbuild site.js --bundle --platform=browser --loader:.css=text --target=es2022 --format=iife --global-name=MagmaAccounts --minify --outfile=customer-account.js",
-    "test": "node --test login/index.test.mjs order-history/test.mjs"
+    "test": "node --test login/index.test.mjs order-history/test.mjs store-login/test.mjs"
   }
 }
