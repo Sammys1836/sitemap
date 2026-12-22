@@ -1,8 +1,21 @@
+import {accountClient} from './customer.js';
 import {connectStore} from './store-session.js';
 import font from './preview/Sora.woff2';
 import {mountCustomerArea,valid,action} from './site.js';
 import {makeCheckout} from './checkout.js';
 const here=()=>window===top&&location.origin==='https://www.magmahookah.com'&&location.pathname.replace(/\/$/,'')==='/online-store/account';
+const dest='/online-store/account';
+async function message(op,key,value){
+ const r=await chrome.runtime.sendMessage({kind:'mh-preview-storage',op,key,value});
+ if(!r?.ok)throw Error('Preview session unavailable');
+ return r.value;
+}
+const sessionStore=globalThis.chrome?.runtime?.id?{
+ getItem:key=>message('read',key),
+ setItem:(key,value)=>message('write',key,value),
+ removeItem:key=>message('remove',key)
+}:undefined;
+const client=accountClient({preview:true,sessionStore});
 const slotId='TPASection_mhdutxbi';
 const marker='data-mh-v3-account';
 const style=document.createElement('style');
@@ -17,15 +30,33 @@ ${shortcut} .mh-preview-hello{font:500 13px/18px Sora,Arial,sans-serif;color:inh
 #SITE_HEADER[data-mh26="compact"]:not([data-mh-tight]) .mh29-tools a[data-mh-preview-user]{flex-direction:column!important;gap:4px!important}
 #SITE_HEADER[data-mh26="compact"] .mh-preview-hello{max-width:clamp(56px,50vw - 438px,96px);font-size:10px;line-height:13px}
 `;
+const mobile='#QUICK_ACTION_BAR a[href$="/online-store/account"],#QUICK_ACTION_BAR a[href$="/online-store/account/"]';
+style.textContent+=`
+#QUICK_ACTION_BAR a[data-mh-preview-user] [data-quick-action=text]{display:none!important}
+#QUICK_ACTION_BAR .mh-preview-hello{display:block;max-width:18vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font:500 10px/14px Sora,Arial,sans-serif;color:#fff}
+`;
+const phoneLink=document.createElement('a');
+phoneLink.href=dest;phoneLink.className='mh-phone-account';
+style.textContent+=`
+#SITE_HEADER[data-mh-phone] .mh-phone-account{position:absolute;top:50%;transform:translateY(-50%);left:max(5px,env(safe-area-inset-left));width:62px;min-height:44px;display:flex;align-items:center;z-index:7;pointer-events:auto;text-decoration:none;color:white}
+#SITE_HEADER[data-mh-phone] .mh-phone-account em{font:500 11px/15px Sora,Arial,sans-serif;display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre;width:100%}
+@media(max-width:390px){
+ #SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] img{transform:scale(.74);transform-origin:center}
+}
+`;
 let greeting=null;
 const hello=document.createElement('em');
 hello.className='mh-preview-hello';
 function showAccount(e){
- if(!here()||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
- e.preventDefault();e.stopImmediatePropagation();view(false);
+ if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(here()&&unit)view(false);else location.assign(dest);
 }
 function syncGreeting(){
- const a=greeting&&document.querySelector(shortcut);
+ const header=greeting&&document.querySelector('#SITE_HEADER[data-mh-phone]');
+ if(header){if(phoneLink.parentElement!==header)header.append(phoneLink);}
+ else if(phoneLink.isConnected)phoneLink.remove();
+ const a=greeting&&(header?phoneLink:document.querySelector(shortcut)||document.querySelector(mobile));
  if(hello.parentElement&&hello.parentElement!==a){
   const old=hello.parentElement;
   old.removeEventListener('click',showAccount,true);
@@ -34,7 +65,8 @@ function syncGreeting(){
   hello.remove();
  }
  if(!a)return;
- if(hello.textContent!==greeting)hello.textContent=greeting;
+ const label=header?greeting.replace('Hi, ','Hi,\n'):greeting;
+ if(hello.textContent!==label)hello.textContent=label;
  if(hello.parentElement!==a){
   a.setAttribute('data-mh-preview-user','');
   a.append(hello);
@@ -50,9 +82,33 @@ function onGreeting(first){
 shell.id='mh-private-preview';
 const root=shell.attachShadow({mode:'open'});
 root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}section[hidden]{display:none}</style><header><span>Private Preview · V3</span><button type="button">Open Ecwid</button></header><section></section>`;
-const button=root.querySelector('button'),area=root.querySelector('section');
+const button=root.querySelector('button');
+let area=root.querySelector('section');
 const face=new FontFace('Sora','url('+font+')',{weight:'400 800'});
-let slot,unit,timer,stopped=false;
+let slot,unit,timer,stopped=false,revision=0;
+async function restoreGreeting(){
+ const tag=++revision;
+ try{
+  const {data:{session}}=await client.auth.getSession();
+  if(!session||tag!==revision||stopped||unit)return;
+  const {data:{user}}=await client.auth.getUser();
+  if(!user||tag!==revision||stopped||unit)return;
+  const {data}=await client.from('profiles').select('first_name').eq('id',user.id).maybeSingle();
+  if(tag===revision&&!unit&&!stopped)onGreeting(data?.first_name||user.user_metadata?.given_name||'');
+ }catch{/* A failed lookup leaves the guest shortcut available. */}
+}
+client.auth.onAuthStateChange(event=>{
+ if(event==='SIGNED_OUT'){++revision;onGreeting(null);}
+});
+function detach(){
+ if(!unit)return;
+ const saved=greeting;
+ slot?.removeAttribute(marker);
+ unit.dispose();unit=null;shell.remove();
+ const next=document.createElement('section');area.replaceWith(next);area=next;
+ button.textContent='Open Ecwid';
+ greeting=saved;syncGreeting();
+}
 function frame(){
  const f=slot?.querySelector(':scope > iframe');
  if(!here()||!valid(f))throw Error('Store unavailable');
@@ -66,13 +122,15 @@ function view(store){
 }
 button.onclick=()=>view(!area.hidden);
 function start(){
- if(!here()||stopped)return stop();
- if(unit){if(!shell.isConnected||!slot.isConnected)return stop();syncGreeting();return;}
+ if(stopped)return;
+ if(unit&&(!here()||!shell.isConnected||!slot.isConnected))detach();
+ syncGreeting();
+ if(!here()||unit)return;
  slot=document.getElementById(slotId);
  if(!slot||!valid(slot.querySelector(':scope > iframe')))return;
  if(document.getElementById(shell.id))return stop();
- document.head.append(style);slot.prepend(shell);document.fonts.add(face);face.load().catch(()=>{});
- unit=mountCustomerArea(area,{preview:true,onGreeting,
+ slot.prepend(shell);
+ unit=mountCustomerArea(area,{preview:true,client,onGreeting,
   async connectStore(invoke,identity,validUser){
    const f=frame();return connectStore(f,()=>here()&&valid(f)&&f===slot.querySelector(':scope > iframe')&&validUser(),invoke,identity);
   },
@@ -84,8 +142,16 @@ function start(){
  slot.setAttribute(marker,'account');
 }
 function stop(){
- if(stopped)return;stopped=true;clearInterval(timer);removeEventListener('pagehide',stop);
- if(unit)slot?.removeAttribute(marker);
- unit?.dispose();shell.remove();style.remove();document.fonts.delete(face);
+ if(stopped)return;
+ stopped=true;clearInterval(timer);++revision;
+ detach();onGreeting(null);style.remove();document.fonts.delete(face);
+ client.auth.stopAutoRefresh();
 }
-if(here()){addEventListener('pagehide',stop);timer=setInterval(start,400);start();}
+function boot(){
+ stopped=false;document.head.append(style);document.fonts.add(face);face.load().catch(()=>{});
+ timer=setInterval(start,400);start();
+ if(!unit)restoreGreeting();
+}
+addEventListener('pagehide',stop);
+addEventListener('pageshow',e=>{if(e.persisted&&stopped){client.auth.startAutoRefresh();boot();}});
+boot();

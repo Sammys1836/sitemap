@@ -122,6 +122,57 @@ with sync_playwright() as pw:
   expect(p.locator("iframe")).to_be_visible()
   f.close()
   print('PASS',width)
+ # Run the extension worker with a mock Chrome storage API backed by this test tab.
+ records={}
+ def storage(op,key,value=None):
+  if op=='get':return {key:records[key]} if key in records else {}
+  if op=='set':records.update(key)
+  if op=='remove':records.pop(key,None)
+ worker=Path('preview/session-worker.js').read_text()
+ shim="""(()=>{
+ let listener;
+ const chrome=window.chrome??={};
+ chrome.storage={session:{get:k=>db('get',k),set:o=>db('set',o),remove:k=>db('remove',k)}};
+ chrome.tabs={onRemoved:{addListener(){}}};
+ chrome.runtime={id:'test',onMessage:{addListener(fn){listener=fn}},
+ sendMessage:msg=>new Promise(resolve=>listener(msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},resolve))};
+ """+worker+"})();"
+ f=t.MockStore(b,1280)
+ p=f.page
+ p.expose_function('db',storage)
+ p.add_init_script(shim)
+ p.route(t.ORIGIN+'/',lambda r:r.fulfill(content_type='text/html',body=t.HTML.replace('<div id="TPASection_mhdutxbi"', '<div id="other"')))
+ p.route(t.ORIGIN+'/about-us',lambda r:r.fulfill(content_type='text/html',body='<div id="QUICK_ACTION_BAR"><a href="/online-store/account"><span data-quick-action="text">Account</span></a></div><script src="/customer-account.js"></script>'))
+ p.reload()
+ t.fill(p,username='tester',password=t.PASSWORD)
+ t.submit(p,'login')
+ expect(p.locator('.banner')).to_be_visible()
+ for url in [t.ACCOUNT,t.ORIGIN+'/',t.ORIGIN+'/about-us']:
+  if url==t.ACCOUNT:p.reload()
+  else:p.goto(url)
+  expect(p.locator('.mh-preview-hello')).to_have_text('Hi, Test')
+  assert not p.evaluate('localStorage.length || sessionStorage.length')
+  if url!=t.ACCOUNT:expect(p.locator('#mh-private-preview')).to_have_count(0)
+ p.set_viewport_size({'width':320,'height':720})
+ p.evaluate('''document.body.insertAdjacentHTML("afterbegin",'<div id="SITE_HEADER" data-mh-phone style="position:relative;height:60px"><div data-mh-word style="width:224px;margin:auto"><img width="224" height="51"></div></div>')''')
+ phone=p.locator('.mh-phone-account')
+ expect(phone).to_have_text('Hi, Test')
+ assert phone.bounding_box()['x']+phone.bounding_box()['width']<=p.locator('[data-mh-word] img').bounding_box()['x']
+ phone.click()
+ expect(p.locator('.banner')).to_be_visible()
+ p.evaluate("history.pushState(null,'','/online-store/cart')")
+ expect(p.locator('#mh-private-preview')).to_have_count(0)
+ expect(p.locator('.mh-preview-hello')).to_have_text('Hi, Test')
+ p.evaluate("history.back()")
+ expect(p.locator('.banner')).to_be_visible()
+ t.action(p,'logout')
+ expect(p.locator('[name=username]')).to_be_visible()
+ assert not records
+ p.reload()
+ expect(p.locator('[name=username]')).to_be_visible()
+ expect(p.locator('.mh-preview-hello')).to_have_count(0)
+ f.close()
+ print('PASS session through reload, desktop and mobile navigation, Wix route changes and sign out')
  pilot=True
  for guest in [True,False]:
   f=t.MockStore(b,1050)

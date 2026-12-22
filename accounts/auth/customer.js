@@ -35,24 +35,13 @@ const profileFields=['username','display_name','first_name','last_name','instagr
 const humanMessage=err=>err?.code==='23505'?'That username is taken. Try another.':err?.code==='weak_password'?'Use a stronger password with at least 12 characters.':err?.code==='over_email_send_rate_limit'?'Please wait before requesting another email.':err?.code==='validation_failed'?'Check the details and try again.':'Unable to complete this request. Please try again.';
 const googleIcon='<svg viewBox="0 0 24 24" style="stroke:none" aria-hidden="true"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.57 10.57 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>';
 const safeSku=id=>Number.isSafeInteger(id)&&id>0;
-export function mountCustomerArea(host,options={}){
- if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
- const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
- // Wix can constrain the store to a phone-width column inside a wider viewport.
- const styles=theme+preferences+fusion;
- const responsive=CSS.supports('container-type:inline-size')
-  ? ':host{container:mhaccount / inline-size;min-width:0}'+styles
-    .replace(/@media\s*\((min|max)-width:/g,'@container mhaccount ($1-width:')
-    .replace(/(\d)vw\b/g,'$1cqw')
-  : styles;
- style.textContent=responsive+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
- note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
+export function accountClient(options){
  const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
  // The browser preview keeps its session in this isolated script only.
  const memory=new Map();
- const tabStore=options.preview?{
+ const tabStore=options.sessionStore || (options.preview?{
   getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)
- }:sessionStorage;
+ }:sessionStorage);
  // Recovery and confirmation links often open a new tab. Share only short-lived
  // PKCE material across tabs. Never copy a password, session or token here.
  const verifier=k=>k.startsWith(storeKey+'-')&&k.endsWith('-code-verifier');
@@ -68,16 +57,30 @@ export function mountCustomerArea(host,options={}){
   },
   setItem(k,value){
    if(verifier(k)){
-    try{localStorage.setItem(k,JSON.stringify({value,expires:Date.now()+3600000}));tabStore.removeItem(k);return;}catch{}
+    try{localStorage.setItem(k,JSON.stringify({value,expires:Date.now()+3600000}));return tabStore.removeItem(k);}catch{}
    }
-   tabStore.setItem(k,value);
+   return tabStore.setItem(k,value);
   },
   removeItem(k){
    if(verifier(k))try{localStorage.removeItem(k);}catch{}
-   tabStore.removeItem(k);
+   return tabStore.removeItem(k);
   }
  };
- const client=createClient(endpoint,key,{auth:{flowType:'pkce',storageKey:storeKey,storage,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
+ return createClient(endpoint,key,{auth:{flowType:'pkce',storageKey:storeKey,storage,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
+}
+export function mountCustomerArea(host,options={}){
+ if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
+ const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
+ // Wix can constrain the store to a phone-width column inside a wider viewport.
+ const styles=theme+preferences+fusion;
+ const responsive=CSS.supports('container-type:inline-size')
+  ? ':host{container:mhaccount / inline-size;min-width:0}'+styles
+    .replace(/@media\s*\((min|max)-width:/g,'@container mhaccount ($1-width:')
+    .replace(/(\d)vw\b/g,'$1cqw')
+  : styles;
+ style.textContent=responsive+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
+ note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
+ const client=options.client||accountClient(options);
  const auth=client.auth;
  let current=null,profile=null,addresses=[],saved=[],orders=null,tab='home',busy=false,revision=0,closed=false,idx=-1,google=false,offset=0;
  const authUI=inner=>{app.innerHTML='<div class="auth">'+inner+'</div>';};
@@ -363,7 +366,7 @@ export function mountCustomerArea(host,options={}){
   if(session){try{await load();}catch{clear();authUI(btn('logout','Start A New Session'));}return;}
   if(!closed){signIn();if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';}
  });
- return {dispose(){closed=true;clear();sub.data.subscription.unsubscribe();auth.stopAutoRefresh();auth.dispose?.();root.replaceChildren();},
+ return {dispose(){closed=true;clear();sub.data.subscription.unsubscribe();if(!options.client){auth.stopAutoRefresh();auth.dispose?.();}root.replaceChildren();},
   async favorite(n,yes){
    if(!current||!profile||closed||!safeSku(n))return false;
    const uid=current.id;
