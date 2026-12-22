@@ -9,7 +9,7 @@ const picture=url=>{
 };
 function orderLine(o,full,saved){
  const quantity=o.items.reduce((n,i)=>n+i.quantity,0);
- const summary='<div class="receipt"><div><h3>Order #'+esc(o.number)+'</h3><small>'+esc(date(o.createdAt))+' · '+quantity+(quantity===1?' item':' items')+'</small></div><span class="badge">'+status(o.fulfillmentStatus)+'</span><div class="amount"><b>'+price(o)+'</b><small>'+status(o.paymentStatus)+'</small></div></div>';
+ const summary='<div class="receipt"><div><h3>Order #'+esc(o.number)+'</h3><small>'+esc(date(o.createdAt))+' · '+quantity+(quantity===1?' item':' items')+'</small></div><span class="badge">'+status(/^(CANCELLED|CANCELED)$/i.test(o.paymentStatus)?o.paymentStatus:o.fulfillmentStatus)+'</span><div class="amount"><b>'+price(o)+'</b><small>'+(/^(CANCELLED|CANCELED)$/i.test(o.paymentStatus)?'':status(o.paymentStatus))+'</small></div></div>';
  if(!full)return '<div class="orderRow">'+summary+'</div>';
  const items=o.items.map(p=>{
   const id=Number.isSafeInteger(p.productId)&&p.productId>0?p.productId:null;
@@ -35,8 +35,14 @@ function picks(saved,products,full){
 }
 export function dashboard({addresses,saved,products,recent,preview}){
  const primary=addresses.find(a=>a.is_default)||addresses[0];
+ const quick=(key,label,info,ic=key)=>'<button type="button" class="quick" data-act="'+key+'">'+icon(ic)+'<span><b>'+label+'</b><small>'+esc(info)+'</small></span>'+icon('arrow')+'</button>';
+ const shortcuts='<div class="panel shortcuts">'+
+  quick('wishlist','My Wishlist',saved.length?saved.length+(saved.length===1?' Saved Item':' Saved Items'):'No Saved Items')+
+  (primary?quick('addresses','Shipping Address',[primary.label,primary.city,primary.state].filter(Boolean).join(' · ')):
+    quick(preview?'tryShipping':'addaddr','Add Address','Save A Shipping Address','addresses'))+
+  quick('details','Account Details','Profile & Security')+'</div>';
  return '<section class="panel">'+title('My Orders',btn('orders','View All','text','arrow'))+orderList(recent,false,saved)+'</section>'+
- '<div class="twocol"><section class="panel">'+title('My Wishlist')+picks(saved,products,false)+'<div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section>'+
+ shortcuts+'<div class="twocol homeCards"><section class="panel">'+title('My Wishlist')+picks(saved,products,false)+'<div class="bottom">'+btn('wishlist','View Wishlist','outline','wishlist')+'</div></section>'+
  '<section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+
  (primary?addressText(primary,primary.is_default):btn('addaddr','Add Address','outline','add')+(preview?btn('tryShipping','Preview Shipping Step','text signin-link'):''))+'</section></div>';
 }

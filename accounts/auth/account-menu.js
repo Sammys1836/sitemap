@@ -11,13 +11,14 @@ export function accountMenu(select){
  button:hover,button:focus-visible{background:linear-gradient(110deg,#97233f99,#50132b66);border-color:#b83452;outline:none}
  svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
  hr{margin:6px 9px;border:none;border-top:1px solid #ffffff21}
+ header{font:600 16px/1.4 Sora,Arial,sans-serif;color:#fff;padding:11px 13px 14px;overflow-wrap:anywhere;border-bottom:1px solid #ffffff20;margin-bottom:5px}
  button:last-child{color:#ff829c}
- </style><nav aria-label="Account Shortcuts">${items.map(([key,text])=>(key==='logout'?'<hr>':'')+'<button type="button" data-tab="'+key+'">'+icon(key)+text+'</button>').join('')}</nav>`;
+ </style><nav aria-label="Account Shortcuts"><header hidden></header>${items.map(([key,text])=>(key==='logout'?'<hr>':'')+'<button type="button" data-tab="'+key+'">'+icon(key)+text+'</button>').join('')}</nav>`;
  const buttons=[...root.querySelectorAll('button')];
  let anchor,timer,pinned=false;
  function position(){
   const r=anchor.getBoundingClientRect(),w=host.offsetWidth;
-  const below=innerHeight-r.bottom-14,above=r.top-14,up=below<300&&above>below;
+  const below=innerHeight-r.bottom-14,above=r.top-14,up=below<360&&above>below;
   const left=r.left<innerWidth/2?r.left:r.right-w;
   host.style.left=Math.max(10,Math.min(innerWidth-w-10,left))+'px';
   host.style.maxHeight=Math.max(50,up?above:below)+'px';
@@ -30,6 +31,9 @@ export function accountMenu(select){
  function open(){
   clearTimeout(timer);
   if(!anchor?.isConnected)return;
+  const greeting=root.querySelector('header');
+  greeting.hidden=!anchor.classList.contains('mh-phone-account');
+  greeting.textContent=anchor.getAttribute('aria-description')||'My Account';
   if(!host.isConnected)document.body.append(host);
   anchor.setAttribute('aria-expanded','true');position();
  }

@@ -18,7 +18,7 @@ const btn=(a,label,cls='outline',ic='',idx='',aria='')=>'<button type="button" c
 const link=(a,label,idx='')=>btn(a,label+icon('arrow'),'text','',idx);
 const title=(s,more='')=>'<div class="head"><h2>'+s+'</h2>'+more+'</div>';
 const photo=p=>'<div class="thumb">'+(p.image?'<img alt="" src="'+esc(p.image)+'" loading="lazy" referrerpolicy="no-referrer">':icon('orders'))+'</div>';
-const tabdefs=[['home','Dashboard','Home'],['wishlist','My Wishlist','Wishlist'],['orders','My Orders','Orders'],['addresses','Addresses','Addresses'],['details','Account Details','Details']];
+const tabdefs=[['home','Dashboard','Home'],['wishlist','My Wishlist','Saved'],['orders','My Orders','Orders'],['addresses','Addresses','Address'],['details','Account Details','Profile']];
 function renderRail(model,tab){
  const p=model.profile, name=p.display||[p.first,p.last].filter(Boolean).join(' ')||'My Account';
  const letters=name.split(/\s+/u).filter(Boolean).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase();
@@ -34,7 +34,7 @@ function banner(p){
   a+='<path d="M0 '+(163-70*t)+' C170 '+(170-115*t)+' 198 '+(-40+200*t)+' 350 '+(93+31*t)+' S545 '+(-90+222*t)+' 700 '+(36-50*t)+'" stroke="rgba(255,'+Math.round(20+75*Math.pow(t,6))+',75,'+(.09+.31*t)+')" stroke-width=".8"/>';
  }
  for(let i=0;i<150;i++)a+='<circle cx="'+(125+575*r())+'" cy="'+(r()*166)+'" r="'+(.25+r()**4*1.35)+'" fill="#ff7281" opacity="'+r()*.85+'"/>';
- return '<section class="panel lava banner"><div><h1>My Account</h1><h2>Welcome Back, '+esc(p.display||p.first)+'</h2><p>Manage your orders, wishlist and shipping addresses.</p></div><svg viewBox="0 0 700 166" preserveAspectRatio="none" aria-hidden="true">'+a+'</svg></section>';
+ return '<section class="panel lava banner"><div><h1>My Account</h1><h2><span class="desktop">Welcome Back, '+esc(p.display||p.first)+'</span><span class="mobile">Hi, '+esc(p.first||p.display)+'</span></h2><p>Manage your orders, wishlist and shipping addresses.</p></div><svg viewBox="0 0 700 166" preserveAspectRatio="none" aria-hidden="true">'+a+'</svg></section>';
 }
 function savedStrip(items){
  if(!items.length)return '<p class="desc">Open your wishlist to see saved products.</p>';

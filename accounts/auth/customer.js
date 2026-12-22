@@ -142,6 +142,16 @@ export function mountCustomerArea(host,options={}){
   if(tab==='wishlist')content=wishlist(saved,options.products);
   if(tab==='orders')content=historyPanel(orders,saved,offset);
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
+  if(tab==='details'){
+   for(const form of app.querySelectorAll('form[data-key=email],form[data-key=password]')){
+    const heading=form.querySelector('h2'),toggle=document.createElement('button');
+    toggle.type='button';toggle.className='fold';
+    toggle.setAttribute('aria-expanded','false');
+    toggle.append(heading.textContent);toggle.insertAdjacentHTML('beforeend',icon('arrow'));
+    heading.after(toggle);
+    toggle.onclick=()=>toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+   }
+  }
  }
  let connectedUser='';
  async function load(){

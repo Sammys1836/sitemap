@@ -38,12 +38,21 @@ style.textContent+=`
 #QUICK_ACTION_BAR .mh-preview-hello{display:block;max-width:18vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font:500 10px/14px Sora,Arial,sans-serif;color:#fff}
 `;
 const phoneLink=document.createElement('a');
-phoneLink.href=dest;phoneLink.className='mh-phone-account';
+phoneLink.setAttribute('aria-label','My Account');phoneLink.href=dest;phoneLink.className='mh-phone-account';
 style.textContent+=`
-#SITE_HEADER[data-mh-phone] .mh-phone-account{position:absolute;top:50%;transform:translateY(-50%);left:max(5px,env(safe-area-inset-left));width:62px;min-height:44px;display:flex;align-items:center;z-index:7;pointer-events:auto;text-decoration:none;color:white}
-#SITE_HEADER[data-mh-phone] .mh-phone-account em{font:500 11px/15px Sora,Arial,sans-serif;display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre;width:100%}
-@media(max-width:390px){
- #SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] img{transform:scale(.74);transform-origin:center}
+#SITE_HEADER[data-mh-phone] .mh-phone-account{position:absolute;top:50%;transform:translateY(-50%);right:50px;width:44px;height:44px;display:grid;place-items:center;z-index:7;pointer-events:auto;text-decoration:none;color:white}
+#SITE_HEADER[data-mh-phone] .mh-phone-account em{display:none!important}
+#SITE_HEADER[data-mh-phone] .mh-phone-account .mh-preview-avatar{width:31px;height:31px;font-size:13px}
+html[data-mh-landscape] #SITE_HEADER[data-mh-phone] .mh-phone-account{right:calc(57px + var(--mh-inset,0px))}
+/* Keep Wix's measured wordmark container centered. Shift its image and home hit area together. */
+#SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] :is(img,a.mh-home){
+ transform:translateX(-40px) scale(.85);transform-origin:center
+}
+@media(max-width:329px){
+ #SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] :is(img,a.mh-home){transform:translateX(-40px) scale(.79)}
+}
+@media(min-width:460px){
+ #SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] :is(img,a.mh-home){transform:none}
 }
 `;
 style.textContent+=`
@@ -59,8 +68,6 @@ ${shortcut}[data-mh-preview-user]>svg,#QUICK_ACTION_BAR a[data-mh-preview-user] 
  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;background:#25121a
 }
 #SITE_HEADER a:is(:hover,:focus-visible) .mh-preview-avatar{border-color:#ff819a;box-shadow:0 0 8px #ff275355}
-#SITE_HEADER[data-mh-phone] .mh-phone-account{flex-direction:column;justify-content:center;gap:2px;text-align:center}
-#SITE_HEADER[data-mh-phone] .mh-phone-account em{font-size:10px;line-height:13px;white-space:nowrap}
 #SITE_HEADER[data-mh-phone] .mh-preview-avatar,#SITE_HEADER[data-mh26="compact"] .mh-preview-avatar,#QUICK_ACTION_BAR .mh-preview-avatar{width:23px;height:23px}
 `;
 let greeting=null,picture='';
@@ -120,7 +127,7 @@ function onGreeting(first,url=''){
 }
 shell.id='mh-private-preview';
 const root=shell.attachShadow({mode:'open'});
-root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}section[hidden]{display:none}</style><header><span>Private Preview · V3</span><button type="button">Open Ecwid</button></header><section></section>`;
+root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · V3</span><button type="button">Open Ecwid</button></header><section></section>`;
 const button=root.querySelector('button');
 let area=root.querySelector('section');
 const face=new FontFace('Sora','url('+font+')',{weight:'400 800'});

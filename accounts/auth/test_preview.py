@@ -86,6 +86,13 @@ with sync_playwright() as pw:
     if size==390: p.locator('#mh-private-preview').screenshot(path='/tmp/narrow16.png')
   t.action(p,"details")
   expect(p.locator("input[name=instagram]")).to_be_visible()
+  if width<=390:
+   for key in ['email','password']:
+    panel=p.locator('form[data-key='+key+']')
+    expect(panel.locator('input').first).to_be_hidden()
+    panel.locator('.fold').click()
+    expect(panel.locator('input').first).to_be_visible()
+    panel.locator('.fold').click()
   p.locator(".photoBox input").set_input_files("preview/logo.png")
   expect(p.locator("[data-photo-clear]")).to_be_visible()
   assert p.locator(".photoBox img").get_attribute("src").startswith("data:image/webp")
@@ -166,10 +173,16 @@ with sync_playwright() as pw:
  expect(phone).to_have_text('Hi, Test')
  expect(phone.locator('.mh-preview-avatar img')).to_be_visible()
  assert phone.bounding_box()['height']<=60
- assert phone.bounding_box()['x']+phone.bounding_box()['width']<=p.locator('[data-mh-word] img').bounding_box()['x']
+ for width in [320,330,375,390,430,480,844]:
+  p.set_viewport_size({'width':width,'height':720})
+  logo=p.locator('[data-mh-word] img').bounding_box()
+  box=phone.bounding_box()
+  assert logo['x']>=0 and logo['x']+logo['width']<=box['x'] and box['x']+box['width']<=width-48,(width,logo,box)
+ p.set_viewport_size({'width':320,'height':720})
  phone.click()
  menu=p.locator('#mh-account-menu')
  expect(menu).to_be_visible()
+ expect(menu.locator('header')).to_have_text('Hi, Test')
  assert menu.bounding_box()['x']+menu.bounding_box()['width']<=320
  p.mouse.click(300,420)
  expect(menu).to_have_count(0)
