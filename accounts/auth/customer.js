@@ -38,7 +38,14 @@ const safeSku=id=>Number.isSafeInteger(id)&&id>0;
 export function mountCustomerArea(host,options={}){
  if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
  const root=host.attachShadow({mode:'open'}),style=document.createElement('style'),app=document.createElement('div'),note=document.createElement('p');
- style.textContent=theme+preferences+fusion+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
+ // Wix can constrain the store to a phone-width column inside a wider viewport.
+ const styles=theme+preferences+fusion;
+ const responsive=CSS.supports('container-type:inline-size')
+  ? ':host{container:mhaccount / inline-size;min-width:0}'+styles
+    .replace(/@media\s*\((min|max)-width:/g,'@container mhaccount ($1-width:')
+    .replace(/(\d)vw\b/g,'$1cqw')
+  : styles;
+ style.textContent=responsive+' .auth{max-width:520px;margin:25px auto}.auth label+label.wide{margin-top:14px}.auth .row{flex-wrap:wrap;justify-content:space-between}.auth .formend{display:grid;grid-template-columns:1fr}.auth .formend:before{display:none}.google{display:flex;background:#fff;color:#181818;min-height:45px;width:100%;margin-top:14px}.alert{font-weight:500;color:#ff9db5}.well{overflow-wrap:anywhere}.wide{min-width:0}.signin-link{margin:14px auto 0}';
  note.setAttribute('role','status');note.className='notice';root.append(style,note,app);
  const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
  // The browser preview keeps its session in this isolated script only.
@@ -143,6 +150,7 @@ export function mountCustomerArea(host,options={}){
   const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
   if(tag!==revision||closed)return;
   profile=owned;
+  options.onGreeting?.(profile?.first_name || u.user_metadata?.given_name || "");
   custom=owned?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?owned.photo_webp:'';
   if(!profile){authUI(profileSheet(true));refreshPicture();return;}
   const [a,w]=await Promise.all([
@@ -178,6 +186,7 @@ export function mountCustomerArea(host,options={}){
  }
  function clear(){
   ++revision;offset=0;recent=null;connectedUser='';custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
+  options.onGreeting?.(null);
  }
  const passwordMatches=d=>d.next===d.repeat&&d.next.length>=12;
  async function submit(form){

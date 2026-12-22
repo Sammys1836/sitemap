@@ -4,7 +4,7 @@ import test_client as t
 from playwright.sync_api import sync_playwright,expect
 t.BUNDLE=Path('preview/preview.js').read_text()
 target='https://wix.ecwid.com/wix/app/store/account?deviceType=desktop&viewMode=site&compId=TPASection_mhdutxbi'
-t.HTML=f'<!doctype html><style>body{{background:black;margin:0}}iframe{{width:100%;border:0}}</style><header id="SITE_HEADER">Storefront</header><div id="TPASection_mhdutxbi" style="height:480px;overflow:hidden"><iframe src="{target}"></iframe></div><footer id="SITE_FOOTER">Footer</footer><script src="/customer-account.js"></script>'
+t.HTML=f'<!doctype html><style>body{{background:black;margin:0}}iframe{{width:100%;border:0}}</style><header id="SITE_HEADER" data-mh26="full"><nav class="mh29-tools"><a title="Account" href="/online-store/account"><span>Account</span></a></nav></header><div id="TPASection_mhdutxbi" style="height:480px;overflow:hidden"><iframe src="{target}"></iframe></div><footer id="SITE_FOOTER">Footer</footer><script src="/customer-account.js"></script>'
 native="""<div class="ec-store__account-page">Native account</div><script>
 window.actions=[];window.user={ownerId:126092259,id:88,email:"local@example.invalid"};
 window.Ecwid={getOwnerId:()=>126092259,openPage:p=>actions.push(p),Customer:{get:fn=>fn(window.user),signOut:fn=>{actions.push("logout");fn(true)}}};
@@ -75,6 +75,13 @@ with sync_playwright() as pw:
   expect(p.locator(".ident img")).to_have_attribute("src","https://lh3.googleusercontent.com/sample")
   expect(p.locator(".receipt").first).to_contain_text("A123")
   p.screenshot(path=f"/tmp/v15-{width}.png",full_page=True)
+  if width==1280:
+   for size in (320,390,750,1000,1280):
+    p.locator('#TPASection_mhdutxbi').evaluate('(el,w)=>el.style.width=w+"px"',size)
+    stage=p.locator('.stage')
+    assert stage.evaluate('el=>el.scrollWidth<=el.clientWidth+1'),size
+    assert stage.evaluate('el=>getComputedStyle(el).display')==('flex' if size<=835 else 'grid'),size
+    if size==390: p.locator('#mh-private-preview').screenshot(path='/tmp/narrow16.png')
   t.action(p,"details")
   expect(p.locator("input[name=instagram]")).to_be_visible()
   p.locator(".photoBox input").set_input_files("preview/logo.png")
@@ -124,9 +131,16 @@ with sync_playwright() as pw:
   iframe.evaluate('window.user=null' if guest else "user.email='another@example.invalid'")
   t.fill(p,username='tester',password=t.PASSWORD)
   t.submit(p,'login')
+  hello=p.locator(".mh-preview-hello")
+  expect(hello).to_have_text("Hi, Test")
+  p.evaluate('document.querySelector(".mh29-tools a").replaceWith(document.querySelector(".mh29-tools a").cloneNode(false))')
+  expect(hello).to_be_visible()
+  hello.click()
+  expect(p.locator(".banner")).to_be_visible()
   if guest:
    expect(p.locator('[role=status]')).to_contain_text('Signed in to the store')
    t.action(p,'logout')
+   expect(hello).to_have_count(0)
    iframe.wait_for_function("actions.length===2",polling=100)
    assert iframe.evaluate("actions")==['in','out']
   else:
