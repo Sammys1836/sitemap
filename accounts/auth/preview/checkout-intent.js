@@ -10,7 +10,7 @@
   let result='unavailable';
   try{
    const response=await chrome.runtime.sendMessage({kind:'mh-delivery-click'});
-   if(['guest','ready','identity','changed','unavailable'].includes(response))result=response;
+   if(['guest','ready','identity','empty','address','changed','unavailable'].includes(response))result=response;
   }catch{}
   setTimeout(()=>button.dispatchEvent(new CustomEvent('mh-delivery-result',{detail:result})),0);
  },true);

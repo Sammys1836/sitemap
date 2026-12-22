@@ -50,29 +50,47 @@ export function cartPreview(client){
   state.verified=true;state.pending=false;
   notify(state,true);
   if(state.checkout)return;
-  async function emailOnly(){
-   const {data:{user:now}}=await client.auth.getUser();
-   if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
-   try{
-    await makeCheckout(frame).useAddress(null,user.email,current,true,true);
-    return current()?'ready':'unavailable';
-   }catch(e){return e.message==='identity'?'identity':'unavailable';}
-  }
-  state.prepare=emailOnly;
   const read=()=>client.from('addresses').select('*').eq('user_id',user.id)
    .order('is_default',{ascending:false}).order('created_at');
-  const {data:rows,error}=await read();
-  if(!current()||error||!rows)return;
+  const line=a=>[a.recipient,a.line1,a.line2,a.city,a.state,a.zip,a.country].filter(Boolean).join(', ');
+  // Confirm the active account and the exact selected address immediately
+  // before sharing it. Never repeat a possibly successful store write.
+  async function transfer(chosen){
+   try{
+    const {data:{user:now}}=await readAccount(client.auth,current);
+    if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
+    let fresh=null;
+    if(chosen){
+     const {data,error}=await read();
+     if(!current()||error||!data)return 'unavailable';
+     fresh=data.find(a=>a.id===chosen.id);
+     if(!fresh||['recipient','line1','line2','city','state','zip','country','phone'].some(k=>fresh[k]!==chosen[k]))return 'changed';
+    }
+    await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
+    return current()?'ready':'unavailable';
+   }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}
+  }
+  const emailOnly=()=>transfer(null);
+  state.prepare=emailOnly;
+  let result=await read();
+  if(current()&&result.error&&(!result.status||result.status>=500)){
+   await new Promise(resolve=>setTimeout(resolve,400));
+   if(!current())return;
+   result=await read();
+  }
+  if(!current())return;
+  const rows=result.error?null:result.data;
   const root=host.attachShadow({mode:'closed'});
   root.innerHTML=markup;
   const el=s=>root.querySelector(s),menu=el('select'),apply=el('button'),note=el('[role=status]');
-  if(!rows.length){
-   state.prepare=emailOnly;
+  if(!rows){
+   el('.controls').remove();
+   note.textContent='Saved addresses couldn’t load. Refresh your cart to try again or review your delivery details at checkout.';
+  }else if(!rows.length){
    el('a').textContent='Add Address';
    el('.controls').remove();
    note.textContent='Save an address in My Account or enter it at checkout.';
   }else{
-   const line=a=>[a.recipient,a.line1,a.line2,a.city,a.state,a.zip,a.country].filter(Boolean).join(', ');
    rows.forEach((a,i)=>menu.add(new Option(a.label+' · '+a.city+(a.is_default?' · Default':''),String(i))));
    menu.add(new Option('Enter At Checkout','manual'));
    menu.selectedIndex=Math.max(0,rows.findIndex(a=>a.is_default));
@@ -88,60 +106,44 @@ export function cartPreview(client){
    }
    menu.onchange=display;
    display();
-   state.prepare=async()=>{
+   const messages={
+    changed:'Your address changed. Refresh to review it.',
+    empty:'Add an item before choosing a shipping address.',
+    identity:'Check that the cart uses the same email as My Account.',
+    address:'The store could not apply this address. Check it or select Enter At Checkout.',
+    unavailable:'Couldn’t connect to the cart. Please try again.'
+   };
+   async function prepareSelection(manual){
     if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
     const chosen=rows[menu.selectedIndex];
-    if(!chosen)return emailOnly();
+    if(!chosen)return manual?'unavailable':emailOnly();
+    if(manual&&!confirm('Use this shipping address for your current cart?\n\n'+line(chosen)))return 'cancelled';
     menu.disabled=apply.disabled=true;
     note.textContent='Preparing your delivery details…';
     try{
-     const {data:{user:now}}=await client.auth.getUser();
-     if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
-     const fresh=(await read()).data?.find(a=>a.id===chosen.id);
-     if(!current()||!fresh||line(fresh)!==line(chosen)||fresh.phone!==chosen.phone){
-      note.textContent='Your address changed. Refresh to review it.';return 'changed';
-     }
-     await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
+     const result=await transfer(chosen);
      if(!current())return 'unavailable';
-     note.textContent='Delivery details ready.';return 'ready';
-    }catch(e){
-     note.textContent='Review the order email and try again.';
-     return e.message==='identity'?'identity':'unavailable';
+     note.textContent=result==='ready'?
+      (manual?'Address applied. Review your delivery details at checkout.':'Delivery details ready.'):
+      messages[result];
+     return result;
     }finally{menu.disabled=apply.disabled=false;}
-   };
-   apply.onclick=async event=>{
-    if(!event.isTrusted||apply.disabled||!current())return;
-    const chosen=rows[menu.selectedIndex];
-    if(!chosen||!confirm('Use this shipping address for your current cart?\n\n'+line(chosen)))return;
-    menu.disabled=apply.disabled=true;
-    note.textContent='Checking your cart…';
-    try{
-     const {data:{user:now}}=await client.auth.getUser();
-     if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return clearIfCurrent();
-     const fresh=(await read()).data?.find(a=>a.id===chosen.id);
-     if(!current())return;
-     if(!fresh||line(fresh)!==line(chosen)||fresh.phone!==chosen.phone){
-      note.textContent='The address changed. Refresh your cart to review it.';
-      return;
-     }
-     await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
-     note.textContent='Address applied. Review your delivery details at checkout.';
-    }catch(e){
-     note.textContent=e.message==='empty'?'Add an item before choosing a shipping address.':
-      e.message==='identity'?'Check that the cart uses the same email as My Account, or enter your address at checkout.':
-      'The address could not be applied. Check your details or enter them at checkout.';
-     apply.disabled=false;
-    }finally{menu.disabled=false;}
-    function clearIfCurrent(){if(active===state)clear();}
-   };
+   }
+   state.prepare=()=>prepareSelection(false);
+   apply.onclick=event=>{if(event.isTrusted&&!apply.disabled)void prepareSelection(true);};
   }
-  if(current())frame.before(host);
+  if(current()){state.rendered=true;frame.before(host);}
  }
  function sync(){
   const checkout=!!checkoutFrame();
   const frame=cartFrame()||checkoutFrame();
   if(!frame||!valid(frame)){if(active)clear();return;}
-  if(active?.frame===frame&&active.src===frame.src&&active.checkout===checkout)return;
+  if(active?.frame===frame&&active.src===frame.src&&active.checkout===checkout){
+   // A Wix redraw may remove a sibling without replacing the actual cart.
+   // Restore that same panel, including any non-default choice.
+   if(active.rendered&&!active.host.isConnected)frame.before(active.host);
+   return;
+  }
   clear();
   const host=document.createElement('div');
   host.id='mh-cart-preview';

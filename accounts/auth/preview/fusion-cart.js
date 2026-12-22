@@ -248,12 +248,16 @@
   }
   if(outcome==='changed')return report('Your saved address changed. Refresh and review it.');
   if(!['guest','ready'].includes(outcome)){
-   needsEmail=true;updateContact();
-   return report('Could not prepare delivery. Check the order email and Ship To.');
+   // Delivery and transport failures say nothing about the contact email.
+   // Only a real conflict or field validation error should reopen that field.
+   updateContact();
+   if(outcome==='empty')return report('Your cart is empty. Add an item to continue.');
+   if(outcome==='address')return report('The store couldn’t apply your saved address. Review Ship To or select Enter At Checkout.');
+   return report('Couldn’t connect to checkout. Try again or refresh the cart.');
   }
   needsEmail=false;updateContact();
   const step=node.querySelector('.ec-cart-step--email.ec-cart-step--current');
-  const email=step?.querySelector('#ec-cart-email-input');
+  const email=step?.querySelector('.ec-cart__email :is(input#ec-cart-email-input,input[type=email])');
   if(email&&(!email.value.trim()||!email.validity.valid||email.getAttribute('aria-invalid')==='true')){
    needsEmail=true;updateContact();email.focus();return report('Enter a valid order email to continue.');
   }
@@ -262,7 +266,7 @@
   const buttons=step?.querySelectorAll('.ec-cart__button--checkout > button.form-control__button');
   if(buttons?.length!==1||buttons[0].matches(':disabled,[aria-disabled=true]')||
      buttons[0].closest('.form-control--loading,.form-control--disabled')||!current())
-   return report('Check the email and required fields, then try again.');
+   return report('Complete the required fields or wait for the cart to finish updating.');
   // Only invoke Ecwid's email-step action. Never submit delivery, payment or order forms.
   remembered=outcome==='ready'?email?.value.trim().toLowerCase()||'':'';
   report('Opening checkout…',true);

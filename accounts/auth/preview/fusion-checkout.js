@@ -60,6 +60,16 @@
  '[data-mh-stage="4"].ec-confirmation,[data-mh-stage="4"] .ec-confirmation:not(.ec-confirmation .ec-confirmation),[data-mh-stage="4"] section:has(>.ec-confirmation__title):not(.ec-confirmation *){'+(panel+';padding:var(--mh-space)').split(';').map(v=>v+'!important').join(';')+'}'+
  '@media(hover:hover){'+rule(action+':enabled:not([aria-disabled=true],.form-control--disabled *,.form-control--loading *):hover','background:linear-gradient(155deg,#c42149,#68122c);border-color:#ff6082')+rule(option+':hover','border-color:#b64766')+'}'+
  '@media(max-width:760px){'+rule(card,'padding:16px;border-radius:16px')+rule(action,'width:100%')+rule('.ec-form__row--continue','margin-block-start:14px')+rule(active+' '+option,'padding:12px')+'}}}';
+ // The older theme asks everyone to enter an address, even on a prefilled
+ // form. Keep the live totals and every native validation control intact.
+ style.textContent+=`
+ html:has(#mh56-estimate) .ec-store__checkout-page[data-mh-stage="1"] .ec-cart table.ec-cart__summary:has(.ec-cart-summary__row--items):has(.ec-cart-summary__row--shipping)::after{
+  content:"Shipping and tax are calculated after you confirm your address."!important}
+ [data-mh-stage="1"] [data-mh-address-review]{display:block!important;margin:0 0 16px!important;color:#d7cdd5!important;font:400 14px/1.55 Sora,Arial,sans-serif!important;overflow-wrap:anywhere}
+ `;
+ const review=document.createElement('p');
+ review.dataset.mhAddressReview='';
+ review.textContent='Review your delivery details. Only update what’s missing or incorrect.';
  document.head.append(style);
  const names=['Delivery Details','Shipping Method','Payment','Order Confirmation'];
  const icons=['<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>','<path d="M2 17V5h12v12H8m6-9h4l4 5v4h-2m-6 0h2M2 17h2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/>','<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h3"/>','<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 11l2 2 4-4"/>'];
@@ -84,10 +94,15 @@
   const receipt=document.querySelector('.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation:not(.ec-store__account-page *,.ec-store__orders-page *,.ec-store__cart-page *)');
   const root=receipt?.closest('.ec-store')||receipt||document.querySelector('.ec-store__checkout-page');
   if(current!==root){current?.removeAttribute('data-mh-stage');rail.remove();current=root;}
-  if(!root)return;
+  if(!root){review.remove();return;}
   const step=root.querySelector('.ec-cart-step--current');
   const stage=receipt?4:step?.matches('.ec-cart-step--address')?1:step?.matches('.ec-cart-step--delivery')?2:step?.matches('.ec-cart-step--payment')?3:step?.matches('.ec-cart-step--confirmation')?4:0;
   if(root.dataset.mhStage!==String(stage))root.dataset.mhStage=stage;
+  const wrap=stage===1&&step.querySelector('.ec-cart-step__wrap');
+  const title=wrap&&wrap.querySelector('.ec-cart-step__title,[data-magma-v15-stage-heading],h2,h3');
+  if(title&&title.parentElement===wrap){
+   if(title.nextElementSibling!==review)title.after(review);
+  }else review.remove();
   if(!stage){rail.remove();return;}
   sh.querySelectorAll('li').forEach((item,i)=>{if(i+1===stage)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');});
   const anchor=root===receipt?root:root.querySelector('.ec-cart, .ec-confirmation')||root;

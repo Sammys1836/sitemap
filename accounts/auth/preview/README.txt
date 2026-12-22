@@ -11,7 +11,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.17.4. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.17.5. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -25,11 +25,11 @@ Your account photo and wishlist are saved to your profile. Choose your photo aga
 Check The Mobile Layout
 In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a phone and refresh the page so Wix serves its mobile layout. Check portrait and landscape. The desktop extension does not install on an iPhone.
 
-Shopping Cart Preview · 1.17.4
+Shopping Cart Preview · 1.17.5
 Replace the contents of the existing unpacked folder, including preview.js, fusion-cart.js and store-fit.js. Reload the extension, then refresh any open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 1. Save a default address in My Account. Add a product to your cart.
 2. Open https://www.magmahookah.com/online-store/cart. Review Ship To or select another address. Enter At Checkout keeps the store's existing delivery details for manual review.
-3. Review any required confirmations. Guest Checkout shows Edit Email for a remembered address. Sign In opens the MagmaHookah account page. Guests without an email enter one for order updates. A verified sign-in supplies it automatically, even without a saved address. Resolve any conflicting cart or store identity before proceeding.
+3. Review any required confirmations. Guest Checkout shows Edit Email for a remembered address. Sign In opens the MagmaHookah account page. Guests without an email enter one for order updates. A verified sign-in supplies it automatically, even without a saved address. The promotions checkbox is optional and remains under your control. Resolve any conflicting cart or store identity before proceeding.
 4. Click Continue To Checkout once. The preview transfers the selected address if applicable. Required checks still apply. Continue To Checkout does not submit an order, select shipping or change consent.
-5. Review Delivery Details and Shipping Method. A matching verified handoff hides the completed email step. A page reload may show a compact Order Updates row. Expand it to review or correct the email. Stop before paying. Check that returning to the cart shows Fusion. The theme also covers the store Payment and Order Confirmation screens. Bankful controls its separate payment window.
+5. Review Delivery Details and Shipping Method. Only correct missing or inaccurate details. If the unit number is blank, enter it or confirm there is no unit. A matching verified handoff hides the completed email step. A page reload may show a compact Order Updates row. Expand it to review or correct the email. Stop before paying. Check that returning to the cart shows Fusion. The theme also covers the store Payment and Order Confirmation screens. Bankful controls its separate payment window.
 6. Sign out, reload the cart, and check that the greeting and saved shipping address are gone. A remembered order email is separate from being signed in. These changes only affect browsers running this extension.

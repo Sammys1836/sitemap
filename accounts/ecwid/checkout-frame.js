@@ -4,7 +4,7 @@
   'use strict';
   const site = 'https://www.magmahookah.com', owner = 126092259;
   const protocol = 'mh:shipping-address:1';
-  const selector = '.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart-step--email.ec-cart-step--current .ec-cart__email #ec-cart-email-input';
+  const selector = '.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart-step--email.ec-cart-step--current .ec-cart__email :is(input#ec-cart-email-input,input[type=email])';
   const validFrame = () => {
     const u = new URL(location.href), p = u.searchParams;
     const exact = k => p.getAll(k).length === 1 && p.get(k);
@@ -64,11 +64,22 @@
       port.postMessage({ type: ok ? 'applied' : 'declined', reason });
       port.close();
     };
-    active = { stop };
+    // Ecwid may replay the current profile during registration. Compare it
+    // with each independent Customer.get read, including while a write is in flight.
+    let profile;
+    function observe(c) {
+      const snapshot = c === null ? 'guest' :
+        c?.ownerId === owner && positive(c.id) && normalize(c.email) ? c.id + ':' + normalize(c.email) : null;
+      if (!snapshot || (profile !== undefined && snapshot !== profile)) return stop(false, 'identity');
+      profile = snapshot;
+    }
+    active = { stop, observe };
     const timer = setTimeout(() => stop(), 14000);
     if (boundApi !== api) {
-      boundApi = api;
-      api.OnSetProfile.add(() => { if (api === window.Ecwid) active?.stop(); });
+      try {
+        api.OnSetProfile.add(c => { if (api === window.Ecwid) active?.observe(c); });
+        boundApi = api;
+      } catch { stop(); return; }
     }
     function check() {
       ensure(active?.stop === stop && Date.now() < deadline && validFrame() && window.Ecwid === api &&
@@ -80,6 +91,8 @@
       const [c, cart] = await Promise.all([
         new Promise(ok => api.Customer.get(ok)), new Promise(ok => api.Cart.get(ok))
       ]);
+      observe(c);
+      check();
       // The preview shopper explicitly confirmed a delivery address. This
       // never signs in to Ecwid or grants access to native account data.
       const guest = allowGuest && c===null && Number(api.getOwnerId?.())===owner;
@@ -91,8 +104,8 @@
       if(cart?.items?.length===0)throw Error('empty');
       ensure(typeof cart?.cartId === 'string' && cart.cartId.trim() && Array.isArray(cart.items) &&
         cart.items.some(item => positive(item?.quantity) && positive(item.product?.id)));
-      ensure([cart.email, cart.customerEmail].every(v => v == null || (typeof v === 'string' &&
-        (!v.trim() || normalize(v) === email))));
+      if (![cart.email, cart.customerEmail].every(v => v == null || (typeof v === 'string' &&
+        (!v.trim() || normalize(v) === email)))) throw Error('identity');
       if (signedId !== undefined) ensure(identity === signedId && cart.cartId === cartId);
       signedId = identity; cartId = cart.cartId;
       const bytes = new TextEncoder().encode(id + '\n' + email);
@@ -109,8 +122,8 @@
       ensure(inputs.length <= 1);
       const input = inputs[0];
       if (!input || !normalize(input.value)) return false;
-      ensure(input instanceof HTMLInputElement && normalize(input.value) === email &&
-        input.validity.valid && input.getAttribute('aria-invalid') !== 'true' && document.activeElement !== input);
+      if (normalize(input.value) !== email) throw Error('identity');
+      ensure(input instanceof HTMLInputElement && input.validity.valid && input.getAttribute('aria-invalid') !== 'true' && document.activeElement !== input);
       return true;
     }
     port.onmessageerror = () => stop();
@@ -136,10 +149,19 @@
             ensure(input===document.querySelector(selector)&&!input.value.trim()&&document.activeElement!==input);
             await new Promise((ok,fail)=>api.Cart.setCustomerEmail(orderEmail,ok,fail));
             check();
-            if(input===document.querySelector(selector)&&!input.value.trim()&&document.activeElement!==input){
-              input.value=orderEmail;
-              input.dispatchEvent(new Event('input',{bubbles:true}));
-              input.dispatchEvent(new Event('change',{bubbles:true}));
+            // The store can replace the entire input during the callback. A new
+            // or edited value always takes priority over automatic filling.
+            if(!matchingInput(email)){
+              await inspect();
+              check();
+              const fields=document.querySelectorAll(selector),field=fields[0];
+              if(fields.length===1 && !field.value.trim() && !field.disabled && !field.readOnly &&
+                 document.activeElement!==field && (field.type==='email'||field.type==='text')){
+                field.value=orderEmail;
+                field.dispatchEvent(new Event('input',{bubbles:true}));
+                if(field.isConnected && normalize(field.value)===email)
+                  field.dispatchEvent(new Event('change',{bubbles:true}));
+              }
             }
           }
           while (!matchingInput(email)) await new Promise(ok => setTimeout(ok, 100));
@@ -154,7 +176,7 @@
           }
           const person = shippingPerson(data.shipping);
           ensure(matchingInput(await inspect()));
-          api.Cart.setAddress(person, () => stop(true), () => stop());
+          api.Cart.setAddress(person, () => stop(true), () => stop(false,'address'));
         } else stop();
       } catch(e) { stop(false, ['identity','empty'].includes(e?.message)?e.message:undefined); }
     };

@@ -142,6 +142,8 @@ with sync_playwright() as pw:
   card.screenshot(path='/tmp/ship-cart-'+str(width)+'.png')
   assert frame.evaluate('applied.length')==0
   card.locator('select').select_option('0')
+  card.evaluate('el=>el.remove()')
+  expect(card.locator('select')).to_have_value('0')
   card.locator('button').click()
   expect(card.get_by_role('status')).to_contain_text('Address applied')
   assert frame.evaluate('applied[0].street')=='10 Main St\nSuite 2'
@@ -297,10 +299,30 @@ with sync_playwright() as pw:
  expect(cf.get_by_text('Email Address')).to_be_hidden()
  expect(cf.locator('input[type=checkbox]')).to_be_checked()
  print('PASS mixed contact and loyalty controls')
+ # Ecwid can accept the email and then reject the shipping address.
+ # The address failure must not ask for the same order email or opt anyone in.
+ cf.locator('input[type=checkbox]').uncheck()
+ cf.evaluate('''()=>{window.write=Ecwid.Cart.setAddress; Ecwid.Cart.setAddress=(a,ok,fail)=>fail()}''')
+ cf.locator('.go').click()
+ expect(cf.locator('[role=status]')).to_contain_text('saved address')
+ expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+ expect(cf.get_by_text('Email Address')).to_be_hidden()
+ expect(cf.locator('input[type=checkbox]')).not_to_be_checked()
+ assert cf.evaluate('out')==[t.EMAIL]
+ print('PASS address failure keeps valid email private and loyalty optional')
+ cf.evaluate('Ecwid.Cart.setAddress=write;true')
+ # A Wix redraw can drop the shipping panel without replacing the iframe.
+ cart_tab.locator('#mh-cart-preview').evaluate('el=>el.remove()')
+ expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
+ # A temporary account lookup issue on Continue can be retried before any writes.
+ interruptions.clear()
+ cart_tab.route('**/auth/v1/user',offline)
  cf.locator('.go').click()
  cf.wait_for_function("out.includes('delivery')",timeout=4000)
+ cart_tab.unroute('**/auth/v1/user',offline)
+ assert len(interruptions)==3
  assert cf.evaluate('out')==[t.EMAIL,'1 First St','delivery']
- print('PASS one click with empty email, verified profile and default address, then delivery')
+ print('PASS recovered shipping panel and temporary account lookup, no duplicate contact or checkout writes')
  cart_tab.evaluate("history.pushState(null,'','/online-store/checkout/delivery')")
  cf.evaluate('''address=>{document.body.innerHTML='<div class="ec-store__checkout-page"><div class="ec-cart-step--email ec-cart-step--done"><div class="ec-cart-step__text"></div><button>Change Email</button></div></div>';document.querySelector('.ec-cart-step__text').textContent=address}''',t.EMAIL)
  expect(cart_tab.locator('#mh-cart-preview')).to_have_count(0)
@@ -313,6 +335,18 @@ with sync_playwright() as pw:
  expect(cf.get_by_text('Change Email')).to_be_visible()
  cart_tab.evaluate("history.replaceState(null,'','/online-store/cart')")
  print('PASS verified checkout email folded and different address editable')
+ # A delivery fetch outage must not silently turn into an empty address book.
+ def address_error(r):
+  if r.request.method!='GET': return r.fallback()
+  return r.fulfill(status=403,json={'message':'address read unavailable'},headers=t.CORS)
+ cart_tab.route('**/rest/v1/addresses*',address_error)
+ cart_tab.add_init_script('''const nativeAttach=Element.prototype.attachShadow;
+ Element.prototype.attachShadow=function(init){return nativeAttach.call(this,this.id==='mh-cart-preview'?{mode:'open'}:init)}''')
+ cart_tab.reload()
+ expect(cart_tab.locator('#mh-cart-preview [role=status]')).to_contain_text('Saved addresses couldn’t load')
+ expect(cart_tab.locator('#mh-cart-preview select')).to_have_count(0)
+ cart_tab.unroute('**/rest/v1/addresses*',address_error)
+ print('PASS unavailable addresses explained without showing stale information')
  saved_rows=f.addresses
  f.addresses=[]
  cart_tab.reload()

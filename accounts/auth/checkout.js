@@ -64,7 +64,7 @@ export function makeCheckout(frame) {
               port.close();
             }
             if (success) resolve();
-            else reject(new Error(['identity','empty'].includes(reason) ? reason : sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
+            else reject(new Error(['identity','empty','address'].includes(reason) ? reason : sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
           };
           const cancel = () => finish(false);
           function receive(event) {

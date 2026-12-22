@@ -66,6 +66,34 @@ def tests(b):
   assert not errors,errors
   p.close()
  print('Pre-write cart/profile changes declined.')
+ # Some Ecwid adapters implement Customer.get via OnSetProfile.add. The
+ # subscription can replay the same guest or customer before the first write.
+ for mobile in [False,True]:
+  for guest in [False,True]:
+   for delayed in [False,True]:
+    url=target.replace('desktop','mobile').replace('/app/store','/app/mobile') if mobile else target
+    p,f,errors=pair(b,url,parent.replace('/account','/cart'))
+    f.evaluate("""([guest,delayed])=>{
+      native(); if(guest)user=null;
+      const input=document.querySelector('input');
+      input.id='order-contact';input.value='';
+      Ecwid.OnSetProfile.add=fn=>{if(delayed)setTimeout(()=>fn(user),0);else fn(user)};
+      Ecwid.Customer.get=Ecwid.OnSetProfile.add;
+      Ecwid.Cart.setCustomerEmail=(mail,ok)=>{calls.push(mail);input.replaceWith(input.cloneNode(false));ok()};
+    }""",[guest,delayed])
+    assert p.evaluate("makeCheckout(document.querySelector('iframe')).useAddress(address,'alex@example.test',()=>true,true,true).then(()=>true,()=>false)")
+    assert f.evaluate("calls.length===1 && out.length===1 && document.querySelector('input').value==='alex@example.test'")
+    assert not errors,errors
+    p.close()
+ print('First click, initial guest and signed-in profile replay, replacement contact and mobile passed.')
+ for setup in ["user={...user,id:88};Ecwid.OnSetProfile.fire(user)", "Ecwid.OnSetProfile.fire({...user,email:'other@example.test'})", "document.querySelector('input').value='other@example.test'", "document.querySelector('input').insertAdjacentHTML('afterend','<input type=email>')"]:
+  p,f,errors=pair(b,target,parent.replace('/account','/cart'))
+  f.evaluate("""()=>{native();document.querySelector('input').value='';
+   Ecwid.Cart.setCustomerEmail=(mail,ok)=>{"""+setup+""";ok()}}""")
+  assert not p.evaluate("makeCheckout(document.querySelector('iframe')).useAddress(address,'alex@example.test',()=>true,true,true).then(()=>true,()=>false)")
+  assert f.evaluate("out.length===0") and not errors, errors
+  p.close()
+ print('Account change, edited checkout email and competing fields during email fill blocked.')
  for url,host in [(target.replace('deviceType=desktop','deviceType=desktop&deviceType=mobile'),parent),(target.replace('store?','search?'),parent),(target.replace('TPASection','other'),parent),(target,parent.replace('www.magmahookah','unrelated')),(target,parent.replace('account','checkout'))]:
   p,f,errors=pair(b,url,host)
   assert not p.evaluate('send()') and f.evaluate('reads===0 && out.length===0') and not errors
