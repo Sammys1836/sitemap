@@ -41,3 +41,15 @@
 .pick .marked svg{fill:currentColor}
 @media(max-width:550px){.receipt{gap:8px}.receipt .badge{order:3}.receipt>div:first-child{flex:1 0 55%}.pick{gap:8px}.pickImage{width:40px;height:40px}.pick .mini{padding:5px}.pickInfo{font-size:13px}.head{flex-wrap:wrap}}
 @media(min-width:836px){.stage>.well,.stage>.sidebar{align-self:stretch}}
+/* Chrome paints an autofill background over the regular Fusion field color.
+   An inset fill keeps the native autofill controls and focus outline visible. */
+input:not([type=checkbox]):not([type=file]):is(:-webkit-autofill,:autofill){
+  -webkit-box-shadow:inset 0 0 0 1000px var(--in);
+  box-shadow:inset 0 0 0 1000px var(--in);
+  -webkit-text-fill-color:var(--text);
+  caret-color:var(--text);
+}
+input[readonly]:is(:-webkit-autofill,:autofill){-webkit-text-fill-color:#b2abb9}
+@media(forced-colors:active){
+  input:is(:-webkit-autofill,:autofill){-webkit-text-fill-color:FieldText!important;caret-color:auto}
+}
