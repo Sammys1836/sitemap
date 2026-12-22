@@ -4,7 +4,7 @@ import test_client as t
 from playwright.sync_api import sync_playwright,expect
 t.BUNDLE=Path('preview/preview.js').read_text()
 target='https://wix.ecwid.com/wix/app/store/account?deviceType=desktop&viewMode=site&compId=TPASection_mhdutxbi'
-t.HTML=f'<!doctype html><style>body{{background:black;margin:0}}iframe{{width:100%;border:0}}</style><header id="SITE_HEADER" data-mh26="full"><nav class="mh29-tools"><a title="Account" href="/online-store/account"><span>Account</span></a></nav></header><div id="TPASection_mhdutxbi" style="height:480px;overflow:hidden"><iframe src="{target}"></iframe></div><footer id="SITE_FOOTER">Footer</footer><script src="/customer-account.js"></script>'
+t.HTML=f'<!doctype html><style>body{{background:black;margin:0}}iframe{{width:100%;border:0}}</style><header id="SITE_HEADER" data-mh26="full"><nav class="mh29-tools"><a title="Account" href="/online-store/account"><svg width="18" height="18"></svg><span>Account</span></a></nav></header><div id="TPASection_mhdutxbi" style="height:480px;overflow:hidden"><iframe src="{target}"></iframe></div><footer id="SITE_FOOTER">Footer</footer><script src="/customer-account.js"></script>'
 native="""<div class="ec-store__account-page">Native account</div><script>
 window.actions=[];window.user={ownerId:126092259,id:88,email:"local@example.invalid"};
 window.Ecwid={getOwnerId:()=>126092259,openPage:p=>actions.push(p),Customer:{get:fn=>fn(window.user),signOut:fn=>{actions.push("logout");fn(true)}}};
@@ -72,6 +72,8 @@ with sync_playwright() as pw:
   t.fill(p,username='tester',password=t.PASSWORD)
   t.submit(p,'login')
   expect(p.locator('.banner')).to_be_visible()
+  expect(p.locator('.mh-preview-avatar img')).to_have_attribute('src','https://lh3.googleusercontent.com/sample')
+  expect(p.locator('.mh29-tools svg')).to_be_hidden()
   expect(p.locator(".ident img")).to_have_attribute("src","https://lh3.googleusercontent.com/sample")
   expect(p.locator(".receipt").first).to_contain_text("A123")
   p.screenshot(path=f"/tmp/v15-{width}.png",full_page=True)
@@ -87,6 +89,7 @@ with sync_playwright() as pw:
   p.locator(".photoBox input").set_input_files("preview/logo.png")
   expect(p.locator("[data-photo-clear]")).to_be_visible()
   assert p.locator(".photoBox img").get_attribute("src").startswith("data:image/webp")
+  expect(p.locator('.mh-preview-avatar img')).to_have_attribute('src',f.profile['photo_webp'])
   assert f.profile["photo_webp"].startswith("data:image/webp")
   t.action(p,"home")
   t.action(p,"details")
@@ -94,6 +97,7 @@ with sync_playwright() as pw:
   p.locator("[data-photo-clear]").click()
   expect(p.locator(".photoBox img")).to_have_attribute("src","https://lh3.googleusercontent.com/sample")
   t.action(p,"home")
+  expect(p.locator('.mh-preview-avatar img')).to_have_attribute('src','https://lh3.googleusercontent.com/sample')
   t.action(p,"tryShipping")
   expect(p.locator("input[name=label]")).to_have_value("Home")
   p.screenshot(path=f"/tmp/ship{width}.png")
@@ -159,8 +163,10 @@ with sync_playwright() as pw:
  p.evaluate('''document.body.insertAdjacentHTML("afterbegin",'<div id="SITE_HEADER" data-mh-phone style="position:relative;height:60px"><div data-mh-word style="width:224px;margin:auto"><img width="224" height="51"></div></div>')''')
  phone=p.locator('.mh-phone-account')
  expect(phone).to_have_text('Hi, Test')
+ expect(phone.locator('.mh-preview-avatar img')).to_be_visible()
+ assert phone.bounding_box()['height']<=60
  assert phone.bounding_box()['x']+phone.bounding_box()['width']<=p.locator('[data-mh-word] img').bounding_box()['x']
- phone.click()
+ phone.locator('.mh-preview-avatar').click(force=True)
  expect(p.locator('.banner')).to_be_visible()
  p.evaluate("history.pushState(null,'','/online-store/cart')")
  expect(p.locator('#mh-private-preview')).to_have_count(0)
@@ -191,6 +197,8 @@ with sync_playwright() as pw:
  expect(p.locator('[name=username]')).to_be_visible()
  expect(other.locator('[name=username]')).to_be_visible()
  expect(other.locator('.mh-preview-hello')).to_have_count(0)
+ expect(other.locator('.mh-preview-avatar')).to_have_count(0)
+ expect(other.locator('.mh29-tools svg')).to_be_visible()
  assert not records
  p.reload()
  expect(p.locator('[name=username]')).to_be_visible()

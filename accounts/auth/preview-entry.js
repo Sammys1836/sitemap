@@ -1,3 +1,4 @@
+import {googlePicture} from './preferences.js';
 import {accountClient} from './customer.js';
 import {connectStore} from './store-session.js';
 import font from './preview/Sora.woff2';
@@ -44,7 +45,36 @@ style.textContent+=`
  #SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] img{transform:scale(.74);transform-origin:center}
 }
 `;
-let greeting=null;
+style.textContent+=`
+${shortcut}[data-mh-preview-user]>svg,#QUICK_ACTION_BAR a[data-mh-preview-user] [data-quick-action=icon]{display:none!important}
+#SITE_HEADER .mh-preview-avatar,#QUICK_ACTION_BAR .mh-preview-avatar{
+ display:grid;place-items:center;position:relative;box-sizing:border-box;overflow:hidden;
+ width:26px;height:26px;flex:none;border-radius:50%;border:1px solid #e14a69;
+ color:#fff;background:linear-gradient(145deg,#7b203a,#230f19);font:600 12px/1 Sora,Arial,sans-serif;
+ pointer-events:none;transition:border-color .18s,box-shadow .18s
+}
+.mh-preview-avatar::before{content:attr(data-initial)}
+#SITE_HEADER .mh-preview-avatar img,#QUICK_ACTION_BAR .mh-preview-avatar img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;background:#25121a
+}
+#SITE_HEADER a:is(:hover,:focus-visible) .mh-preview-avatar{border-color:#ff819a;box-shadow:0 0 8px #ff275355}
+#SITE_HEADER[data-mh-phone] .mh-phone-account{flex-direction:column;justify-content:center;gap:2px;text-align:center}
+#SITE_HEADER[data-mh-phone] .mh-phone-account em{font-size:10px;line-height:13px;white-space:nowrap}
+#SITE_HEADER[data-mh-phone] .mh-preview-avatar,#SITE_HEADER[data-mh26="compact"] .mh-preview-avatar,#QUICK_ACTION_BAR .mh-preview-avatar{width:23px;height:23px}
+`;
+let greeting=null,picture='';
+const avatar=document.createElement('i');
+avatar.className='mh-preview-avatar';
+avatar.setAttribute('aria-hidden','true');
+function setPicture(url){
+ if(picture===url)return;
+ picture=url;avatar.replaceChildren();
+ if(!url)return;
+ const img=document.createElement('img');
+ img.alt='';img.referrerPolicy='no-referrer';
+ img.onerror=()=>img.remove();
+ img.src=url;avatar.append(img);
+}
 const hello=document.createElement('em');
 hello.className='mh-preview-hello';
 function showAccount(e){
@@ -62,11 +92,12 @@ function syncGreeting(){
   old.removeEventListener('click',showAccount,true);
   old.removeAttribute('data-mh-preview-user');
   old.removeAttribute('aria-description');
-  hello.remove();
+  hello.remove();avatar.remove();
  }
  if(!a)return;
- const label=header?greeting.replace('Hi, ','Hi,\n'):greeting;
+ const label=greeting;
  if(hello.textContent!==label)hello.textContent=label;
+ if(avatar.parentElement!==a)a.insertBefore(avatar,hello.parentElement===a?hello:null);
  if(hello.parentElement!==a){
   a.setAttribute('data-mh-preview-user','');
   a.append(hello);
@@ -74,9 +105,11 @@ function syncGreeting(){
  }
  if(a.getAttribute('aria-description')!==greeting)a.setAttribute('aria-description',greeting);
 }
-function onGreeting(first){
+function onGreeting(first,url=''){
  const name=first?.trim().split(/\s+/)[0];
  greeting=first===null?null:name&&!name.includes('@')?'Hi, '+name:'Signed In';
+ avatar.dataset.initial=greeting?.startsWith('Hi, ')?Array.from(name)[0].toUpperCase():'M';
+ setPicture(url);
  syncGreeting();
 }
 shell.id='mh-private-preview';
@@ -93,8 +126,9 @@ async function restoreGreeting(){
   if(!session||tag!==revision||stopped||unit)return;
   const {data:{user}}=await client.auth.getUser();
   if(!user||tag!==revision||stopped||unit)return;
-  const {data}=await client.from('profiles').select('first_name').eq('id',user.id).maybeSingle();
-  if(tag===revision&&!unit&&!stopped)onGreeting(data?.first_name||user.user_metadata?.given_name||'');
+  const {data}=await client.from('profiles').select('first_name,photo_webp').eq('id',user.id).maybeSingle();
+  if(tag===revision&&!unit&&!stopped)onGreeting(data?.first_name||user.user_metadata?.given_name||'',
+   data?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?data.photo_webp:googlePicture(user));
  }catch{/* A failed lookup leaves the guest shortcut available. */}
 }
 client.auth.onAuthStateChange(event=>{
@@ -102,12 +136,12 @@ client.auth.onAuthStateChange(event=>{
 });
 function detach(){
  if(!unit)return;
- const saved=greeting;
+ const saved=greeting,savedPhoto=picture,initial=avatar.dataset.initial;
  slot?.removeAttribute(marker);
  unit.dispose();unit=null;shell.remove();
  const next=document.createElement('section');area.replaceWith(next);area=next;
  button.textContent='Open Ecwid';
- greeting=saved;syncGreeting();
+ greeting=saved;avatar.dataset.initial=initial||'';setPicture(savedPhoto);syncGreeting();
 }
 function frame(){
  const f=slot?.querySelector(':scope > iframe');

@@ -87,7 +87,9 @@ export function mountCustomerArea(host,options={}){
  let custom='',recent=null,requestId=0;
  function refreshPicture(){
   if(!current)return;
-  paint(app,custom||googlePicture(current),profile?.display_name||current.user_metadata?.name,custom);
+  const photo=custom||googlePicture(current);
+  options.onGreeting?.(profile?.first_name||current.user_metadata?.given_name||"",photo);
+  paint(app,photo,profile?.display_name||current.user_metadata?.name,custom);
  }
  bindForms(app);
  bindPhotos(app,async (url,box)=>{
@@ -153,7 +155,6 @@ export function mountCustomerArea(host,options={}){
   const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
   if(tag!==revision||closed)return;
   profile=owned;
-  options.onGreeting?.(profile?.first_name || u.user_metadata?.given_name || "");
   custom=owned?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?owned.photo_webp:'';
   if(!profile){authUI(profileSheet(true));refreshPicture();return;}
   const [a,w]=await Promise.all([
