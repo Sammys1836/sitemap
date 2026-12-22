@@ -18,7 +18,7 @@
  h1,h2{margin:0;font-size:21px;line-height:1.25;letter-spacing:-.6px}
  h1:before,h2:before{content:'';display:inline-block;height:1em;width:3px;margin-right:10px;background:#ff2556;vertical-align:-.1em;border-radius:4px}
  small{color:#ffadbe;border-radius:16px;padding:4px 10px;background:#ff375519;border:1px solid #fa436533;font-size:12px;white-space:nowrap}
- p{font-size:13px;color:#d0c7ce;margin:0 0 12px}
+ p:empty{display:none} p{font-size:13px;color:#d0c7ce;margin:0 0 12px}
  a,button{font:inherit;color:#ff839f;cursor:pointer;background:none;border:0;padding:0;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
  button:hover,a:hover{color:white}
  .go{background:linear-gradient(160deg,#b5183c,#4c0e20);color:white;border:1px solid #ff3863;border-radius:12px;min-height:52px;font-weight:600;width:100%;justify-content:center}
@@ -47,6 +47,7 @@
  [data-mh-review] .ec-cart-coupon__button--apply button{min-height:44px}
  @media(max-width:760px){[data-mh-review]{--pad:14px;--gap:12px;grid-template-columns:minmax(0,1fr)}}
  `;
+ layout.textContent+='@layer mhReview{[data-mh-order-contact] [data-mh-review] .ec-cart__email:not(:has([aria-invalid=true],.form-control--error,input[type=checkbox],input[type=radio])){display:none!important}[data-mh-review] :is(.ec-cart-coupon__input,.ec-cart-coupon__input input,.ec-cart-item__wrap){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}[data-mh-review] [data-mh-box=contact] input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important}}';
  document.head.append(layout);
  const changes=new Map();
  function set(el,key,val){
@@ -71,6 +72,15 @@
   const shadow=el.attachShadow({mode:'open'});
   shadow.innerHTML='<style>'+css+'</style>'+html;
   original.append(el);parts.push(el);
+  // Store resets on plain divs also affect shadow hosts.
+  const pad=narrow.matches?'14px':'20px';
+  set(el,'box-sizing','border-box');set(el,'min-width','0');set(el,'margin','0');
+  set(el,'position','relative');set(el,'width','100%');
+  if(role==='panel'){
+   set(el,'align-self','stretch');set(el,'height','auto');
+   set(el,'background','radial-gradient(ellipse at 90% -40%,#501526,transparent 65%),linear-gradient(135deg,#231f26,#100f14 85%)');
+   set(el,'border','1px solid #46323b');set(el,'border-radius','18px');set(el,'z-index','-1');
+  }else set(el,'padding',({heading:pad+' '+pad+' 14px',action:'16px '+pad+' '+pad,shop:'6px '+pad+' 10px'})[role]||'0');
   return el;
  }
  let busy=false,feedback='',verified=false,needsEmail=false;
@@ -186,24 +196,35 @@
   set(node,'display','grid');set(node,'width','100%');
   set(node,'grid-template-columns',mobile?'minmax(0,1fr)':'minmax(0,1.55fr) minmax(305px,1fr)');
   set(node,'gap','0 20px');set(node,'align-items','start');
-  place(block('panel'),1,mobile||!n?'1 / 4':'1 / 5');
+  const actionRow=(mobile?4:0)+keep.length+1;
+  const end=mobile||!n?3:actionRow;
+  set(node,'box-sizing','border-box');set(node,'margin','0 auto');set(node,'padding','0');
+  set(node,'height','auto');set(node,'min-height','0');set(node,'max-width','1120px');
+  set(node,'background','transparent');set(node,'grid-template-rows','none');
+  set(node,'grid-auto-rows','auto');set(node,'align-content','start');
+  set(node,'--pad',mobile?'14px':'20px');
+  place(block('panel'),1,'1 / '+(end+1));
   host=block('heading','<header><h1>Shopping Cart</h1><small aria-live="polite">'+n+(n===1?' Item':' Items')+'</small></header>');
   host.id='mh-fusion-cart';place(host,1,'1');
-  place(block('shop',(n?'':'<p>Your cart is empty.</p>')+'<a href="https://www.magmahookah.com/online-store" target="_top">← Continue Shopping</a>'),1,'3');
+  place(block('shop',(n?'':'<p>Your cart is empty.</p>')+'<a href="https://www.magmahookah.com/online-store" target="_top">← Continue Shopping</a>'),1,String(end));
   if(!n){set(node,'grid-template-columns','minmax(0,1fr)');return;}
   const offset=mobile?4:0;
   if(mobile){const spacer=block('gap');set(spacer,'height','12px');place(spacer,1,'4');}
-  const actionRow=offset+2+keep.length-1;
+
   place(block('panel'),2,(offset+1)+' / '+(actionRow+1));
   place(block('heading','<h2>Order Summary</h2>'),2,String(offset+1));
   for(const el of keep){
    const products=el===items;
    el.dataset.mhBox=products?'items':el===coupon?'coupon':el===summary?'totals':'contact';
-   place(el,products?1:2,products?'2':String(offset+1+keep.indexOf(el)));
+   place(el,products?1:2,products?'2 / '+end:String(offset+1+keep.indexOf(el)));
    if(el===items)set(el,'border-radius','14px');
    if(el===summary)set(el,'border-radius','12px');
    set(el,'min-width','0');set(el,'width','calc(100% - 2 * var(--pad))');
-   set(el,'margin-inline','var(--pad)');set(el,'box-sizing','border-box');
+   set(el,'margin',products||el===summary?'0 var(--pad)':'14px var(--pad) 0');
+   set(el,'position','relative');set(el,'inset','auto');
+   set(el,'height','auto');set(el,'min-height','0');set(el,'max-width','calc(100% - 2 * var(--pad))');
+   if(!products&&el!==summary)set(el,'padding-block','0');
+   set(el,'overflow-wrap','anywhere');set(el,'box-sizing','border-box');
   }
   const action=block('action','<p role="status"></p><button type="button" class="go">Continue To Checkout →</button>');
   place(action,2,String(actionRow));action.shadowRoot.querySelector('button').onclick=checkout;report(feedback,busy);
@@ -238,6 +259,6 @@
   if(btn.closest('.details-product-purchase__add-to-bag,.grid-product__button,[data-magma-signature-native]')||/^add to (cart|bag)$/i.test(btn.innerText.trim()))
    armed={qty:count(last),path:location.href,until:Date.now()+8000};
  },true);
- new MutationObserver(()=>{if(original&&page()!==root)paint();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(page()!==root||original&&!original.isConnected||!original&&root)paint();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
  setInterval(sync,400);sync();
 })();

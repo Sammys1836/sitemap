@@ -22,6 +22,9 @@
  scope+'{--mh-space:clamp(16px,2.2vw,26px);font-family:Sora,Arial,sans-serif!important;color:#faf8fc!important}'+
  rule(':is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__body-inner,.ec-cart__sidebar-inner,.ec-form__cell)','min-width:0;box-sizing:border-box')+
  rule(':is(.ec-cart-step,.ec-cart-summary,.ec-cart-item,.ec-page-title,.ec-confirmation__body,.ec-cart__order)','font-family:Sora,Arial,sans-serif;overflow-wrap:anywhere')+
+ rule('.ec-cart','height:auto;min-height:0;max-height:none;box-sizing:border-box;max-width:100%')+
+ rule(':is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__body-inner,.ec-cart__sidebar-inner)','height:auto;min-height:0;max-height:none;position:static;overflow-wrap:anywhere')+
+ '@media(max-width:760px){'+rule('.ec-cart','display:flex;flex-direction:column;gap:16px')+rule(':is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__body-inner,.ec-cart__sidebar-inner)','margin-inline:0;width:100%;max-width:100%;flex:0 0 auto')+rule('.ec-cart__body','order:-1')+rule(active+' '+fields,'max-width:100%')+'}'+
  rule(card,panel+';padding:var(--mh-space)')+
  rule(done,'background:linear-gradient(110deg,#201c23,#15141a);border:1px solid #39323b;border-radius:15px;color:#e8e2ea')+
  rule(card+' > .ec-cart-step__title:not(:has('+heading+'))','color:#faf9fc;font-weight:700;letter-spacing:-.5px')+
