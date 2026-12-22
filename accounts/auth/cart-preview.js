@@ -4,6 +4,8 @@ import {valid} from './site.js';
 const account='/online-store/account?mhTab=addresses';
 const cartFrame=()=>/^\/online-store\/cart\/?$/.test(location.pathname)
   && document.querySelector('#TPASection_mhdutxbi > iframe');
+const checkoutFrame=()=>/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pathname)
+  && document.querySelector('#TPASection_mhdutxbi > iframe');
 const markup=`<style>
 :host{display:block;max-width:100%;padding:12px 0;color:#faf8fb;font:500 14px/1.5 Sora,Arial,sans-serif}
 *{box-sizing:border-box}
@@ -26,7 +28,7 @@ export function cartPreview(client){
  let active;
  // Only layout state crosses this channel. Verified data uses the private cart port.
  function notify(state,verified,pending=false,cart=true){
-  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,cart},'https://wix.ecwid.com');
+  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,cart:cart&&!state.checkout},'https://wix.ecwid.com');
  }
  addEventListener('message',e=>{
   if(e.origin==='https://wix.ecwid.com'&&active&&
@@ -39,13 +41,14 @@ export function cartPreview(client){
  }
  async function mount(state){
   const {host,frame}=state;
-  const current=()=>state===active&&cartFrame()===frame&&valid(frame);
+  const current=()=>state===active&&(state.checkout?checkoutFrame():cartFrame())===frame&&valid(frame);
   const {data:{session},error:sessionError}=await client.auth.getSession();
   if(!current()||sessionError||!session)return;
   const {data:{user}}=await client.auth.getUser();
   if(!current()||!user?.email_confirmed_at||!user.email)return;
   state.verified=true;state.pending=false;
   notify(state,true);
+  if(state.checkout)return;
   async function emailOnly(){
    const {data:{user:now}}=await client.auth.getUser();
    if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
@@ -134,13 +137,14 @@ export function cartPreview(client){
   if(current())frame.before(host);
  }
  function sync(){
-  const frame=cartFrame();
+  const checkout=!!checkoutFrame();
+  const frame=cartFrame()||checkoutFrame();
   if(!frame||!valid(frame)){if(active)clear();return;}
-  if(active?.frame===frame&&active.src===frame.src)return;
+  if(active?.frame===frame&&active.src===frame.src&&active.checkout===checkout)return;
   clear();
   const host=document.createElement('div');
   host.id='mh-cart-preview';
-  const state=active={host,frame,src:frame.src,pending:true};
+  const state=active={host,frame,checkout,src:frame.src,pending:true};
   notify(state,false,true);
   state.loading=mount(state).catch(()=>host.remove()).finally(()=>{
    state.pending=false;

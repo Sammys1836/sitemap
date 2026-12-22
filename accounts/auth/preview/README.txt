@@ -19,11 +19,11 @@ New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
 Your account photo and wishlist are saved to your profile. Choose your photo again if it was saved only in an older extension. Use My Orders to save products to My Wishlist. Store Favorites remains separate until store integration is complete. Open a product to check current pricing, options and availability. Google pictures require a Google identity that supplies a photo.
 
-Shopping Cart Preview · 1.17.2
+Shopping Cart Preview · 1.17.3
 Replace the contents of the existing unpacked folder, including preview.js, fusion-cart.js and store-fit.js. Reload the extension, then refresh any open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 1. Save a default address in My Account. Add a product to your cart.
 2. Open https://www.magmahookah.com/online-store/cart. Review Ship To or select another address. Enter At Checkout keeps the store's existing delivery details for manual review.
-3. Review any required confirmations. Guests enter an order email. A verified sign-in supplies it automatically, even without a saved address. Resolve any conflicting cart or store identity before proceeding.
+3. Review any required confirmations. Guest Checkout shows Edit Email for a remembered address. Sign In opens the MagmaHookah account page. Guests without an email enter one for order updates. A verified sign-in supplies it automatically, even without a saved address. Resolve any conflicting cart or store identity before proceeding.
 4. Click Continue To Checkout once. The preview transfers the selected address if applicable. Required checks still apply. The preview never submits an order, selects shipping or changes consent.
-5. Review Delivery Details and Shipping Method. Stop before paying. Check that returning to the cart shows Fusion. The theme also covers the store Payment and Order Confirmation screens. Bankful controls its separate payment window.
+5. Review Delivery Details and Shipping Method. A matching verified handoff hides the completed email step. A page reload may show a compact Order Updates row. Expand it to review or correct the email. Stop before paying. Check that returning to the cart shows Fusion. The theme also covers the store Payment and Order Confirmation screens. Bankful controls its separate payment window.
 6. Sign out and check the independent store session as well. Sign out there as needed. These changes only affect browsers running this extension.

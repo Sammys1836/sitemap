@@ -64,7 +64,7 @@
   changes.clear();
   for(const el of parts)el.remove();
   original?.removeAttribute('data-mh-review');
-  host=original=null;parts=[];snapshot=null;
+  guestSummary=null;host=original=null;parts=[];snapshot=null;
  }
  function block(role,html=''){
   const el=document.createElement('div');
@@ -87,6 +87,56 @@
  // Hide only the order contact. Ecwid can put loyalty and required agreements
  // inside the email wrapper. Keep those controls and validation messages intact.
  const masked=new Map();
+ let guestEditor=false,guestSummary,remembered='';
+ function guestContact(email){
+  const input=email?.querySelector('#ec-cart-email-input,input[type=email]');
+  if(input&&document.activeElement===input)guestEditor=true;
+  const value=input?.value.trim()||'';
+  const compact=!!(guestSummary&&!verified&&!pending&&!guestEditor&&!needsEmail&&
+    value&&input.validity.valid&&/^\S+@\S+\.\S+$/.test(value)&&
+    !email.querySelector('[aria-invalid=true],.form-control--error'));
+  if(guestSummary){
+   const box=guestSummary.shadowRoot;
+   box.querySelector('.guest').hidden=verified||pending;
+   box.querySelector('.remembered').hidden=!compact;
+   const label=box.querySelector('.saved');
+   if(label.textContent!==(compact?value:''))label.textContent=compact?value:'';
+   box.querySelector('.edit').onclick=()=>{
+    guestEditor=true;updateContact();input?.focus();
+   };
+  }
+  return compact;
+ }
+ // Ecwid's completed email step is a receipt destination, never proof of login.
+ // Only suppress it completely after a verified, matching checkout handoff.
+ let receipt,summaryButton,expanded=false;
+ function receiptContact(){
+  const step=document.querySelector('.ec-store__checkout-page .ec-cart-step--email.ec-cart-step--done:not(.ec-cart-step--current)');
+  if(receipt!==step){
+   receipt?.removeAttribute('data-mh-contact-folded');summaryButton?.remove();
+   receipt=step;summaryButton=null;expanded=false;
+  }
+  if(!step)return;
+  const content=(step.querySelector('.ec-cart-step__text')||step).textContent;
+  const address=content.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
+  const protectedStep=step.querySelector('input:not([type=hidden]),iframe,[role=alert],.form-control--error,[aria-invalid=true]');
+  const matched=verified&&remembered&&address?.toLowerCase()===remembered;
+  if(!address||protectedStep||expanded||matched){
+   step.toggleAttribute('data-mh-contact-folded',!!matched&&!protectedStep);
+   summaryButton?.remove();summaryButton=null;return;
+  }
+  if(!summaryButton){
+   summaryButton=document.createElement('button');
+   summaryButton.type='button';summaryButton.dataset.mhUpdates='';
+   summaryButton.onclick=()=>{expanded=true;receiptContact();step.querySelector('a,button,[tabindex]')?.focus();};
+  }
+  const label='Order Updates · '+address+'  ›';
+  if(summaryButton.textContent!==label)summaryButton.textContent=label;
+  if(step.previousElementSibling!==summaryButton)step.before(summaryButton);
+  step.toggleAttribute('data-mh-contact-folded',true);
+ }
+ layout.textContent+='@layer mhContactFold{[data-mh-contact-folded]{display:none!important}button[data-mh-updates]{display:block!important;max-width:100%!important;text-align:left!important;overflow-wrap:anywhere!important;background:transparent!important;border:0!important;color:#e9ced9!important;font:500 13px/1.6 Sora,Arial,sans-serif!important;min-height:44px!important;padding:4px 0 12px!important;cursor:pointer!important}}';
+
  function unmask(){
   for(const [el,[value,priority]] of masked){
    if(value)el.style.setProperty('display',value,priority);
@@ -95,10 +145,11 @@
   masked.clear();
  }
  function updateContact(){
-  const hide=(verified||pending)&&!needsEmail;
+  receiptContact();
 
   const wanted=new Set();
   const email=root?.querySelector('.ec-cart-step--email.ec-cart-step--current .ec-cart__email');
+  const hide=guestContact(email)||((verified||pending)&&!needsEmail);
   if(hide&&email&&!email.querySelector('[aria-invalid=true],.form-control--error')){
    const preserve='input:not([type=email],#ec-cart-email-input,[type=hidden]),select,textarea,button,[role=alert],[role=checkbox],.ec-cart__agreement';
    const walk=el=>{
@@ -149,7 +200,7 @@
   cartRoute=e.data.cart===true;
   if(!cartRoute)attempted=false;
   verified=e.data.verified===true;
-  if(!verified)needsEmail=false;
+  if(!verified){needsEmail=false;if(!pending&&cartRoute)remembered='';}
   updateContact();recoverCart();
  });
  parent.postMessage({type:'mh:contact-ready'},'https://www.magmahookah.com');
@@ -197,6 +248,7 @@
      buttons[0].closest('.form-control--loading,.form-control--disabled')||!current())
    return report('Check the email and required fields, then try again.');
   // Only invoke Ecwid's email-step action. Never submit delivery, payment or order forms.
+  remembered=outcome==='ready'?email?.value.trim().toLowerCase()||'':'';
   report('Opening checkout…',true);
   try{buttons[0].click();}catch{return report('Checkout could not start. Please try again.');}
   setTimeout(()=>{
@@ -208,7 +260,7 @@
  function paint(){
   const next=page();
   if(next!==root){
-   unmask();
+   guestEditor=false;unmask();
    restore();root=next;busy=false;feedback='';needsEmail=false;updateContact();
    if(root){
     const target=root;
@@ -272,7 +324,12 @@
   if(mobile){const spacer=block('gap');set(spacer,'height','12px');place(spacer,1,'4');}
 
   place(block('panel'),2,(offset+1)+' / '+(actionRow+1));
-  place(block('heading','<h2>Order Summary</h2>'),2,String(offset+1));
+  guestSummary=block('heading',`<h2>Order Summary</h2>
+   <style>[hidden]{display:none!important}.guest{margin-top:10px;font-size:13px;color:#d9d0d7;border-top:1px solid #ffffff15}
+   .guest div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.saved{overflow-wrap:anywhere;min-width:0;flex:1}.guest a,.guest button{font-weight:600}</style>
+   <section class="guest" hidden><div>Guest Checkout<a href="https://www.magmahookah.com/online-store/account" target="_top">Sign In</a></div>
+   <div class="remembered" hidden><span class="saved"></span><button type="button" class="edit">Edit Email</button></div></section>`);
+  place(guestSummary,2,String(offset+1));updateContact();
   for(const el of keep){
    const products=el===items;
    el.dataset.mhBox=products?'items':el===coupon?'coupon':el===summary?'totals':'contact';
@@ -319,6 +376,6 @@
   if(btn.closest('.details-product-purchase__add-to-bag,.grid-product__button,[data-magma-signature-native]')||/^add to (cart|bag)$/i.test(btn.innerText.trim()))
    armed={qty:count(last),path:location.href,until:Date.now()+8000};
  },true);
- new MutationObserver(()=>{if(page()!==root||original&&!original.isConnected||!original&&root)paint();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(page()!==root||original&&!original.isConnected||!original&&root)paint();else updateContact();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
  setInterval(sync,400);sync();
 })();

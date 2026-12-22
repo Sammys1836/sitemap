@@ -51,7 +51,13 @@ with sync_playwright() as pw:
    }""",signed)
    expect(f.locator('[data-mh-review]')).to_be_visible()
    verify('.go')
-   assert f.locator('.ec-cart__email').is_visible()!=signed
+   assert not f.locator('.ec-cart__email').is_visible()
+   assert f.locator('.guest').is_visible()!=signed
+   if not signed:
+    f.locator('.edit').click()
+    expect(f.locator('.ec-cart__email')).to_be_visible()
+    f.locator('#ec-cart-email-input').fill('')
+    verify('.go')
    if signed:
     a=p.locator('#mh-cart-preview').bounding_box()
     assert a['y']+a['height']+10<=p.locator('iframe').bounding_box()['y']

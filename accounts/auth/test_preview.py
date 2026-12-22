@@ -290,6 +290,18 @@ with sync_playwright() as pw:
  cf.wait_for_function("out.includes('delivery')",timeout=4000)
  assert cf.evaluate('out')==[t.EMAIL,'1 First St','delivery']
  print('PASS one click with empty email, verified profile and default address, then delivery')
+ cart_tab.evaluate("history.pushState(null,'','/online-store/checkout/delivery')")
+ cf.evaluate('''address=>{document.body.innerHTML='<div class="ec-store__checkout-page"><div class="ec-cart-step--email ec-cart-step--done"><div class="ec-cart-step__text"></div><button>Change Email</button></div></div>';document.querySelector('.ec-cart-step__text').textContent=address}''',t.EMAIL)
+ expect(cart_tab.locator('#mh-cart-preview')).to_have_count(0)
+ cart_tab.wait_for_timeout(600)
+ expect(cf.get_by_text('Change Email')).to_be_hidden()
+ expect(cf.locator('[data-mh-updates]')).to_have_count(0)
+ cf.evaluate("document.querySelector('.ec-cart-step__text').textContent='different@example.test'")
+ expect(cf.locator('[data-mh-updates]')).to_be_visible()
+ cf.locator('[data-mh-updates]').click()
+ expect(cf.get_by_text('Change Email')).to_be_visible()
+ cart_tab.evaluate("history.replaceState(null,'','/online-store/cart')")
+ print('PASS verified checkout email folded and different address editable')
  saved_rows=f.addresses
  f.addresses=[]
  cart_tab.reload()
