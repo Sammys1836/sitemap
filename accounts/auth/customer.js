@@ -3,7 +3,7 @@ import fusion from './fusion.css';
 import {star,unitCheck,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
 import preferences from './preferences.css';
 // First-party account UI. Never attach to the Ecwid checkout or other frames.
-import { createClient } from '@supabase/supabase-js';
+import { createClient, navigatorLock } from '@supabase/supabase-js';
 import theme from '../theme.css';
 import {esc,icon,btn,title,banner,frame,addressText} from './shared.js';
 const endpoint='https://idvyepvlxvipngpxkpox.supabase.co';
@@ -37,7 +37,7 @@ const googleIcon='<svg viewBox="0 0 24 24" style="stroke:none" aria-hidden="true
 const safeSku=id=>Number.isSafeInteger(id)&&id>0;
 export function accountClient(options){
  const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
- // The browser preview keeps its session in this isolated script only.
+ // The extension supplies isolated persistent storage. Standalone previews default to memory.
  const memory=new Map();
  const tabStore=options.sessionStore || (options.preview?{
   getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)
@@ -66,7 +66,7 @@ export function accountClient(options){
    return tabStore.removeItem(k);
   }
  };
- return createClient(endpoint,key,{auth:{flowType:'pkce',storageKey:storeKey,storage,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
+ return createClient(endpoint,key,{auth:{...(options.sessionStore?{lock:navigatorLock}:{}),flowType:'pkce',storageKey:storeKey,storage,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
 }
 export function mountCustomerArea(host,options={}){
  if(!host?.isConnected||parent!==window||location.origin!==destination.origin||location.pathname.replace(/\/$/,'')!==destination.pathname||host.shadowRoot)return;
@@ -268,6 +268,10 @@ export function mountCustomerArea(host,options={}){
    clear();
    const native=email&&options.signOutStore?Promise.resolve().then(()=>options.signOutStore(email)).then(()=>true,()=>false):Promise.resolve(true);
    const {error}=await auth.signOut({scope:'local'});
+   if(error&&options.forgetSession){
+    await options.forgetSession();
+    signIn();note.textContent='Signed out of this browser. The server could not confirm sign-out. Check the store session separately.';return;
+   }
    if(error){note.textContent='Could not finish signing out. Try again.';authUI(btn('logout','Retry Sign Out'));return;}
    signIn();
    if(!await native)note.textContent='You signed out of your profile. Check the store account below and sign out there too if needed.';

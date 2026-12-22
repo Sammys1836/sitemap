@@ -122,7 +122,7 @@ with sync_playwright() as pw:
   expect(p.locator("iframe")).to_be_visible()
   f.close()
   print('PASS',width)
- # Run the extension worker with a mock Chrome storage API backed by this test tab.
+ # Run the extension worker with a mock Chrome storage API backed by a simulated persistent profile.
  records={}
  def storage(op,key,value=None):
   if op=='get':return {key:records[key]} if key in records else {}
@@ -130,12 +130,14 @@ with sync_playwright() as pw:
   if op=='remove':records.pop(key,None)
  worker=Path('preview/session-worker.js').read_text()
  shim="""(()=>{
- let listener;
+ const listeners=[];
  const chrome=window.chrome??={};
- chrome.storage={session:{get:k=>db('get',k),set:o=>db('set',o),remove:k=>db('remove',k)}};
- chrome.tabs={onRemoved:{addListener(){}}};
- chrome.runtime={id:'test',onMessage:{addListener(fn){listener=fn}},
- sendMessage:msg=>new Promise(resolve=>listener(msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},resolve))};
+ chrome.storage={local:{setAccessLevel:async o=>{if(o.accessLevel!=='TRUSTED_CONTEXTS')throw Error('access')},get:k=>db('get',k),set:o=>db('set',o),remove:k=>db('remove',k)}};
+ const channel=new BroadcastChannel('test-tabs');
+ channel.onmessage=e=>listeners.forEach(fn=>fn(e.data,{id:'test'},()=>{}));
+ chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>channel.postMessage(data)};
+ chrome.runtime={id:'test',onMessage:{addListener(fn){listeners.push(fn)}},
+ sendMessage:msg=>new Promise(resolve=>listeners[0](msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},resolve))};
  """+worker+"})();"
  f=t.MockStore(b,1280)
  p=f.page
@@ -165,14 +167,36 @@ with sync_playwright() as pw:
  expect(p.locator('.mh-preview-hello')).to_have_text('Hi, Test')
  p.evaluate("history.back()")
  expect(p.locator('.banner')).to_be_visible()
+ assert t.PASSWORD not in json.dumps(records)
+ f.close()
+ b.close()
+ # Restart Chromium with only the simulated persistent extension records.
+ key='mh-preview-v1'
+ saved=json.loads(records[key])
+ saved['expires_at']=int(time.time())-120
+ records[key]=json.dumps(saved)
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
+ f=t.MockStore(b,1280)
+ p=f.page
+ f.context.expose_function('db',storage)
+ f.context.add_init_script(shim)
+ p.reload()
+ expect(p.locator('.banner')).to_be_visible()
+ assert any(row[1]=='/auth/v1/token' for row in f.history)
+ other=f.context.new_page()
+ other.goto(t.ACCOUNT)
+ expect(other.locator('.mh-preview-hello')).to_have_text('Hi, Test')
+ expect(other.locator('.banner')).to_be_visible()
  t.action(p,'logout')
  expect(p.locator('[name=username]')).to_be_visible()
+ expect(other.locator('[name=username]')).to_be_visible()
+ expect(other.locator('.mh-preview-hello')).to_have_count(0)
  assert not records
  p.reload()
  expect(p.locator('[name=username]')).to_be_visible()
  expect(p.locator('.mh-preview-hello')).to_have_count(0)
  f.close()
- print('PASS session through reload, desktop and mobile navigation, Wix route changes and sign out')
+ print('PASS browser restart, token refresh, cross-tab logout, reload, desktop and mobile navigation, Wix route changes and sign out')
  pilot=True
  for guest in [True,False]:
   f=t.MockStore(b,1050)

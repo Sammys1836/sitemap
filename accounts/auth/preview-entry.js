@@ -131,6 +131,7 @@ function start(){
  if(document.getElementById(shell.id))return stop();
  slot.prepend(shell);
  unit=mountCustomerArea(area,{preview:true,client,onGreeting,
+  forgetSession:sessionStore?()=>sessionStore.removeItem("mh-preview-v1"):undefined,
   async connectStore(invoke,identity,validUser){
    const f=frame();return connectStore(f,()=>here()&&valid(f)&&f===slot.querySelector(':scope > iframe')&&validUser(),invoke,identity);
   },
@@ -152,6 +153,13 @@ function boot(){
  timer=setInterval(start,400);start();
  if(!unit)restoreGreeting();
 }
+// Other tabs may have signed out or switched accounts. Drop the old UI
+// before restoring from the extension, without reloading the storefront.
+if(sessionStore)chrome.runtime.onMessage.addListener((msg,sender)=>{
+ if(sender.id!==chrome.runtime.id||sender.tab||msg?.kind!=='mh-preview-session-changed'||stopped)return;
+ ++revision;detach();onGreeting(null);start();
+ if(!unit)restoreGreeting();
+});
 addEventListener('pagehide',stop);
 addEventListener('pageshow',e=>{if(e.persisted&&stopped){client.auth.startAutoRefresh();boot();}});
 boot();

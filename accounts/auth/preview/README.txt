@@ -12,8 +12,7 @@ The live site is unchanged. Only a browser with this extension sees the panel.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
-Your preview session stays in extension memory for this tab across page changes and reloads. Sign out or close this tab to end it. New tabs have independent preview sessions. The Ecwid store session is separate.
-Closing the preview does not delete saved data. Use Sign Out before closing.
+Your account stays signed in across normal tabs and browser restarts in this Chrome profile. Use Sign Out before leaving a shared computer. Signing out clears this profile's saved session. A revoked or expired session or removing the extension can require sign-in again. The Ecwid store session is separate.
 This extension also runs in the embedded Wix Ecwid store frame. Select Open Ecwid to see the native store. The sign-in flow redirects through Supabase to Google.
 
 New profiles can save a default shipping address or choose Skip For Now.
