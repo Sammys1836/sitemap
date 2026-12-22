@@ -1,3 +1,4 @@
+import {cartPreview} from './cart-preview.js';
 import {accountMenu} from './account-menu.js';
 import {googlePicture} from './preferences.js';
 import {accountClient} from './customer.js';
@@ -18,6 +19,7 @@ const sessionStore=globalThis.chrome?.runtime?.id?{
  removeItem:key=>message('remove',key)
 }:undefined;
 const client=accountClient({preview:true,sessionStore});
+const shipping=cartPreview(client);
 const slotId='TPASection_mhdutxbi';
 const marker='data-mh-v3-account';
 const style=document.createElement('style');
@@ -122,6 +124,7 @@ function syncGreeting(){
 }
 function onGreeting(first,url=''){
  const name=first?.trim().split(/\s+/)[0];
+ if(first===null)shipping.clear();
  greeting=first===null?null:name&&!name.includes('@')?'Hi, '+name:'Signed In';
  avatar.dataset.initial=greeting?.startsWith('Hi, ')?Array.from(name)[0].toUpperCase():'M';
  setPicture(url);
@@ -174,6 +177,7 @@ function start(){
  if(stopped)return;
  if(unit&&(!here()||!shell.isConnected||!slot.isConnected))detach();
  syncGreeting();
+ shipping.sync(!!greeting);
  if(!here()||unit)return;
  slot=document.getElementById(slotId);
  if(!slot||!valid(slot.querySelector(':scope > iframe')))return;
@@ -188,6 +192,16 @@ function start(){
   },
   async openStore(op,email){await action(frame(),op,email);view(true);},
   async signOutStore(email){return action(frame(),'logout',email);},
+  async reviewProduct(id){
+   const f=frame();
+   await new Promise((resolve,reject)=>{
+    const {port1,port2}=new MessageChannel();
+    const timeout=setTimeout(()=>{port1.close();reject();},3000);
+    port1.onmessage=e=>{clearTimeout(timeout);port1.close();e.data==='opened'?resolve():reject();};
+    f.contentWindow.postMessage({type:'mh:product-review',id},'https://wix.ecwid.com',[port2]);
+   });
+   if(here())view(true);
+  },
   async useAddress(address,email){const f=frame();await makeCheckout(f).useAddress(address,email);view(true);},
  });
  if(!unit)return stop();

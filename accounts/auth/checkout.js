@@ -40,7 +40,7 @@ function shippingOnly(a) {
 
 export function makeCheckout(frame) {
   return {
-    async useAddress(address, email) {
+    async useAddress(address, email, stillSignedIn=()=>true) {
       if (pending.has(frame) || !currentFrame(frame) || typeof email !== 'string' ||
           !/^[^\s@]+@[^\s@]+$/.test(email.trim())) throw new Error(unavailable);
       const shipping = shippingOnly(address);
@@ -51,8 +51,8 @@ export function makeCheckout(frame) {
         const target = frame.contentWindow;
         await new Promise((resolve, reject) => {
           let port, ended = false, sent = false;
-          const current = () => currentFrame(frame) && target === frame.contentWindow;
-          const finish = success => {
+          const current = () => stillSignedIn() && currentFrame(frame) && target === frame.contentWindow;
+          const finish = (success, reason) => {
             if (ended) return;
             ended = true;
             clearTimeout(timer);
@@ -64,7 +64,7 @@ export function makeCheckout(frame) {
               port.close();
             }
             if (success) resolve();
-            else reject(new Error(sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
+            else reject(new Error(['identity','empty'].includes(reason) ? reason : sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
           };
           const cancel = () => finish(false);
           function receive(event) {
@@ -79,7 +79,7 @@ export function makeCheckout(frame) {
               if (!sent && data?.type === 'ready') {
                 sent = true;
                 port.postMessage({ type: 'apply', shipping });
-              } else finish(sent && data?.type === 'applied');
+              } else finish(sent && data?.type === 'applied', data?.reason);
             };
             port.postMessage({ type: 'verify', proof });
           }

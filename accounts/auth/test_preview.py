@@ -7,7 +7,7 @@ target='https://wix.ecwid.com/wix/app/store/account?deviceType=desktop&viewMode=
 t.HTML=f'<!doctype html><style>body{{background:black;margin:0}}iframe{{width:100%;border:0}}</style><header id="SITE_HEADER" data-mh26="full"><nav class="mh29-tools"><a title="Account" href="/online-store/account"><svg width="18" height="18"></svg><span>Account</span></a></nav></header><div id="TPASection_mhdutxbi" style="height:480px;overflow:hidden"><iframe src="{target}"></iframe></div><footer id="SITE_FOOTER">Footer</footer><script src="/customer-account.js"></script>'
 native="""<div class="ec-store__account-page">Native account</div><script>
 window.actions=[];window.user={ownerId:126092259,id:88,email:"local@example.invalid"};
-window.Ecwid={getOwnerId:()=>126092259,openPage:p=>actions.push(p),Customer:{get:fn=>fn(window.user),signOut:fn=>{actions.push("logout");fn(true)}}};
+window.Ecwid={getOwnerId:()=>126092259,openPage:(p,opt)=>actions.push(opt?[p,opt.id]:p),Customer:{get:fn=>fn(window.user),signOut:fn=>{actions.push("logout");fn(true)}}};
 </script>"""+''.join('<script>'+Path('preview/'+n+'-frame.js').read_text()+'</script>' for n in ['sso','session','checkout'])
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
@@ -115,12 +115,16 @@ with sync_playwright() as pw:
   t.action(p,"orders")
   expect(p.locator(".well")).to_contain_text("A123")
   t.action(p,"saveItem")
-  expect(p.locator(".pick button").first).to_contain_text("Saved")
+  expect(p.locator(".pick button[data-act=wishlist]").first).to_contain_text("Saved")
   t.action(p,"wishlist")
   expect(p.locator(".pickInfo").first).to_contain_text("Example order")
   assert f.saved[0]["product_id"]==123
   t.action(p,"orders")
   expect(p.locator(".receipt").first).to_contain_text("A123")
+  t.action(p,'rebuy')
+  expect(p.locator('iframe')).to_be_visible()
+  assert p.frames[1].evaluate("actions.at(-1)")==['product',123]
+  p.get_by_role('button',name='Back To My Account',exact=True).click()
   t.action(p,"nativeOrders")
   expect(p.locator("iframe")).to_be_visible()
   p.get_by_role('button',name='Back To My Account',exact=True).click()
@@ -128,7 +132,33 @@ with sync_playwright() as pw:
   t.action(p,"nativeWishlist")
   p.frames[1].wait_for_function("actions.includes('account/favorites')")
   p.get_by_role('button',name='Back To My Account',exact=True).click()
-  p.evaluate("history.pushState(null,'','/online-store/cart')")
+  f.addresses=[dict(id='a',label='Office',recipient='Test Shopper',line1='10 Main St',line2='Suite 2',city='Boston',state='MA',zip='02108',country='US',phone='5550123',is_default=False)]
+  f.addresses.append(dict(f.addresses[0],id='b',label='Home',line1='42 Park Ave',line2='',is_default=True))
+  p.evaluate('''() => {const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){return attach.call(this,{mode:'open'})};history.pushState(null,'','/online-store/cart')}''')
+  frame=p.frames[1]
+  frame.evaluate('''()=>{document.body.innerHTML='<div class="ec-store__cart-page"><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><input id="ec-cart-email-input" value="local@example.invalid"></div></div></div>';
+    window.applied=[];window.cart={cartId:'xyz',items:[{quantity:2,product:{id:22}}]};
+    Ecwid.OnSetProfile={add:fn=>{}};Ecwid.Cart={get:ok=>ok(cart),setAddress:(addr,ok)=>{applied.push(addr);ok()}}}''')
+  card=p.locator('#mh-cart-preview')
+  expect(card.locator('select')).to_have_value('1')
+  assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+  card.screenshot(path='/tmp/ship-cart-'+str(width)+'.png')
+  assert frame.evaluate('applied.length')==0
+  card.locator('select').select_option('0')
+  card.locator('button').click()
+  expect(card.get_by_role('status')).to_contain_text('Address applied')
+  assert frame.evaluate('applied[0].street')=='10 Main St\nSuite 2'
+  assert frame.evaluate('cart.items[0].quantity')==2
+  card.locator('select').select_option('1')
+  frame.evaluate("user.email='another@example.test'")
+  card.locator('button').click()
+  expect(card.get_by_role('status')).to_contain_text('same email')
+  frame.evaluate("user.email='local@example.invalid';cart.items=[]")
+  card.locator('button').click()
+  expect(card.get_by_role('status')).to_contain_text('Add an item')
+  assert frame.evaluate('applied.length')==1
+  p.evaluate("history.pushState(null,'','/online-store/checkout')")
+  expect(card).to_have_count(0)
   expect(p.locator('#mh-private-preview')).to_have_count(0)
   expect(p.locator("iframe")).to_be_visible()
   f.close()
@@ -218,6 +248,13 @@ with sync_playwright() as pw:
  p.reload()
  expect(p.locator('.banner')).to_be_visible()
  assert any(row[1]=='/auth/v1/token' for row in f.history)
+ cart_tab=f.context.new_page()
+ cart_url=t.ORIGIN+'/online-store/cart'
+ cart_tab.route(cart_url,lambda r:r.fulfill(content_type='text/html',body=t.HTML))
+ cart_tab.goto(cart_url)
+ expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
+ cart_tab.reload()
+ expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
  other=f.context.new_page()
  other.goto(t.ACCOUNT)
  expect(other.locator('.mh-preview-hello')).to_have_text('Hi, Test')
@@ -241,6 +278,11 @@ with sync_playwright() as pw:
  expect(other.locator('.mh-preview-hello')).to_have_count(0)
  expect(other.locator('.mh-preview-avatar')).to_have_count(0)
  expect(other.locator('.mh29-tools svg')).to_be_visible()
+ expect(cart_tab.locator('#mh-cart-preview')).to_have_count(0)
+ cart_tab.reload()
+ cart_tab.wait_for_timeout(900)
+ expect(cart_tab.locator('#mh-cart-preview')).to_have_count(0)
+ expect(cart_tab.locator('iframe')).to_be_visible()
  assert not records
  p.goto(t.ORIGIN+'/')
  p.evaluate('document.querySelector("#SITE_HEADER").setAttribute("data-mh-phone","")')

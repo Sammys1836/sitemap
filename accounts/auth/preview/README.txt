@@ -18,3 +18,12 @@ This extension also runs in the embedded Wix Ecwid store frame. Select Open Ecwi
 New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
 Your account photo and wishlist are saved to your profile. Choose your photo again if it was saved only in an older extension. Use My Orders to save products to My Wishlist. Store Favorites remains separate until store integration is complete. Open a product to check current pricing, options and availability. Google pictures require a Google identity that supplies a photo.
+
+Shopping Cart Preview · 1.13.0
+Use a dedicated test browser profile. Cart changes in this preview can affect the real Ecwid cart in that browser.
+1. Save two addresses in My Account and choose a default.
+2. In My Orders, select Buy Again to open the product. Review current pricing and choose options and quantity. Add an available product to the cart.
+3. Open https://www.magmahookah.com/online-store/cart. Check that Ship To selects your default. Choose another address and confirm Use This Address. Your saved default stays unchanged.
+4. The store must be signed in with the same email as My Account and show that email in the cart. If the sessions differ, use native checkout. The preview never switches store accounts to apply an address.
+5. Review delivery details and the shipping options. Stop before payment. Check the cart again after a refresh and after restarting Chrome. Ecwid handles cart retention. The extension does not restore or merge products across browsers.
+6. Sign out and verify that Ship To disappears. Check the independent Ecwid session and sign out there as needed.

@@ -140,7 +140,7 @@ export function mountCustomerArea(host,options={}){
   if(tab==='addresses')content='<section class="panel collection">'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
   if(tab==='editor')content=addressSheet();
   if(tab==='wishlist')content=wishlist(saved,options.products);
-  if(tab==='orders')content=historyPanel(orders,saved,offset);
+  if(tab==='orders')content=historyPanel(orders,saved,offset,options.preview);
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
   if(tab==='details'){
    for(const form of app.querySelectorAll('form[data-key=email],form[data-key=password]')){
@@ -302,6 +302,11 @@ export function mountCustomerArea(host,options={}){
    display();return;
   }
   if(a==='retryOrders'||a==='refreshOrders'){void fetchOrders(0,tab==='home');return;}
+  if(a==='rebuy'&&tab==='orders'&&options.reviewProduct&&safeSku(i)&&orders?.orders?.some(o=>o.items.some(p=>p.productId===i))){
+   try{await options.reviewProduct(i);}
+   catch{note.textContent='Open the product name to check availability and options.';}
+   return;
+  }
   if(a==='saveItem'&&tab==='orders'&&safeSku(i)){
    const item=orders?.orders?.flatMap(o=>o.items).find(p=>p.productId===i);
    if(!item||saved.some(x=>x.product_id===i))return;

@@ -32,6 +32,18 @@
     return { name: a.recipient, street: [a.line1, a.line2].filter(Boolean).join('\n'),
       city: a.city, stateOrProvinceCode: a.state, postalCode: a.zip, countryCode: a.country, phone: a.phone };
   }
+  // Reorders start on the current product page. Never infer historical variants.
+  addEventListener('message', event => {
+    const api=window.Ecwid;
+    if(event.source!==parent||event.origin!==site||!validFrame()||
+       event.data?.type!=='mh:product-review'||!positive(event.data.id)||event.ports.length!==1||
+       Number(api?.getOwnerId?.())!==owner||!document.querySelector('.ec-store__account-page')||
+       document.querySelector('.ec-store__cart-page,.ec-store__checkout-page'))return;
+    const port=event.ports[0];
+    try{api.openPage('product',{id:event.data.id});port.postMessage('opened');}
+    catch{port.postMessage('unavailable');}
+    finally{port.close();}
+  });
   let active, boundApi;
   addEventListener('pagehide', () => active?.stop());
   addEventListener('message', event => {
@@ -45,11 +57,11 @@
     }
     const deadline = Date.now() + 14000;
     let phase = 'new', signedId, cartId, proof;
-    const stop = (ok = false) => {
+    const stop = (ok = false, reason) => {
       if (active?.stop !== stop) return;
       active = null;
       clearTimeout(timer);
-      port.postMessage({ type: ok ? 'applied' : 'declined' });
+      port.postMessage({ type: ok ? 'applied' : 'declined', reason });
       port.close();
     };
     active = { stop };
@@ -69,7 +81,8 @@
         new Promise(ok => api.Customer.get(ok)), new Promise(ok => api.Cart.get(ok))
       ]);
       const email = normalize(c?.email);
-      ensure(c?.ownerId === owner && positive(c.id) && /^[^\s@]+@[^\s@]+$/.test(email));
+      if(c?.ownerId!==owner||!positive(c.id)||!/^\S+@\S+$/.test(email))throw Error('identity');
+      if(cart?.items?.length===0)throw Error('empty');
       ensure(typeof cart?.cartId === 'string' && cart.cartId.trim() && Array.isArray(cart.items) &&
         cart.items.some(item => positive(item?.quantity) && positive(item.product?.id)));
       ensure([cart.email, cart.customerEmail].every(v => v == null || (typeof v === 'string' &&
@@ -78,7 +91,7 @@
       signedId = c.id; cartId = cart.cartId;
       const bytes = new TextEncoder().encode(id + '\n' + email);
       const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      ensure(expected.every((x,i) => x === proof[i]));
+      if(!expected.every((x,i) => x === proof[i]))throw Error('identity');
       check();
       return email;
     }
@@ -116,7 +129,7 @@
           ensure(matchingInput(await inspect()));
           api.Cart.setAddress(person, () => stop(true), () => stop());
         } else stop();
-      } catch { stop(); }
+      } catch(e) { stop(false, ['identity','empty'].includes(e?.message)?e.message:undefined); }
     };
   });
 })();

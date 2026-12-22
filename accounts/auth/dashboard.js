@@ -7,24 +7,25 @@ const picture=url=>{
  if(typeof url!=='string'||!/^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/126092259\/[a-zA-Z0-9_./-]+$/.test(url)||url.includes('..'))return '<span class="pickImage">'+icon('orders')+'</span>';
  return '<img class="pickImage" alt="" loading="lazy" referrerpolicy="no-referrer" src="'+esc(url)+'">';
 };
-function orderLine(o,full,saved){
+function orderLine(o,full,saved,preview){
  const quantity=o.items.reduce((n,i)=>n+i.quantity,0);
  const summary='<div class="receipt"><div><h3>Order #'+esc(o.number)+'</h3><small>'+esc(date(o.createdAt))+' · '+quantity+(quantity===1?' item':' items')+'</small></div><span class="badge">'+status(/^(CANCELLED|CANCELED)$/i.test(o.paymentStatus)?o.paymentStatus:o.fulfillmentStatus)+'</span><div class="amount"><b>'+price(o)+'</b><small>'+(/^(CANCELLED|CANCELED)$/i.test(o.paymentStatus)?'':status(o.paymentStatus))+'</small></div></div>';
  if(!full)return '<div class="orderRow">'+summary+'</div>';
  const items=o.items.map(p=>{
   const id=Number.isSafeInteger(p.productId)&&p.productId>0?p.productId:null;
   const favorite=id&&saved.some(x=>x.product_id===id);
-  return '<div class="pick">'+picture(p.imageUrl)+'<div class="pickInfo">'+(id?product(id,p.name):esc(p.name))+'<small>Qty '+p.quantity+'</small></div>'+
+  return '<div class="pick">'+picture(p.imageUrl)+'<div class="pickInfo">'+(id?product(id,p.name):esc(p.name))+'<small>Qty '+p.quantity+'</small>'+
+    (preview&&id?btn('rebuy','Buy Again','text mini','',id,'Buy Again · '+p.name):'')+'</div>'+
    (id?btn(favorite?'wishlist':'saveItem',favorite?'Saved':'Save','text mini'+(favorite?' marked':''),'wishlist',id,(favorite?'View Wishlist':'Save '+p.name+' To Wishlist')):'')+'</div>';
  }).join('');
  return '<article class="orderRow">'+summary+items+'</article>';
 }
-function orderList(page,full,saved){
+function orderList(page,full,saved,preview){
  if(!page)return '<p aria-live="polite">Loading your orders…</p>';
  if(page.status==='pending')return '<p>Order history is available after your store account is linked.</p>';
  if(page.status!=='ready')return '<p>We couldn’t load your orders.</p>'+btn('retryOrders','Try Again','text','reset');
  if(!page.orders.length)return '<p>No orders yet.</p>';
- return page.orders.slice(0,full?10:2).map(o=>orderLine(o,full,saved)).join('');
+ return page.orders.slice(0,full?10:2).map(o=>orderLine(o,full,saved,preview)).join('');
 }
 function picks(saved,products,full){
  if(!saved.length)return '<p>Save a product from My Orders to find it here.</p>';
@@ -49,8 +50,8 @@ export function dashboard({addresses,saved,products,recent,preview}){
 export function wishlist(saved,products){
  return '<section class="panel">'+title('My Wishlist',btn('nativeWishlist','Store Favorites','text','arrow'))+picks(saved,products,true)+'<div class="bottom">'+btn('orders','View My Orders','outline','orders')+'</div></section>';
 }
-export function historyPanel(page,saved,offset){
- return '<section class="panel">'+title('My Orders',btn('refreshOrders','Refresh','text','reset'))+orderList(page,true,saved)+
+export function historyPanel(page,saved,offset,preview){
+ return '<section class="panel">'+title('My Orders',btn('refreshOrders','Refresh','text','reset'))+(preview&&page?.orders?.length?'<p>Choose Buy Again to review current options and pricing before adding an item.</p>':'')+orderList(page,true,saved,preview)+
  '<div class="buttons bottom">'+(offset?btn('first','Newest'):'')+(page?.nextOffset?btn('next','Older Orders'):'')+
  btn('nativeOrders','Order History & Buy Again','outline','arrow')+'</div></section>';
 }

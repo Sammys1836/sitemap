@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "MagmaHookah Account Preview",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "minimum_chrome_version": "102",
   "incognito": "not_allowed",
   "permissions": [
     "storage"
   ],
-  "description": "Preview My Account and your signed-in greeting on MagmaHookah.com. Uses the real customer authentication service.",
+  "description": "Preview My Account, Buy Again and saved shipping addresses in the cart on MagmaHookah.com. Uses the real customer authentication service.",
   "content_scripts": [
     {
       "matches": [
