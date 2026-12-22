@@ -1,3 +1,4 @@
+import {accountMenu} from './account-menu.js';
 import {googlePicture} from './preferences.js';
 import {accountClient} from './customer.js';
 import {connectStore} from './store-session.js';
@@ -77,19 +78,24 @@ function setPicture(url){
 }
 const hello=document.createElement('em');
 hello.className='mh-preview-hello';
-function showAccount(e){
- if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
- e.preventDefault();e.stopImmediatePropagation();
- if(here()&&unit)view(false);else location.assign(dest);
-}
+const bindMenu=accountMenu(async key=>{
+ if(here()&&unit){view(false);unit.navigate(key);return;}
+ if(key==='logout'){
+  // Only the extension can request logout. Never trigger it from a URL.
+  await message('queueLogout','mh-preview-v1');
+  location.assign(dest);return;
+ }
+ location.assign(dest+(key==='home'?'':'?mhTab='+key));
+});
 function syncGreeting(){
  const header=greeting&&document.querySelector('#SITE_HEADER[data-mh-phone]');
  if(header){if(phoneLink.parentElement!==header)header.append(phoneLink);}
  else if(phoneLink.isConnected)phoneLink.remove();
  const a=greeting&&(header?phoneLink:document.querySelector(shortcut)||document.querySelector(mobile));
+ bindMenu(a||null);
  if(hello.parentElement&&hello.parentElement!==a){
   const old=hello.parentElement;
-  old.removeEventListener('click',showAccount,true);
+
   old.removeAttribute('data-mh-preview-user');
   old.removeAttribute('aria-description');
   hello.remove();avatar.remove();
@@ -101,7 +107,7 @@ function syncGreeting(){
  if(hello.parentElement!==a){
   a.setAttribute('data-mh-preview-user','');
   a.append(hello);
-  a.addEventListener('click',showAccount,true);
+
  }
  if(a.getAttribute('aria-description')!==greeting)a.setAttribute('aria-description',greeting);
 }
@@ -165,6 +171,8 @@ function start(){
  if(document.getElementById(shell.id))return stop();
  slot.prepend(shell);
  unit=mountCustomerArea(area,{preview:true,client,onGreeting,
+  initialTab:new URL(location.href).searchParams.get('mhTab'),
+  pendingLogout:sessionStore?()=>message('takeLogout','mh-preview-v1'):undefined,
   forgetSession:sessionStore?()=>sessionStore.removeItem("mh-preview-v1"):undefined,
   async connectStore(invoke,identity,validUser){
    const f=frame();return connectStore(f,()=>here()&&valid(f)&&f===slot.querySelector(':scope > iframe')&&validUser(),invoke,identity);

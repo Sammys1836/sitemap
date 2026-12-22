@@ -351,6 +351,7 @@ export function mountCustomerArea(host,options={}){
   });
   const callback=new URL(location.href);
   const params=callback.searchParams;
+  if(options.preview&&params.has('mhTab')){params.delete('mhTab');history.replaceState(history.state,'',callback);}
   const fragment=new URLSearchParams(callback.hash.slice(1));
   const failed=params.has('error')||fragment.has('error');
   if(failed){
@@ -368,10 +369,18 @@ export function mountCustomerArea(host,options={}){
     }
   }
   const session=result(await auth.getSession()).session;
-  if(session){try{await load();}catch{clear();authUI(btn('logout','Start A New Session'));}return;}
+  if(session){try{
+    if(await options.pendingLogout?.()===session.user.id){current=session.user;await choose('logout');return;}
+    if(['wishlist','orders','addresses','details'].includes(options.initialTab))tab=options.initialTab;
+    await load();
+   }catch{clear();authUI(btn('logout','Start A New Session'));}return;}
   if(!closed){signIn();if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';}
  });
- return {dispose(){closed=true;clear();sub.data.subscription.unsubscribe();if(!options.client){auth.stopAutoRefresh();auth.dispose?.();}root.replaceChildren();},
+ return {navigate(key){
+   if(key==='home'&&tab==='home'&&app.querySelector('.banner'))return;
+   if(!['home','wishlist','orders','addresses','details','logout'].includes(key))return;
+   run(()=>choose(key));
+  },dispose(){closed=true;clear();sub.data.subscription.unsubscribe();if(!options.client){auth.stopAutoRefresh();auth.dispose?.();}root.replaceChildren();},
   async favorite(n,yes){
    if(!current||!profile||closed||!safeSku(n))return false;
    const uid=current.id;

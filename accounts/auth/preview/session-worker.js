@@ -16,6 +16,17 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   await ready;
   const k=msg.key;
   const old=(await store.get(k))[k]??null;
+  if(msg.op==='queueLogout'||msg.op==='takeLogout'){
+   const slot='signout:'+sender.tab.id;
+   const uid=old&&JSON.parse(old).user?.id;
+   if(msg.op==='queueLogout'){
+    if(uid)await chrome.storage.session.set({[slot]:{uid,until:Date.now()+30000}});
+    return null;
+   }
+   const request=(await chrome.storage.session.get(slot))[slot];
+   if(request)await chrome.storage.session.remove(slot);
+   return request&&request.until>Date.now()&&uid===request.uid?uid:null;
+  }
   if(msg.op==='read')return old;
   const next=msg.op==='remove'?null:msg.value;
   if(msg.op==='write'&&typeof next==='string')await store.set({[k]:next});

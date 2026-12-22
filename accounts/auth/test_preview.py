@@ -137,6 +137,7 @@ with sync_playwright() as pw:
  const listeners=[];
  const chrome=window.chrome??={};
  chrome.storage={local:{setAccessLevel:async o=>{if(o.accessLevel!=='TRUSTED_CONTEXTS')throw Error('access')},get:k=>db('get',k),set:o=>db('set',o),remove:k=>db('remove',k)}};
+ chrome.storage.session=chrome.storage.local;
  const channel=new BroadcastChannel('test-tabs');
  channel.onmessage=e=>listeners.forEach(fn=>fn(e.data,{id:'test'},()=>{}));
  chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>channel.postMessage(data)};
@@ -166,7 +167,19 @@ with sync_playwright() as pw:
  expect(phone.locator('.mh-preview-avatar img')).to_be_visible()
  assert phone.bounding_box()['height']<=60
  assert phone.bounding_box()['x']+phone.bounding_box()['width']<=p.locator('[data-mh-word] img').bounding_box()['x']
- phone.locator('.mh-preview-avatar').click(force=True)
+ phone.click()
+ menu=p.locator('#mh-account-menu')
+ expect(menu).to_be_visible()
+ assert menu.bounding_box()['x']+menu.bounding_box()['width']<=320
+ p.mouse.click(300,420)
+ expect(menu).to_have_count(0)
+ phone.click()
+ menu.locator('[data-tab=wishlist]').click()
+ expect(p.locator('[data-act=wishlist][aria-current=page]')).to_have_count(1)
+ for tab in ['orders','addresses','details','home']:
+  p.locator('.mh-preview-hello').click()
+  menu.locator('[data-tab='+tab+']').click()
+  expect(p.locator('[data-act='+tab+'][aria-current=page]')).to_have_count(1)
  expect(p.locator('.banner')).to_be_visible()
  p.evaluate("history.pushState(null,'','/online-store/cart')")
  expect(p.locator('#mh-private-preview')).to_have_count(0)
@@ -193,7 +206,20 @@ with sync_playwright() as pw:
  other.goto(t.ACCOUNT)
  expect(other.locator('.mh-preview-hello')).to_have_text('Hi, Test')
  expect(other.locator('.banner')).to_be_visible()
- t.action(p,'logout')
+ p.route(t.ORIGIN+'/',lambda r:r.fulfill(content_type='text/html',body=t.HTML.replace('<div id="TPASection_mhdutxbi"', '<div id="other"')))
+ p.goto(t.ORIGIN+'/')
+ trigger=p.locator('.mh-preview-hello')
+ trigger.hover()
+ expect(p.locator('#mh-account-menu')).to_be_visible()
+ p.locator('[data-tab=details]').hover()
+ p.locator('#mh-account-menu').screenshot(path='/tmp/dropdown.png')
+ p.wait_for_timeout(350)
+ expect(p.locator('#mh-account-menu')).to_be_visible()
+ p.keyboard.press('Escape')
+ expect(p.locator('#mh-account-menu')).to_have_count(0)
+ p.keyboard.press('ArrowDown')
+ expect(p.locator('[data-tab=home]')).to_be_focused()
+ p.locator('[data-tab=logout]').click()
  expect(p.locator('[name=username]')).to_be_visible()
  expect(other.locator('[name=username]')).to_be_visible()
  expect(other.locator('.mh-preview-hello')).to_have_count(0)
@@ -219,6 +245,7 @@ with sync_playwright() as pw:
   p.evaluate('document.querySelector(".mh29-tools a").replaceWith(document.querySelector(".mh29-tools a").cloneNode(false))')
   expect(hello).to_be_visible()
   hello.click()
+  p.locator('[data-tab=home]').click()
   expect(p.locator(".banner")).to_be_visible()
   if guest:
    expect(p.locator('[role=status]')).to_contain_text('Signed in to the store')
