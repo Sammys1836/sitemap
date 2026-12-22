@@ -24,7 +24,16 @@ button:disabled{opacity:.65;cursor:default}
 
 export function cartPreview(client){
  let active;
+ // Only layout state crosses this channel. Verified data uses the private cart port.
+ function notify(state,verified){
+  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified},'https://wix.ecwid.com');
+ }
+ addEventListener('message',e=>{
+  if(e.origin==='https://wix.ecwid.com'&&active&&active.verified&&
+     e.source===active.frame.contentWindow&&e.data?.type==='mh:contact-ready')notify(active,true);
+ });
  function clear(){
+  if(active)notify(active,false);
   active?.host.remove();
   active=null;
  }
@@ -33,6 +42,16 @@ export function cartPreview(client){
   const current=()=>state===active&&cartFrame()===frame&&valid(frame);
   const {data:{user}}=await client.auth.getUser();
   if(!current()||!user?.email_confirmed_at||!user.email)return;
+  state.verified=true;
+  notify(state,true);
+  async function emailOnly(){
+   const {data:{user:now}}=await client.auth.getUser();
+   if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
+   try{
+    await makeCheckout(frame).useAddress(null,user.email,current,true,true);
+    return current()?'ready':'unavailable';
+   }catch(e){return e.message==='identity'?'identity':'unavailable';}
+  }
   const read=()=>client.from('addresses').select('*').eq('user_id',user.id)
    .order('is_default',{ascending:false}).order('created_at');
   const {data:rows,error}=await read();
@@ -41,7 +60,7 @@ export function cartPreview(client){
   root.innerHTML=markup;
   const el=s=>root.querySelector(s),menu=el('select'),apply=el('button'),note=el('[role=status]');
   if(!rows.length){
-   state.prepare=async()=>'guest';
+   state.prepare=emailOnly;
    el('a').textContent='Add Address';
    el('.controls').remove();
    note.textContent='Save an address in My Account or enter it at checkout.';
@@ -57,7 +76,7 @@ export function cartPreview(client){
      apply.disabled=true;return;
     }
     el('.address').textContent=line(rows[menu.selectedIndex]);
-    note.textContent='Continue To Checkout uses this address and your account email for this cart.';
+    note.textContent='Your saved details will be used at checkout.';
     apply.disabled=false;
    }
    menu.onchange=display;
@@ -65,7 +84,7 @@ export function cartPreview(client){
    state.prepare=async()=>{
     if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
     const chosen=rows[menu.selectedIndex];
-    if(!chosen)return 'guest';
+    if(!chosen)return emailOnly();
     menu.disabled=apply.disabled=true;
     note.textContent='Preparing your delivery details…';
     try{
@@ -79,7 +98,7 @@ export function cartPreview(client){
      if(!current())return 'unavailable';
      note.textContent='Delivery details ready.';return 'ready';
     }catch(e){
-     note.textContent='Check the order email or choose Enter At Checkout.';
+     note.textContent='Review the order email and try again.';
      return e.message==='identity'?'identity':'unavailable';
     }finally{menu.disabled=apply.disabled=false;}
    };
@@ -98,7 +117,7 @@ export function cartPreview(client){
       note.textContent='The address changed. Refresh your cart to review it.';
       return;
      }
-     await makeCheckout(frame).useAddress(fresh,user.email,current,true);
+     await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
      note.textContent='Address applied. Review your delivery details at checkout.';
     }catch(e){
      note.textContent=e.message==='empty'?'Add an item before choosing a shipping address.':

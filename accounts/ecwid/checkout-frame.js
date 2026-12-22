@@ -148,6 +148,10 @@
           port.postMessage({ type: 'ready' });
         } else if (phase === 'ready' && data?.type === 'apply') {
           phase = 'applying';
+          if(data.shipping===null&&allowGuest&&orderEmail){
+            ensure(matchingInput(await inspect()));
+            return stop(true);
+          }
           const person = shippingPerson(data.shipping);
           ensure(matchingInput(await inspect()));
           api.Cart.setAddress(person, () => stop(true), () => stop());

@@ -36,6 +36,7 @@
  [data-mh-review] [data-mh-box=heading]{padding:var(--pad) var(--pad) 16px}
  [data-mh-review] [data-mh-box=action]{padding:16px var(--pad) var(--pad)}
  [data-mh-review] [data-mh-box=shop]{padding:6px var(--pad) 12px}
+ [data-mh-order-contact] [data-mh-review] .ec-cart__email:not(:has([aria-invalid=true],.form-control--error,input[type=checkbox],input[type=radio])){display:none!important}
  [data-mh-review] [data-mh-box=contact]{padding-top:14px;color:#eee}
  [data-mh-review] [data-mh-box=contact] input[type=email]{max-width:100%;box-sizing:border-box}
  [data-mh-review] [data-mh-box=coupon]{padding-top:12px}
@@ -72,7 +73,18 @@
   original.append(el);parts.push(el);
   return el;
  }
- let busy=false,feedback='';
+ let busy=false,feedback='',verified=false,needsEmail=false;
+ function updateContact(){
+  if(!root)return;
+  root.toggleAttribute('data-mh-order-contact',verified&&!needsEmail);
+ }
+ addEventListener('message',e=>{
+  if(e.source!==parent||e.origin!=='https://www.magmahookah.com'||e.data?.type!=='mh:order-contact')return;
+  verified=e.data.verified===true;
+  if(!verified)needsEmail=false;
+  updateContact();
+ });
+ parent.postMessage({type:'mh:contact-ready'},'https://www.magmahookah.com');
  function report(message,waiting=false){
   busy=waiting;feedback=message;
   const panel=original?.querySelector('[data-mh-box="action"]')?.shadowRoot;
@@ -94,13 +106,20 @@
    button.addEventListener('mh-delivery-result',done,{once:true});
   });
   if(!current())return report('Your cart changed. Review it before continuing.');
-  if(outcome==='identity')return report('Use your account email or select Enter At Checkout under Ship To.');
+  if(outcome==='identity'){
+   needsEmail=true;updateContact();
+   return report('The store email differs from My Account. Check the order email or switch store accounts.');
+  }
   if(outcome==='changed')return report('Your saved address changed. Refresh and review it.');
-  if(!['guest','ready'].includes(outcome))return report('Could not prepare delivery. Check Ship To and try again.');
+  if(!['guest','ready'].includes(outcome)){
+   needsEmail=true;updateContact();
+   return report('Could not prepare delivery. Check the order email and Ship To.');
+  }
+  needsEmail=false;updateContact();
   const step=node.querySelector('.ec-cart-step--email.ec-cart-step--current');
   const email=step?.querySelector('#ec-cart-email-input');
   if(email&&(!email.value.trim()||!email.validity.valid||email.getAttribute('aria-invalid')==='true')){
-   email.focus();return report('Enter a valid order email to continue.');
+   needsEmail=true;updateContact();email.focus();return report('Enter a valid order email to continue.');
   }
   const missing=step?.querySelector('input:required:invalid,select:required:invalid,textarea:required:invalid,[aria-required=true][type=checkbox]:not(:checked)');
   if(missing){missing.focus();return report('Complete the required fields before continuing.');}
@@ -120,7 +139,8 @@
  function paint(){
   const next=page();
   if(next!==root){
-   restore();root=next;busy=false;feedback='';
+   root?.removeAttribute('data-mh-order-contact');
+   restore();root=next;busy=false;feedback='';needsEmail=false;updateContact();
    if(root){
     const target=root;
     setTimeout(()=>{if(root===target&&!host)target.setAttribute('data-mh-wait','');},9000);

@@ -43,7 +43,7 @@ export function makeCheckout(frame) {
     async useAddress(address, email, stillSignedIn=()=>true, confirmedGuest=false, fillBlank=false) {
       if (pending.has(frame) || !currentFrame(frame) || typeof email !== 'string' ||
           !/^[^\s@]+@[^\s@]+$/.test(email.trim())) throw new Error(unavailable);
-      const shipping = shippingOnly(address);
+      const shipping = address===null && confirmedGuest && fillBlank ? null : shippingOnly(address);
       pending.add(frame);
       try {
         const id = crypto.randomUUID();

@@ -277,10 +277,27 @@ with sync_playwright() as pw:
  cf.evaluate("chrome.runtime.sendMessage=()=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);parent.postMessage('fixture-click','https://www.magmahookah.com',[c.port2])});true")
  for name in ['cart-guard','checkout-intent','fusion-cart']:
   cf.add_script_tag(content=Path('preview/'+name+'.js').read_text())
+ expect(cf.locator('.ec-cart__email')).to_be_hidden()
  cf.locator('.go').click()
  cf.wait_for_function("out.includes('delivery')",timeout=4000)
  assert cf.evaluate('out')==[t.EMAIL,'1 First St','delivery']
  print('PASS one click with empty email, verified profile and default address, then delivery')
+ saved_rows=f.addresses
+ f.addresses=[]
+ cart_tab.reload()
+ expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
+ cf=cart_tab.frames[1]
+ cf.evaluate('''()=>{window.out=[];window.user=null;
+ document.body.innerHTML='<div class="ec-store__cart-page"><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><input id="ec-cart-email-input" type="email"></div></div></div>';
+ Ecwid.OnSetProfile={add:fn=>{}};
+ Ecwid.Cart={get:ok=>ok({cartId:"xyz",items:[{quantity:1,product:{id:9}}]}),setCustomerEmail:(email,ok)=>{out.push(email);ok()},setAddress:()=>out.push("unexpected")};}''')
+ assert cart_tab.evaluate('fromCart()')=='ready'
+ assert cf.evaluate('out')==[t.EMAIL]
+ cf.evaluate("document.querySelector('input').value='different@example.test'")
+ assert cart_tab.evaluate('fromCart()')=='identity'
+ assert cf.evaluate('out')==[t.EMAIL]
+ f.addresses=saved_rows
+ print('PASS automatic account email without a saved address and conflicting email protection')
  other=f.context.new_page()
  other.goto(t.ACCOUNT)
  expect(other.locator('.mh-preview-hello')).to_have_text('Hi, Test')
