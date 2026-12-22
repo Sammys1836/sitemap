@@ -1,5 +1,5 @@
 // Optional handoff from the signed-in first-party dashboard. Never sign a guest
-// in, set the cart email, submit checkout, or change the billing address.
+// in, replace a cart email, submit checkout, or change the billing address.
 ;(() => {
   'use strict';
   const site = 'https://www.magmahookah.com', owner = 126092259;
@@ -56,7 +56,7 @@
       port.postMessage({ type: 'declined' }); port.close(); return;
     }
     const deadline = Date.now() + 14000;
-    let phase = 'new', signedId, cartId, proof, allowGuest=false;
+    let phase = 'new', signedId, cartId, proof, allowGuest=false, orderEmail;
     const stop = (ok = false, reason) => {
       if (active?.stop !== stop) return;
       active = null;
@@ -83,7 +83,9 @@
       // The preview shopper explicitly confirmed a delivery address. This
       // never signs in to Ecwid or grants access to native account data.
       const guest = allowGuest && c===null && Number(api.getOwnerId?.())===owner;
-      const email = normalize(guest?document.querySelector(selector)?.value:c?.email);
+      const inputEmail=normalize(document.querySelector(selector)?.value);
+      const email = guest?(inputEmail||orderEmail):normalize(c?.email);
+      if(orderEmail&&((inputEmail&&inputEmail!==orderEmail)||email!==orderEmail))throw Error('identity');
       const identity = guest?'guest':c?.id;
       if((!guest&&(c?.ownerId!==owner||!positive(identity)))||!/^\S+@\S+$/.test(email))throw Error('identity');
       if(cart?.items?.length===0)throw Error('empty');
@@ -118,11 +120,27 @@
           phase = 'checking';
           proof = data.proof;
           allowGuest = data.guest===true && !!document.querySelector('.ec-store__cart-page');
+          if(allowGuest&&data.orderEmail)orderEmail=normalize(data.orderEmail);
           ensure(proof instanceof Uint8Array && proof.length === 32);
           const email = await inspect();
           if (!document.querySelector('.ec-store__cart-page')) {
             ensure(document.querySelector('.ec-store__account-page') && api.openPage);
             api.openPage('cart');
+          }
+          if(orderEmail&&!matchingInput(email)){
+            const input=document.querySelector(selector);
+            ensure(input instanceof HTMLInputElement && !input.value.trim() && !input.disabled &&
+              !input.readOnly && document.activeElement!==input && api.Cart.setCustomerEmail);
+            await inspect();
+            check();
+            ensure(input===document.querySelector(selector)&&!input.value.trim()&&document.activeElement!==input);
+            await new Promise((ok,fail)=>api.Cart.setCustomerEmail(orderEmail,ok,fail));
+            check();
+            if(input===document.querySelector(selector)&&!input.value.trim()&&document.activeElement!==input){
+              input.value=orderEmail;
+              input.dispatchEvent(new Event('input',{bubbles:true}));
+              input.dispatchEvent(new Event('change',{bubbles:true}));
+            }
           }
           while (!matchingInput(email)) await new Promise(ok => setTimeout(ok, 100));
           ensure(matchingInput(await inspect()));

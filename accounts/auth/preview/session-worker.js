@@ -41,3 +41,15 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  run().then(value=>reply({ok:true,value}),()=>reply({ok:false}));
  return true;
 });
+
+// Same-tab checkout intent only. Neither the frame nor worker receives a profile.
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+ if(sender.id!==chrome.runtime.id||msg?.kind!=='mh-delivery-click'||!sender.tab||
+    sender.tab.incognito||!(sender.frameId>0)||sender.origin!=='https://wix.ecwid.com')return;
+ const u=new URL(sender.url);
+ if(!/^\/wix\/app\/(store|mobile)(\/|$)/.test(u.pathname)||
+    u.searchParams.get('compId')!=='TPASection_mhdutxbi'||u.searchParams.get('viewMode')!=='site')return;
+ chrome.tabs.sendMessage(sender.tab.id,{kind:'mh-delivery-prepare'},{frameId:0})
+  .then(v=>reply(v||'unavailable'),()=>reply('unavailable'));
+ return true;
+});

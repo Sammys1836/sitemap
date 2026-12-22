@@ -41,20 +41,48 @@ export function cartPreview(client){
   root.innerHTML=markup;
   const el=s=>root.querySelector(s),menu=el('select'),apply=el('button'),note=el('[role=status]');
   if(!rows.length){
+   state.prepare=async()=>'guest';
    el('a').textContent='Add Address';
    el('.controls').remove();
    note.textContent='Save an address in My Account or enter it at checkout.';
   }else{
    const line=a=>[a.recipient,a.line1,a.line2,a.city,a.state,a.zip,a.country].filter(Boolean).join(', ');
    rows.forEach((a,i)=>menu.add(new Option(a.label+' · '+a.city+(a.is_default?' · Default':''),String(i))));
+   menu.add(new Option('Enter At Checkout','manual'));
    menu.selectedIndex=Math.max(0,rows.findIndex(a=>a.is_default));
    function display(){
+    if(!rows[menu.selectedIndex]){
+     el('.address').textContent='';
+     note.textContent='Review or enter your delivery information at checkout.';
+     apply.disabled=true;return;
+    }
     el('.address').textContent=line(rows[menu.selectedIndex]);
-    note.textContent='Using this address replaces the delivery details in this cart only.';
+    note.textContent='Continue To Checkout uses this address and your account email for this cart.';
     apply.disabled=false;
    }
    menu.onchange=display;
    display();
+   state.prepare=async()=>{
+    if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
+    const chosen=rows[menu.selectedIndex];
+    if(!chosen)return 'guest';
+    menu.disabled=apply.disabled=true;
+    note.textContent='Preparing your delivery details…';
+    try{
+     const {data:{user:now}}=await client.auth.getUser();
+     if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
+     const fresh=(await read()).data?.find(a=>a.id===chosen.id);
+     if(!current()||!fresh||line(fresh)!==line(chosen)||fresh.phone!==chosen.phone){
+      note.textContent='Your address changed. Refresh to review it.';return 'changed';
+     }
+     await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
+     if(!current())return 'unavailable';
+     note.textContent='Delivery details ready.';return 'ready';
+    }catch(e){
+     note.textContent='Check the order email or choose Enter At Checkout.';
+     return e.message==='identity'?'identity':'unavailable';
+    }finally{menu.disabled=apply.disabled=false;}
+   };
    apply.onclick=async event=>{
     if(!event.isTrusted||apply.disabled||!current())return;
     const chosen=rows[menu.selectedIndex];
@@ -91,7 +119,19 @@ export function cartPreview(client){
   const host=document.createElement('div');
   host.id='mh-cart-preview';
   active={host,frame,src:frame.src};
-  mount(active).catch(()=>{if(active?.host===host)host.remove();});
+  active.loading=mount(active).catch(()=>{if(active?.host===host)host.remove();});
  }
- return {sync,clear};
+ async function prepare(){
+  const frame=cartFrame();
+  if(!frame||!valid(frame))return 'unavailable';
+  const {data:{session},error}=await client.auth.getSession();
+  if(error||cartFrame()!==frame)return 'unavailable';
+  if(!session)return active?'unavailable':'guest';
+  sync(true);
+  const state=active;
+  if(!state)return 'unavailable';
+  await state.loading;
+  return state===active&&state.prepare?state.prepare():'unavailable';
+ }
+ return {sync,clear,prepare};
 }

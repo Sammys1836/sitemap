@@ -228,3 +228,8 @@ if(sessionStore)chrome.runtime.onMessage.addListener((msg,sender)=>{
 addEventListener('pagehide',stop);
 addEventListener('pageshow',e=>{if(e.persisted&&stopped){client.auth.startAutoRefresh();boot();}});
 boot();
+if(sessionStore)chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+ if(sender.id!==chrome.runtime.id||sender.tab||msg?.kind!=='mh-delivery-prepare'||stopped)return;
+ shipping.prepare().then(reply,()=>reply('unavailable'));
+ return true;
+});

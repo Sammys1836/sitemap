@@ -24,8 +24,8 @@ function show(){
  const store=document.querySelector('.ec-store');
  store.className='ec-store ec-store__cart-page';
  const coupon='<div class="ec-cart__credits-and-coupons"><div class="ec-cart-coupon">Promo Code<div class="ec-cart-coupon__wrap"><form class="ec-cart-coupon__input"><input aria-label="Promo Code" placeholder="Enter Promo Code"></form><div class="ec-cart-coupon__button--apply"><button>Apply</button></div></div><div role="alert"></div></div></div>';
- store.innerHTML='<div class="ec-cart"><div class="ec-cart__sidebar"><div class="ec-cart__sidebar-inner"><div class="ec-page-title">Old Cart</div><div class="ec-cart__products"></div><table class="ec-cart__summary"></table>'+(innerWidth>760?coupon:'')+'</div></div><div class="ec-cart__body"><div class="ec-cart-step--email"><div class="ec-cart__email">Order Email</div>'+(innerWidth<=760?coupon:'')+'</div></div></div>';
- document.querySelector('.ec-cart-coupon button').onclick=()=>{valid=document.querySelector('input').value==='TEST5';document.querySelector('[role=alert]').textContent=valid?'Promo applied':'Invalid promo code';total()};
+ store.innerHTML='<div class="ec-cart"><div class="ec-cart__sidebar"><div class="ec-cart__sidebar-inner"><div class="ec-page-title">Old Cart</div><div class="ec-cart__products"></div><table class="ec-cart__summary"></table>'+(innerWidth>760?coupon:'')+'</div></div><div class="ec-cart__body"><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><label>Order Email<input type="email" id="ec-cart-email-input" value="test@example.invalid"></label></div><div class="ec-cart__agreement"><label><input type="checkbox" required>Required Confirmation</label></div><div class="ec-cart__button--checkout"><button class="form-control__button" onclick="window.advanced++">Original Checkout</button></div>'+(innerWidth<=760?coupon:'')+'</div></div></div>';
+ document.querySelector('.ec-cart-coupon button').onclick=()=>{valid=document.querySelector('.ec-cart-coupon input').value==='TEST5';document.querySelector('[role=alert]').textContent=valid?'Promo applied':'Invalid promo code';total()};
  rows();
 }
 function rows(){
@@ -56,6 +56,8 @@ with sync_playwright() as pw:
   p.route('**/sample.png',lambda r:r.fulfill(content_type='image/png',body=Path('../asset-800709690.png').read_bytes() if Path('../asset-800709690.png').exists() else Path('preview/logo.png').read_bytes()))
   p.goto(origin)
   f=p.frames[1]
+  f.evaluate("window.advanced=0;window.chrome??={};window.chrome.runtime={sendMessage:async()=> 'guest'}")
+  for name in ['cart-guard','checkout-intent']:f.add_script_tag(content=Path('preview/'+name+'.js').read_text())
   f.add_script_tag(content=script)
   f.locator('button').click()
   assert f.evaluate('calls')==0
@@ -63,7 +65,7 @@ with sync_playwright() as pw:
   el=f.locator('#mh-fusion-cart')
   expect(el).to_be_visible()
   expect(f.get_by_text('Old Cart')).to_be_hidden()
-  expect(f.locator('.ec-cart__email')).to_be_hidden()
+  expect(f.locator('.ec-cart__email')).to_be_visible()
   assert f.evaluate('calls===1 && document.documentElement.scrollWidth<=innerWidth')
   f.locator('select').select_option('2')
   expect(el.locator('small')).to_have_text('2 Items')
@@ -79,7 +81,7 @@ with sync_playwright() as pw:
   f.get_by_label('Promo Code').fill('TEST5')
   f.get_by_text('Apply',exact=True).click()
   expect(f.locator('table')).to_contain_text('$34.98')
-  expect(f.locator('.ec-cart__email')).to_be_hidden()
+  expect(f.locator('.ec-cart__email')).to_be_visible()
   assert f.evaluate("document.documentElement.scrollWidth<=innerWidth")
   f.locator('.ec-cart').screenshot(path=f'/tmp/edit-cart-{w}.png')
   f.evaluate("cart.items.push({...cart.items[0],quantity:1,options:{Color:'White'}});update()")
@@ -91,7 +93,13 @@ with sync_playwright() as pw:
   assert f.evaluate('cart.items[0].options.Color')=='White'
   f.locator('.go').click()
   expect(f.locator('.ec-cart__email')).to_be_visible()
-  f.get_by_text('Back To Shopping Cart',exact=False).click()
+  expect(f.locator('[role=status]')).to_contain_text('required')
+  assert f.evaluate('advanced===0')
+  f.locator('input[type=checkbox]').check()
+  f.locator('.go').click()
+  f.wait_for_function('advanced===1',timeout=2000)
+  expect(f.get_by_text('Old Cart')).to_be_hidden()
+  expect(f.get_by_text('Original Checkout')).to_be_hidden()
   expect(el).to_be_visible()
   expect(f.locator('table')).to_contain_text('$14.99')
   f.get_by_text('Remove',exact=True).click()

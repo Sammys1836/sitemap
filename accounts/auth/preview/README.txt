@@ -19,11 +19,11 @@ New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
 Your account photo and wishlist are saved to your profile. Choose your photo again if it was saved only in an older extension. Use My Orders to save products to My Wishlist. Store Favorites remains separate until store integration is complete. Open a product to check current pricing, options and availability. Google pictures require a Google identity that supplies a photo.
 
-Shopping Cart Preview · 1.15.0
-Use a dedicated test browser profile. Cart changes in this preview can affect the real Ecwid cart in that browser.
-1. Save two addresses in My Account and choose a default.
-2. In My Orders, select Buy Again to open the product. Review current pricing and choose options and quantity. Add an available product to the cart.
-3. Open https://www.magmahookah.com/online-store/cart. Check that Ship To selects your default. Choose another address and confirm Use This Address. Your saved default stays unchanged.
-4. The cart must show your verified My Account email. A guest Ecwid cart with that email can receive your confirmed shipping address. If the sessions differ, use native checkout. The preview never switches store accounts to apply an address.
-5. Choose Continue To Checkout to show the store email, age verification and checkout controls. Change quantities, remove items and enter promo codes directly in Shopping Cart. The store calculates discounts and validates availability. Review delivery details and the shipping options. Stop before payment. Check the cart again after a refresh and after restarting Chrome. Ecwid handles cart retention. The extension does not restore or merge products across browsers.
-6. Sign out and verify that Ship To disappears. Check the independent Ecwid session and sign out there as needed.
+Shopping Cart Preview · 1.16.0
+Reload the extension, then refresh any open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
+1. Save a default address in My Account. Add a product to your cart.
+2. Open https://www.magmahookah.com/online-store/cart. Review Ship To or select another address. Enter At Checkout keeps the store's existing delivery details for manual review.
+3. Review the order email and any required confirmations in Fusion. Leave the email blank to use the verified account email with a selected address. A conflicting email or store account blocks automatic address transfer.
+4. Click Continue To Checkout once. The preview applies the selected address and requests the next step through the Ecwid email form. Required checks still apply. The preview never submits an order, selects shipping or changes consent.
+5. Review Delivery Details and stop before payment. Confirm the address and phone match your selection. Returning to the cart should show Fusion.
+6. Sign out and check the independent store session as well. Sign out there as needed. These changes only affect browsers running this extension.

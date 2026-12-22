@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MagmaHookah Account Preview",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "minimum_chrome_version": "102",
   "incognito": "not_allowed",
   "permissions": [
@@ -28,9 +28,32 @@
       "js": [
         "sso-frame.js",
         "session-frame.js",
-        "checkout-frame.js", "fusion-cart.js"
+        "checkout-frame.js",
+        "fusion-cart.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://wix.ecwid.com/wix/app/store*",
+        "https://wix.ecwid.com/wix/app/mobile*"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "js": [
+        "checkout-intent.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://wix.ecwid.com/wix/app/store*",
+        "https://wix.ecwid.com/wix/app/mobile*"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "js": [
+        "cart-guard.js"
+      ]
     }
   ],
   "background": {

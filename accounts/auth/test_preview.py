@@ -185,9 +185,10 @@ with sync_playwright() as pw:
  chrome.storage.session=chrome.storage.local;
  const channel=new BroadcastChannel('test-tabs');
  channel.onmessage=e=>listeners.forEach(fn=>fn(e.data,{id:'test'},()=>{}));
- chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>channel.postMessage(data)};
+ chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>data.kind==='mh-delivery-prepare'?new Promise(ok=>listeners.forEach(fn=>fn(data,{id:'test'},ok))):channel.postMessage(data)};
  chrome.runtime={id:'test',onMessage:{addListener(fn){listeners.push(fn)}},
  sendMessage:msg=>new Promise(resolve=>listeners[0](msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},resolve))};
+ window.fromCart=()=>new Promise(resolve=>listeners[1]({kind:'mh-delivery-click'},{id:'test',origin:'https://wix.ecwid.com',url:'https://wix.ecwid.com/wix/app/store/?viewMode=site&compId=TPASection_mhdutxbi',tab:{id:7},frameId:1},resolve));
  """+worker+"})();"
  f=t.MockStore(b,1280)
  p=f.page
@@ -263,6 +264,23 @@ with sync_playwright() as pw:
  expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
  cart_tab.reload()
  expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
+ # Exercise the same-tab extension request, private handoff and actual Fusion button.
+ cf=cart_tab.frames[1]
+ cf.evaluate("""()=>{
+ document.body.innerHTML='<div class="ec-store__cart-page"><div class="ec-cart"><div class="ec-cart__products">Example Item</div><div class="ec-cart__summary">$25</div><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><input type="email" id="ec-cart-email-input"></div><div class="ec-cart__button--checkout"><button class="form-control__button">Checkout</button></div></div></div></div>';
+ window.out=[];window.user=null;window.cart={cartId:'example',items:[{quantity:1,product:{id:12}}]};
+ window.Ecwid.OnCartChanged={add:fn=>{}};Ecwid.OnSetProfile={add:fn=>{}};
+ Ecwid.Cart={get:ok=>ok(cart),setCustomerEmail:(email,ok)=>{out.push(email);ok()},setAddress:(a,ok)=>{out.push(a.street);ok()}};
+ document.querySelector('button').onclick=()=>{out.push('delivery');document.querySelector('.ec-store__cart-page').className='ec-store__checkout-page'};
+ }""")
+ cart_tab.evaluate("""()=>addEventListener('message', async e=>{if(e.data==='fixture-click')e.ports[0].postMessage(await fromCart())})""")
+ cf.evaluate("chrome.runtime.sendMessage=()=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);parent.postMessage('fixture-click','https://www.magmahookah.com',[c.port2])});true")
+ for name in ['cart-guard','checkout-intent','fusion-cart']:
+  cf.add_script_tag(content=Path('preview/'+name+'.js').read_text())
+ cf.locator('.go').click()
+ cf.wait_for_function("out.includes('delivery')",timeout=4000)
+ assert cf.evaluate('out')==[t.EMAIL,'1 First St','delivery']
+ print('PASS one click with empty email, verified profile and default address, then delivery')
  other=f.context.new_page()
  other.goto(t.ACCOUNT)
  expect(other.locator('.mh-preview-hello')).to_have_text('Hi, Test')
