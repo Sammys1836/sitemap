@@ -59,7 +59,7 @@ class MockStore:
         self.addresses = [dict(id="11111111-1111-4111-8111-111111111111", user_id=UID,
                                label="Home", recipient="Test Shopper", line1="1 First St", line2="",
                                city="New York", state="NY", zip="10001", country="US",
-                               phone="5550100", is_default=True)]
+                               phone="5550100", is_default=True, address_revision=0, no_unit_confirmed_at=None)]
         self.saved = [dict(product_id=42)]
         self.context.route("**/*", self.mock)
         self.context.on("page", lambda p: p.on("pageerror", lambda err: self.errors.append(str(err))))
@@ -116,19 +116,44 @@ class MockStore:
             self.profile = {**(self.profile or {}), **body}
             return send({"id": UID})
         if path == "/rest/v1/addresses":
+            def selected(row):
+                fields = query.get("select", ["*"])[0]
+                return row if fields == "*" else {k: row.get(k) for k in fields.split(",")}
+            def matches(row):
+                for key, filters in query.items():
+                    if key == "select":
+                        continue
+                    value = row.get(key, {"user_id": UID, "address_revision": 0}.get(key))
+                    expected = "is.null" if value is None else "eq." + str(value)
+                    if any(f != expected for f in filters):
+                        return False
+                return True
+            singular = "application/vnd.pgrst.object+json" in req.headers.get("accept", "")
             if verb == "POST":
                 row = dict(**body, id="22222222-2222-4222-8222-222222222222", is_default=not self.addresses)
+                row.setdefault("address_revision", 0)
+                row.setdefault("no_unit_confirmed_at", None)
                 self.addresses.append(row)
-                return send({"id": row["id"]}, 201)
+                return send(selected(row) if singular else [selected(row)], 201)
             if "id" in query:
-                row = next(a for a in self.addresses if "eq." + a["id"] == query["id"][0])
+                row = next((a for a in self.addresses if matches(a)), None)
+                if row is None:
+                    return send({"code": "PGRST116"}, 406) if singular else send([])
                 if verb == "DELETE":
                     self.addresses.remove(row)
                     return route.fulfill(status=204, headers=CORS)
                 if verb == "PATCH":
+                    def normalized(value):
+                        return value.strip().lower()
+                    stamp = row.get("no_unit_confirmed_at")
+                    moved = any(k in body and normalized(row[k]) != normalized(body[k])
+                                for k in ("line1", "line2", "city", "state", "zip", "country"))
                     row.update(body)
-                    return send({"id": row["id"]})
-                return send(row)
+                    if moved:
+                        row["address_revision"] = row.get("address_revision", 0) + 1
+                    if row["line2"].strip() or (moved and row.get("no_unit_confirmed_at") == stamp):
+                        row["no_unit_confirmed_at"] = None
+                return send(selected(row) if singular else [selected(row)])
             return send(self.addresses)
         if path == "/rest/v1/rpc/set_default_address":
             for a in self.addresses:

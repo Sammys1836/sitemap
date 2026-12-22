@@ -14,19 +14,25 @@
  async function authorized({nonce}){
   return await chrome.runtime.sendMessage({kind:'mh-delivery-final',nonce})===true;
  }
- function sameCart({cart,nonce}){
+ function sameCart({cart,nonce,receipt}){
   return new Promise(resolve=>{
    const {port1,port2}=new MessageChannel();
    const finish=ok=>{clearTimeout(timer);port1.close();resolve(ok);};
-   const timer=setTimeout(()=>finish(false),1200);
-   port1.onmessage=event=>finish(event.data===true);
-   window.postMessage({type:'mh:match-delivery',nonce,cart},location.origin,[port2]);
+   const timer=setTimeout(()=>finish(null),850);
+   port1.onmessage=event=>finish(event.data==='loading'?null:event.data===true);
+   window.postMessage({type:'mh:match-delivery',nonce,cart,receipt},location.origin,[port2]);
   });
  }
  let lastStep,wasAddress=false,revision=0,transferring;
  function cancel(){++revision;void send('cancel');}
  for(const type of ['pointerdown','keydown','input','change','click']){
-  document.addEventListener(type,e=>{if(e.isTrusted&&e.target!==transferring&&isAddress(active()))cancel();},true);
+  document.addEventListener(type,e=>{
+   if(!e.isTrusted||e.target===transferring||!isAddress(active()))return;
+   // On mount the store can reset the unit box and emit native input/change.
+   // A customer click or keyboard interaction still cancels immediately.
+   if((type==='input'||type==='change')&&e.target.type==='checkbox')return;
+   cancel();
+  },true);
  }
  addEventListener('popstate',cancel);
  addEventListener('pagehide',()=>{++revision;});
@@ -63,49 +69,66 @@
   return restore;
  }
  async function review(step,version){
-  // A failed, slow or edited checkout stays in normal Delivery Details.
   const current=()=>revision===version&&active()===step&&isAddress(step)&&
-    !document.querySelector('.ec-store__checkout-page [aria-modal=true]')&&!step.querySelector('[aria-invalid=true],.form-control--error');
-  const approval=await send('take');
+    !document.querySelector('.ec-store__checkout-page [aria-modal=true]')&&
+    ![...step.querySelectorAll('[aria-invalid=true],.form-control--error')].some(el=>el.getClientRects().length);
+  // The address component can arrive before the MAIN script and Ecwid API.
+  // Prove the cart in this store frame before receiving the selected address.
+  let proof=await send('probe');
+  if(!proof?.nonce&&current()){await delay(120);proof=await send('probe');}
+  if(!proof?.nonce||!current())return;
+  const limit=Math.min(Date.now()+5000,proof.expires);
+  let matched;
+  do{
+   matched=await sameCart(proof);
+   if(matched!==null)break;
+   await delay(90);
+  }while(current()&&Date.now()<limit);
+  if(!matched||!current())return;
+  const approval=await chrome.runtime.sendMessage({kind:'mh-delivery-take',nonce:proof.nonce});
   if(!approval?.person||!current())return;
-  const {person,noUnit,expires}=approval;
-  const limit=Math.min(Date.now()+3200,expires);
+  const {person,noUnit}=approval;
   const check=()=>current()&&Date.now()<limit&&window.__mhDeliveryFields(step,person);
-  let fields;
+  let transfers=0;
+  // Wait for a stable render, including Ecwid's paired state/country controls.
+  // A replaced node is checked again from scratch, never used after removal.
   while(current()&&Date.now()<limit){
-   fields=check();
-   if(fields)break;
-   await delay(100);
+   const fields=check();
+   if(!fields||!!fields.unit!==noUnit){await delay(90);continue;}
+   const restore=showReview(step,person);
+   try{
+    await delay(260);
+    const stable=check();
+    if(!stable||stable.button!==fields.button||stable.unit!==fields.unit)continue;
+    if(!await sameCart(approval))return;
+    const match=check();
+    if(!match||match.button!==stable.button||match.unit!==stable.unit)continue;
+    if(match.unit&&!match.unit.checked){
+     // Only transfer a recorded confirmation for this exact location.
+     if(!noUnit||transfers>=2)return;
+     ++transfers;
+     transferring=match.unit;
+     try{match.unit.click();}finally{transferring=null;}
+     await delay(120);
+    }
+    const final=check();
+    if(!final||!!final.unit!==noUnit)return;
+    if(final.unit&&!final.unit.checked){
+     // The store can reset a prechecked box once on initial mount.
+     // Recheck every field and the cart before a single retry. A shopper
+     // edit cancels current(), and a second reset keeps the form open.
+     if(transfers===1)continue;
+     return;
+    }
+    if(!await authorized(approval)||!current())return;
+    const ready=check();
+    if(!ready||ready.button!==final.button||ready.unit!==final.unit||(ready.unit&&!ready.unit.checked))return;
+    ready.button.click();
+    const until=Date.now()+1100;
+    while(current()&&Date.now()<until)await delay(40);
+    return;
+   }finally{restore();}
   }
-  if(!fields||!!fields.unit!==noUnit)return;
-  const restore=showReview(step,person);
-  try{
-   // Allow the store's own initialization and unit-field reset to settle.
-   await delay(260);
-   const stable=check();
-   if(!stable||stable.button!==fields.button||stable.unit!==fields.unit||!await sameCart(approval))return;
-   const match=check();
-   if(!match||match.button!==stable.button||match.unit!==stable.unit)return;
-   if(match.unit&&!match.unit.checked){
-    // Transfer only the explicit, trusted no-unit selection made for this
-    // address on this cart. Never infer it from the empty apartment field.
-    if(!noUnit)return;
-    // Chromium fires input/change synchronously even for a scripted value transfer.
-    transferring=match.unit;
-    try{match.unit.click();}finally{transferring=null;}
-    await delay(100);
-   }
-   const final=check();
-   if(!final||final.button!==match.button||final.unit!==match.unit||
-      (final.unit&&!final.unit.checked)||!final.button.isConnected)return;
-   if(!await authorized(approval)||!current())return;
-   const ready=check();
-   if(!ready||ready.button!==final.button||ready.unit!==final.unit||(ready.unit&&!ready.unit.checked))return;
-   ready.button.click();
-   // Allow native validation to finish. If it doesn't, return control promptly.
-   const until=Date.now()+1100;
-   while(current()&&Date.now()<until)await delay(40);
-  }finally{restore();}
  }
  function observe(){
   const step=active();

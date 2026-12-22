@@ -45,46 +45,52 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  return true;
 });
 
-// One use, in memory only. A worker restart, a different tab or iframe, or a
-// missing confirmation simply leaves the normal delivery form available.
+// One shopper click, one tab, one address advance. Wix may replace the store
+// frame during navigation. A replacement first proves it has the same cart.
+// Nothing from this handoff survives a browser or extension worker restart.
 const reviews=new Map();
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.id!==chrome.runtime.id||!['mh-delivery-click','mh-delivery-arm','mh-delivery-take','mh-delivery-final','mh-delivery-cancel'].includes(msg?.kind)||!sender.tab||
+ if(sender.id!==chrome.runtime.id||!['mh-delivery-click','mh-delivery-arm','mh-delivery-probe','mh-delivery-take','mh-delivery-final','mh-delivery-cancel'].includes(msg?.kind)||!sender.tab||
     sender.tab.incognito||!(sender.frameId>0)||sender.origin!=='https://wix.ecwid.com')return;
- const u=new URL(sender.url);
+ const u=new URL(sender.url),q=u.searchParams;
  if(!/^\/wix\/app\/(store|mobile)(\/|$)/.test(u.pathname)||
-    u.searchParams.get('compId')!=='TPASection_mhdutxbi'||u.searchParams.get('viewMode')!=='site')return;
- const tab=sender.tab.id,slot=tab+':'+sender.frameId;
+    q.get('compId')!=='TPASection_mhdutxbi'||q.get('viewMode')!=='site')return;
+ const tab=sender.tab.id,frame=sender.frameId;
  async function handle(){
-  const old=reviews.get(slot);
+  const old=reviews.get(tab);
   if(msg.kind==='mh-delivery-click'){
-   reviews.delete(slot);
+   reviews.delete(tab);
    const result=await chrome.tabs.sendMessage(tab,{kind:'mh-delivery-prepare'},{frameId:0});
    if(!result?.review||result.status!=='ready')return result||'unavailable';
-   const review={...result.review,expires:Date.now()+25000,armed:false};
-   reviews.set(slot,review);
-   setTimeout(()=>{if(reviews.get(slot)===review)reviews.delete(slot);},25000);
+   const review={...result.review,expires:Date.now()+25000,armed:false,sourceFrame:frame};
+   reviews.set(tab,review);
+   setTimeout(()=>{if(reviews.get(tab)===review)reviews.delete(tab);},25000);
    return {status:'ready',nonce:review.nonce};
   }
   if(!old||old.expires<=Date.now())return null;
   if(msg.kind==='mh-delivery-arm'){
-   if(msg.nonce===old.nonce&&!old.armed)old.armed=true;
+   if(frame===old.sourceFrame&&msg.nonce===old.nonce)old.armed=true;
    return null;
   }
-  reviews.delete(slot);
-  const final=msg.kind==='mh-delivery-final';
-  if(!old.armed||!!old.consumed!==final||(!final&&msg.kind!=='mh-delivery-take')||
-     (final&&msg.nonce!==old.nonce))return null;
+  if(msg.kind==='mh-delivery-cancel'){
+   if(frame===old.sourceFrame||frame===old.reviewFrame)reviews.delete(tab);
+   return null;
+  }
+  if(!old.armed)return null;
+  const {cart,nonce,receipt,expires}=old;
+  if(msg.kind==='mh-delivery-probe')return {cart,nonce,receipt,expires};
+  if(msg.nonce!==nonce)return null;
   await ready;
   const session=JSON.parse((await store.get(sessionKey))[sessionKey]||'null');
-  if(session?.user?.id!==old.uid||session.user.email?.trim().toLowerCase()!==old.email||
-     !session.user.email_confirmed_at||old.expires<=Date.now())return null;
-  if(final)return true;
-  const {person,cart,nonce,noUnit,expires}=old;
-  // Retain only the account binding for a last check after form validation.
-  delete old.person;delete old.cart;old.consumed=true;
-  if(!reviews.has(slot))reviews.set(slot,old);
-  return {person,cart,nonce,noUnit,expires};
+  if(reviews.get(tab)!==old||session?.user?.id!==old.uid||session.user.email?.trim().toLowerCase()!==old.email||
+     !session.user.email_confirmed_at||expires<=Date.now())return null;
+  if(msg.kind==='mh-delivery-final'){
+   if(old.reviewFrame!==frame)return null;
+   reviews.delete(tab);
+   return true;
+  }
+  old.reviewFrame=frame;
+  return {person:old.person,cart,receipt,nonce,noUnit:old.noUnit,expires};
  }
  handle().then(reply,()=>reply('unavailable'));
  return true;

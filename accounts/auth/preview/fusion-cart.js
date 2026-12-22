@@ -246,6 +246,7 @@
    needsEmail=true;updateContact();
    return report('The store email differs from My Account. Check the order email or switch store accounts.');
   }
+  if(outcome==='unitSave')return report('Couldn’t save your unit confirmation. Try again or select Enter At Checkout under Edit.');
   if(outcome==='unit')return report('Please confirm the unit details under Ship To.');
   if(outcome==='changed')return report('Your saved address changed. Refresh and review it.');
   if(!['guest','ready'].includes(outcome)){

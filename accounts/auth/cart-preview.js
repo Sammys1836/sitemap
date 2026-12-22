@@ -1,3 +1,4 @@
+import {hasUnitConfirmation} from './preferences.js';
 import {makeCheckout} from './checkout.js';
 import {readAccount} from './customer.js';
 import {valid} from './site.js';
@@ -38,7 +39,7 @@ button:disabled{opacity:.65;cursor:default}
 <div id="options" hidden><div class="controls"><select aria-label="Saved Shipping Address"></select><button type="button" class="apply">Use This Address</button></div>
 <div class="actions"><a href="${account}">Manage Addresses</a></div></div>
 <p class="address" hidden></p>
-<label hidden><input type="checkbox">I confirm this address does not have an Apt/Suite/Unit number.</label>
+<label hidden><input type="checkbox">I confirm this address does not have an Apt/Suite/Unit number. Save this confirmation for future orders.</label>
 <p role="status"></p></section>`;
 export function cartPreview(client){
  let active;
@@ -70,7 +71,7 @@ export function cartPreview(client){
   const line=a=>[a.recipient,a.line1,a.line2,a.city,a.state,a.zip,a.country].filter(Boolean).join(', ');
   // Confirm the active account and the exact selected address immediately
   // before sharing it. Never repeat a possibly successful store write.
-  async function transfer(chosen,review=false){
+  async function transfer(chosen,review=false,checkedNow=false){
    try{
     const {data:{user:now}}=await readAccount(client.auth,current);
     if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
@@ -79,13 +80,26 @@ export function cartPreview(client){
      const {data,error}=await read();
      if(!current()||error||!data)return 'unavailable';
      fresh=data.find(a=>a.id===chosen.id);
-     if(!fresh||['recipient','line1','line2','city','state','zip','country','phone'].some(k=>fresh[k]!==chosen[k]))return 'changed';
+     if(!fresh||['recipient','line1','line2','city','state','zip','country','phone','address_revision'].some(k=>fresh[k]!==chosen[k]))return 'changed';
+     if(review&&!fresh.line2?.trim()&&!hasUnitConfirmation(fresh)){
+      if(!checkedNow||!Number.isInteger(fresh.address_revision))return 'changed';
+      // Upgrade a legacy address only after the shopper explicitly confirms.
+      // Match the revision as well as owner and ID to avoid a concurrent move.
+      const saved=await client.from('addresses').update({no_unit_confirmed_at:new Date().toISOString()})
+       .eq('user_id',user.id).eq('id',fresh.id).eq('address_revision',fresh.address_revision)
+       .is('no_unit_confirmed_at',null).select('id,no_unit_confirmed_at').maybeSingle();
+      if(!current())return 'unavailable';
+      if(saved.error)return 'unitSave';
+      if(saved.data?.id!==fresh.id||!hasUnitConfirmation(saved.data))return 'changed';
+      fresh.no_unit_confirmed_at=saved.data.no_unit_confirmed_at;
+     }
+     if(hasUnitConfirmation(fresh))chosen.no_unit_confirmed_at=fresh.no_unit_confirmed_at;
     }
     const binding=await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
     // Only Continue To Checkout can authorize a one-time delivery review.
     // Return exactly the normalized fields sent over the private address port.
     if(current()&&review&&binding?.person?.phone&&binding.cart){
-     return {status:'ready',review:{...binding,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:!fresh.line2?.trim()}};
+     return {status:'ready',review:{...binding,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:hasUnitConfirmation(fresh)}};
     }
     return current()?'ready':'unavailable';
    }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}
@@ -124,7 +138,7 @@ export function cartPreview(client){
    function display(){
     const a=rows[menu.selectedIndex];
     confirmed=unit.checked=false;
-    el('label').hidden=!a||!!a.line2?.trim();
+    el('label').hidden=!a||!!a.line2?.trim()||hasUnitConfirmation(a);
     address.replaceChildren();
     tag.hidden=address.hidden=!a;
     apply.disabled=!a;
@@ -142,6 +156,7 @@ export function cartPreview(client){
    unit.onchange=e=>{confirmed=e.isTrusted&&unit.checked;note.textContent='';};
    display();
    const messages={
+    unitSave:'Couldn’t save your confirmation. Try again or choose Enter At Checkout.',
     changed:'Your address changed. Refresh to review it.',
     empty:'Add an item before choosing a shipping address.',
     identity:'Check that the cart uses the same email as My Account.',
@@ -152,7 +167,7 @@ export function cartPreview(client){
     if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
     const chosen=rows[menu.selectedIndex];
     if(!chosen)return manual?'unavailable':emailOnly();
-    if(!manual&&!chosen.line2?.trim()&&(!confirmed||!unit.checked)){
+    if(!manual&&!chosen.line2?.trim()&&!hasUnitConfirmation(chosen)&&(!confirmed||!unit.checked)){
      note.textContent='Confirm there’s no unit number, or choose Edit to use another address.';
      unit.focus();host.scrollIntoView({block:'center',behavior:'smooth'});
      return 'unit';
@@ -161,7 +176,8 @@ export function cartPreview(client){
     unit.disabled=edit.disabled=menu.disabled=apply.disabled=true;
     note.textContent='Preparing your delivery details…';
     try{
-     const response=await transfer(chosen,!manual);
+     const response=await transfer(chosen,!manual,confirmed&&unit.checked);
+     if(hasUnitConfirmation(chosen))el('label').hidden=true;
      const result=response?.status||response;
      if(!current())return 'unavailable';
      note.textContent=result==='ready'?

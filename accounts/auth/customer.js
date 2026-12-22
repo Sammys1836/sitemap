@@ -1,6 +1,6 @@
 import {dashboard,wishlist,historyPanel} from './dashboard.js';
 import fusion from './fusion.css';
-import {star,unitCheck,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
+import {star,unitCheck,hasUnitConfirmation,sameLocation,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
 import preferences from './preferences.css';
 // First-party account UI. Never attach to the Ecwid checkout or other frames.
 import { createClient, navigatorLock } from '@supabase/supabase-js';
@@ -133,7 +133,7 @@ export function mountCustomerArea(host,options={}){
  function addressSheet(setup=false){
   const a=addresses[idx]||{label:setup?'Home':'',country:'US',recipient:profile.first_name+' '+profile.last_name,phone:profile.phone};
   return sheet('address',setup?'Step 2 · Shipping Address':idx===-1?'Add Address':'Edit Address',
-   (setup?'<p class="desc">Save your default shipping address for faster checkout. You can add more addresses or change your default in My Account.</p>':'')+grid(['label','recipient','line1','line2'],a)+unitCheck(a.line2?.trim())+grid(['city','state','zip','country','phone'],a)+(setup?send('Save Address And Finish')+btn('skipShipping','Skip For Now','text signin-link'):'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default Shipping Address</label>'+send('Save Address',btn('addresses','Cancel'))));
+   (setup?'<p class="desc">Save your default shipping address for faster checkout. You can add more addresses or change your default in My Account.</p>':'')+grid(['label','recipient','line1','line2'],a)+unitCheck(a.line2?.trim(),hasUnitConfirmation(a))+grid(['city','state','zip','country','phone'],a)+(setup?send('Save Address And Finish')+btn('skipShipping','Skip For Now','text signin-link'):'<label class="check bottom"><input type="checkbox" name="makeDefault" '+(a.is_default||!addresses.length?'checked disabled':'')+'>Default Shipping Address</label>'+send('Save Address',btn('addresses','Cancel'))));
  }
  const storeBtn=(name,label)=>btn(name,label,'outline','arrow');
  function addressCard(a,i){
@@ -270,8 +270,18 @@ export function mountCustomerArea(host,options={}){
      if(!/^[A-Za-z]{2}$/.test(d.state))return err('Use the two-letter state or province code, such as FL.');
      d.state=d.state.toUpperCase();
     }
-    let r=idx<0?client.from('addresses').insert({...d,user_id:current.id}):client.from('addresses').update(d).eq('id',addresses[idx].id).eq('user_id',current.id);
-    const row=result(await r.select('id').single());
+    const prior=addresses[idx];
+    const check=form.querySelector('[data-unit]');
+    if(d.line2)d.no_unit_confirmed_at=null;
+    else if(!(hasUnitConfirmation(prior)&&sameLocation(prior,d))){
+     if(!check?.checked||check.disabled)return err('Enter the unit number or confirm there is no unit.');
+     d.no_unit_confirmed_at=new Date().toISOString();
+    }
+    let r=idx<0?client.from('addresses').insert({...d,user_id:current.id}):client.from('addresses').update(d).eq('id',prior.id).eq('user_id',current.id);
+    if(Number.isInteger(prior?.address_revision))r=r.eq('address_revision',prior.address_revision);
+    const update=await r.select('id').single();
+    if(update.error?.code==='PGRST116')return err('This address changed. Reopen My Account to review it.');
+    const row=result(update);
     if(make)result(await client.rpc('set_default_address',{p_id:row.id}));
     const onboarding=tab==='shipping';
     tab=onboarding?'home':'addresses';

@@ -13,9 +13,9 @@
    if(response?.status==='ready'&&response.nonce){
     // Only arm on the actual native email button invoked synchronously by
     // Fusion after its own item, identity and required-field checks pass.
-    const native=document.querySelectorAll('.ec-store__cart-page .ec-cart-step--email.ec-cart-step--current .ec-cart__button--checkout > button.form-control__button');
     setTimeout(()=>{
      const arm=event=>{
+      const native=document.querySelectorAll('.ec-store__cart-page .ec-cart-step--email.ec-cart-step--current .ec-cart__button--checkout > button.form-control__button');
       if(!event.isTrusted&&native.length===1&&event.target===native[0]&&!native[0].disabled){
        chrome.runtime.sendMessage({kind:'mh-delivery-arm',nonce:response.nonce}).catch(()=>{});
       }
@@ -26,7 +26,7 @@
     },0);
     return;
    }
-   if(['guest','ready','unit','identity','empty','address','changed','unavailable'].includes(response))result=response;
+   if(['guest','ready','unit','unitSave','identity','empty','address','changed','unavailable'].includes(response))result=response;
   }catch{}
   setTimeout(()=>button.dispatchEvent(new CustomEvent('mh-delivery-result',{detail:result})),0);
  },true);

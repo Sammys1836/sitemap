@@ -81,6 +81,71 @@ with sync_playwright() as pw:
         check("""find('#cc').innerHTML='<option value=CA>Canada</option>';user.countryCode='CA';
           find('#region').innerHTML='<option value=ON>Ontario</option>';user.stateOrProvinceCode='ON';
           find('#code').value='A1A 1A1';user.postalCode='A1A1A1'""", 'needs confirmation')
+        # Ecwid's displayed country/state face and native select occupy one
+        # control. The custom unit title and option can be sibling blocks.
+        storefront = """
+          function pair(sel, title, display, code) {
+            const old=find(sel);
+            const host=old.closest('label')||old;
+            host.outerHTML='<div class="ec-form__cell">'+
+              '<div class="form-control form-control--select form-control--label">'+
+              '<div class="form-control__label"><span>'+title+'</span></div>'+
+              '<input class="form-control__text" readonly value="'+display+'">'+
+              '<select id="'+sel.slice(1)+'" class="form-control__select" required>'+
+              '<option value="'+code+'">'+display+'</option></select></div></div>';
+          }
+          pair('#cc','Country','United States','US');
+          pair('#region','State','Massachusetts','MA');
+          find('#recipient').parentElement.outerHTML=
+            '<div class="ec-form__cell ec-form__cell-name"><div class="form-control form-control--type-name">'+
+            '<input class="form-control__text" required value="Test Person"></div></div>';
+          find('#phone').parentElement.outerHTML=
+            '<div class="ec-form__cell ec-form__cell--phone"><div class="form-control form-control--type-phone">'+
+            '<input class="form-control__text" value="6175550147"></div></div>';
+          const street=find('#line').parentElement;
+          street.className='ec-form__cell ec-form__cell--street';
+          street.querySelector('span').remove();
+          street.append(find('#apartment'));
+          const group=none.closest('section');
+          group.removeAttribute('data-magma-v15-unit');
+          group.innerHTML='<div class="ec-header-h6"><span>Apt / Suite / Unit Confirmation</span></div>'+
+            '<div class="ec-form__cell"><div class="form-control form-control--checkbox">'+
+            '<span class="form-control__inline-label"><span>I confirm this address does not have an Apt/Suite/Unit number.</span></span>'+
+            '</div></div>';
+          find('.form-control--checkbox').prepend(none);
+          const row=button.closest('.ec-form__row--continue');
+          find('form').after(row);
+        """
+        check(storefront,'needs confirmation')
+        check(storefront+"none.checked=true;find('.form-control__text').disabled=true;",'confirmed')
+        check(storefront+"""find('#cc').options[0].value='229';find('#region').options[0].value='13';
+          none.style.opacity='0';""",'needs confirmation')
+        check(storefront+"""find('#cc').previousElementSibling.setAttribute('aria-hidden','true');
+          find('#region').options[0].value='13';none.style.display='none';""",'needs confirmation')
+        check(storefront+"""find('.ec-form__cell-name').outerHTML=
+          '<div class="ec-form__cell"><div class="ec-header-h6"><span>First And Last Name</span></div>'+
+          '<input value="Test Person"></div>';""",'needs confirmation')
+        for change in [
+            "find('#cc').previousElementSibling.value='Canada'",
+            "find('#cc').previousElementSibling.value=''",
+            "find('#region').previousElementSibling.value='New York'",
+            "find('#region').options[0].value='FL'",
+            "find('#cc').options[0].value='CA'",
+            "find('#cc').options[0].value='unknown'",
+            "find('#region').options[0].value='8';find('#region').options[0].label='New York'",
+            "find('#region').options[0].value='8';find('#region').previousElementSibling.value='MA'",
+            "find('#region').options[0].value='8';find('#region').previousElementSibling.remove()",
+            "find('#region').disabled=true", "find('#cc').options[0].disabled=true",
+            "find('#region').previousElementSibling.setAttribute('autocomplete','billing address-level1')",
+            "find('#cc').parentElement.append(find('#cc').cloneNode(true))",
+            "find('#cc').parentElement.append(find('#cc').previousElementSibling.cloneNode())",
+            "find('.form-control__inline-label').textContent='I want to subscribe'",
+            "find('.ec-header-h6').textContent='Newsletter'",
+            "none.setAttribute('aria-label','Subscribe to newsletter')",
+            "none.after(none.cloneNode())", "none.after('Other consent')",
+            "none.parentElement.hidden=true", "none.closest('section').hidden=true",
+        ]:
+            check(storefront+change)
         for setup in [
             "step.classList.remove('ec-cart-step--current')",
             "step.classList.add('ec-cart-step--payment')",

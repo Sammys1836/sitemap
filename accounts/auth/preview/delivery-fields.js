@@ -21,15 +21,37 @@
    NS:'Nova Scotia',NT:'Northwest Territories',NU:'Nunavut',ON:'Ontario',PE:'Prince Edward Island',
    QC:'Quebec',SK:'Saskatchewan',YT:'Yukon'}
  };
- function sameOption(el,accepted){
+ const controls='input:not([type=hidden]),select,textarea';
+ // Ecwid layers a native select over a text face. Only collapse direct
+ // siblings in this exact widget. Independently verify both displayed values.
+ function selectPairs(step){
+  const pairs=new Map();
+  for(const wrapper of step.querySelectorAll('.form-control--select')){
+   const face=wrapper.querySelector(':scope > input.form-control__text');
+   const select=wrapper.querySelector(':scope > select.form-control__select');
+   if(!face||face.type!=='text'||!select||wrapper.querySelectorAll(controls).length!==2)continue;
+   pairs.set(face,select);
+   pairs.set(select,face);
+  }
+  return pairs;
+ }
+ function sameOption(el,accepted,face){
   const selected=normalize(el?.value);
-  if(!selected||!accepted.includes(selected))return false;
+  if(!selected)return false;
+  let matches=accepted.includes(selected);
   if(el instanceof HTMLSelectElement){
    const option=el.selectedOptions[0];
    const label=normalize(option?.label);
    if(!label||el.multiple||option.matches(':disabled')||!accepted.includes(label))return false;
+   if(face){
+    const shown=normalize(face.value);
+    if(!accepted.includes(shown)||!face.validity.valid||face.matches('[aria-invalid=true]'))return false;
+    // Some native lists use opaque numeric option IDs. A conflicting ISO
+    // code always fails; an index requires agreeing names, not just codes.
+    if(/^\d+$/.test(selected)&&shown===label&&shown!==accepted[0])matches=true;
+   }
   }
-  return true;
+  return matches;
  }
  function phone(value,country){
   if(!/^\+?[\d ().-]+$/.test(value))return '';
@@ -56,7 +78,7 @@
   zip:'zip',zipcode:'zip',postalcode:'zip',ziporpostalcode:'zip',zippostalcode:'zip',ziporzip4:'zip',
   country:'country',countrycode:'country',countryname:'country'
  };
- function identify(el){
+ function identify(el,face){
   const hints=new Set();
   function hint(raw){
    const label=normalize(raw).replace(/\s*\(OPTIONAL\)\s*$/,'');
@@ -65,31 +87,54 @@
    if(/^STREET ADDRESS,/.test(label))hints.add('line1');
    if(/^(?:APARTMENT|APT|SUITE|UNIT)\b/.test(label))hints.add('line2');
   }
-  const ac=el.autocomplete?.split(/\s+/)||[];
-  if(ac.includes('billing'))return null;
-  hint(ac.at(-1));hint(el.name);hint(el.id);hint(el.placeholder);hint(el.getAttribute('aria-label'));
-  if(el.type==='tel')hints.add('phone');
+  for(const node of [el,face].filter(Boolean)){
+   const ac=normalize(node.getAttribute('autocomplete')).toLowerCase().split(' ');
+   if(ac.includes('billing'))return null;
+   hint(ac.at(-1));hint(node.name);hint(node.id);hint(node.placeholder);hint(node.getAttribute('aria-label'));
+   for(const id of (node.getAttribute('aria-labelledby')||'').split(/\s+/)){
+    if(id)hint(document.getElementById(id)?.textContent);
+   }
+  }
+  if(el.type==='tel'||el.closest('.form-control--type-phone,.ec-form__cell--phone'))hints.add('phone');
+  if(!hints.has('first')&&!hints.has('last')&&el.closest('.form-control--type-name,.ec-form__cell-name'))hints.add('name');
   if(el.matches('[data-magma-v15-apt],[data-magma-cs14-line-two]'))hints.add('line2');
   for(const label of el.labels||[]){
    if(!label.querySelector('select'))hint(label.textContent);
    else for(const child of label.childNodes)if(child.nodeType===Node.TEXT_NODE)hint(child.nodeValue);
   }
-  for(const wrapper of [el.closest('.form-control'),el.closest('.ec-form__cell')]){
-   if(!wrapper||wrapper.querySelectorAll('input:not([type=hidden]),textarea,select').length!==1)continue;
-   for(const label of wrapper.querySelectorAll('.form-control__placeholder,.form-control__label,.ec-form__label,.ec-form__title'))
+  for(const wrapper of [el.closest('.form-control,.form-control--select'),el.closest('.ec-form__cell')]){
+   if(!wrapper||wrapper.querySelectorAll(controls).length!==(face?2:1))continue;
+   for(const label of wrapper.querySelectorAll('.form-control__placeholder,.form-control__placeholder-inner,.form-control__label,.ec-form__label,.ec-form__title,.ec-header-h6'))
     hint(label.textContent);
   }
+  // The street cell can contain both lines. Require an independent hint
+  // for line two, rather than guessing the unit from the element order.
+  if(!hints.size&&el.closest('.ec-form__cell--street'))hints.add('line1');
   return hints.size===1?[...hints][0]:null;
  }
  const unitLabel=/^I CONFIRM (?:THAT MY ADDRESS HAS NO APARTMENT, SUITE, OR UNIT NUMBER|THIS ADDRESS DOES NOT HAVE AN APT\s*\/\s*SUITE\s*\/\s*UNIT NUMBER)\.?\s*\*?$/;
+ const unitHeading=/^APT\s*\/\s*SUITE\s*\/\s*UNIT CONFIRMATION\s*\*?$/;
  function isUnit(el){
-  const group=el.closest('[data-magma-v15-unit],.ec-form__cell');
-  const labels=[...el.labels||[]];
-  if(group&&group.querySelectorAll('input[type=checkbox]').length===1&&
-     (group.hasAttribute('data-magma-v15-unit')||[...group.querySelectorAll('h3,h4,legend,.ec-form__title')].some(
-       node=>/^APT\s*\/\s*SUITE\s*\/\s*UNIT CONFIRMATION$/.test(text(node)))))
-   labels.push(...group.querySelectorAll('[data-magma-v15-unit-label],.form-control__inline-label'));
-  return labels.some(label=>unitLabel.test(text(label)))||unitLabel.test(normalize(el.getAttribute('aria-label')));
+  if(el.parentElement.closest('[hidden],[aria-hidden=true],[inert],.ec-form__cell--autofill-hidden'))return false;
+  const aria=normalize(el.getAttribute('aria-label'));
+  if(aria&&!unitLabel.test(aria)&&!unitHeading.test(aria))return false;
+  const labels=[...el.labels||[]].filter(visible);
+  if(labels.some(label=>text(label)&&!unitLabel.test(text(label))&&!unitHeading.test(text(label))))return false;
+  if(labels.some(label=>unitLabel.test(text(label)))||(visible(el)&&unitLabel.test(aria)))return true;
+  // Some checkout templates place the title one level above the checkbox
+  // and show its description as a sibling span, without a <label for>.
+  for(let node=el.parentElement;node&&!node.matches('.ec-cart-step--current');node=node.parentElement){
+   if(node.querySelectorAll(controls).length!==1||node.querySelector('button,iframe'))break;
+   const marked=node.hasAttribute('data-magma-v15-unit');
+   if(!marked&&![...node.querySelectorAll('h2,h3,h4,h5,h6,legend,div,span,p,label')].some(
+    title=>visible(title)&&unitHeading.test(text(title))))continue;
+   const options=[...node.querySelectorAll('[data-magma-v15-unit-label],.form-control__inline-label,label,span,p,div')];
+   // The group must contain only the matching title and option. A nearby
+   // explanatory sentence must never identify a different checkbox.
+   const content=text(node).replace(/^APT\s*\/\s*SUITE\s*\/\s*UNIT CONFIRMATION\s*\*?\s*/,'');
+   if(unitLabel.test(content)&&options.some(opt=>visible(opt)&&!opt.querySelector(controls)&&unitLabel.test(text(opt))))return true;
+  }
+  return false;
  }
  window.__mhDeliveryFields=(step,person)=>{
   if(!(step instanceof HTMLElement)||step.ownerDocument!==document||!person||
@@ -109,16 +154,19 @@
   const button=actions[0],next=/^CONTINUE(?: TO SHIPPING(?: METHOD)?)?$/;
   if(actions.length!==1||!button.matches('.form-control__button')||disabled(button)||button.type==='reset'||
      !next.test(text(button))||(button.hasAttribute('aria-label')&&!next.test(normalize(button.getAttribute('aria-label')))))return null;
-  const fields=Object.create(null);
+  const fields=Object.create(null),pairs=selectPairs(step);
   let unit=null;
-  for(const el of step.querySelectorAll('input:not([type=hidden]),select,textarea')){
+  for(const el of step.querySelectorAll(controls)){
+   if(pairs.has(el)&&el instanceof HTMLInputElement)continue;
+   const face=pairs.get(el);
    const check=el.type==='checkbox';
-   if(!visible(el)&&!(check&&[...el.labels||[]].some(visible))){
+   const unitField=check&&isUnit(el);
+   if(!visible(el)&&!(check&&([...el.labels||[]].some(visible)||unitField))){
     if(!el.disabled&&el.required&&!el.validity.valid)return null;
     continue;
    }
    if(disabled(el)||el.closest('.ec-cart-step--current')!==step)return null;
-   if(check&&isUnit(el)){
+   if(unitField){
     if(unit||el.indeterminate||el.validity.customError)return null;
     unit=el;
     continue;
@@ -126,8 +174,8 @@
    if(!el.validity.valid||(el.getAttribute('aria-required')==='true'&&!normalize(el.value)))return null;
    if(check){if(!el.checked||el.indeterminate)return null;continue;}
    if(!['text','textarea','tel','select-one','number'].includes(el.type))return null;
-   const key=identify(el);
-   if(!key||fields[key])return null;
+   const key=identify(el,face);
+   if(!key||fields[key]||(face&&key!=='country'&&key!=='state'))return null;
    fields[key]=el;
   }
   const value=key=>normalize(fields[key]?.value);
@@ -143,7 +191,8 @@
   else if(country==='CA')countries.push('CANADA');
   const states=[state];
   if(regionName)states.push(regionName);
-  if(!sameOption(fields.country,countries)||!sameOption(fields.state,states))return null;
+  if(!sameOption(fields.country,countries,pairs.get(fields.country))||
+     !sameOption(fields.state,states,pairs.get(fields.state)))return null;
   return {button,unit};
  };
 })();

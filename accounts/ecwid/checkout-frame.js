@@ -35,8 +35,9 @@
   // Bind a shortcut to this exact cart, profile and receipt address. Only the
   // opaque comparison goes back to the extension, never a store customer ID.
   async function fingerprint(nonce,cart,c,email) {
-    ensure(cart?.cartId && cart.items?.length && email && c!==undefined);
-    const items=cart.items.map(i=>[i.product?.id,i.product?.variation,i.quantity,i.options]);
+    ensure(cart?.cartId && cart.items?.length && c!==undefined);
+    const items=cart.items.map(i=>[i.product?.id,i.product?.variation??null,i.quantity,
+      Object.entries(i.options||{}).sort(([a],[b])=>a.localeCompare(b))]);
     const value=JSON.stringify([nonce,cart.cartId,items,c?.id||null,email]);
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
     return Array.from(new Uint8Array(hash)).join('.');
@@ -47,19 +48,29 @@
     const port=event.ports[0],api=window.Ecwid;
     let matched=false;
     try{
-      ensure(Number(api?.getOwnerId?.())===owner && /^[0-9a-f-]{36}$/.test(event.data.nonce));
+      if(!api?.Cart?.get||!api?.Customer?.get||!api.getOwnerId?.()){
+        port.postMessage('loading');port.close();return;
+      }
+      ensure(Number(api.getOwnerId())===owner && /^[0-9a-f-]{36}$/.test(event.data.nonce));
       const step=document.querySelector('.ec-store__checkout-page .ec-cart-step--address.ec-cart-step--current');
       ensure(step);
       const [c,cart]=await Promise.all([new Promise(ok=>api.Customer.get(ok)),new Promise(ok=>api.Cart.get(ok))]);
+      // Cart.get may omit the email entirely. It was verified on the native
+      // email button. Require the original cart/profile proof and reject any
+      // conflicting receipt, editable contact field, or changed customer.
       const receipts=document.querySelectorAll('.ec-store__checkout-page .ec-cart-step--email.ec-cart-step--done:not(.ec-cart-step--current)');
-      ensure(receipts.length<=1);
-      const block=receipts[0];
-      const addresses=(block?.querySelector('.ec-cart-step__text')||block)?.textContent.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[];
-      ensure(!block||addresses.length===1);
-      const email=normalize(addresses[0]||cart?.email||cart?.customerEmail);
-      ensure(c===null||c?.ownerId===owner&&positive(c.id)&&normalize(c.email)===email);
-      ensure([cart?.email,cart?.customerEmail].every(v=>!v||normalize(v)===email));
-      matched=(await fingerprint(event.data.nonce,cart,c,email))===event.data.cart&&
+      ensure(!document.querySelector('.ec-store__checkout-page .ec-cart-step--email.ec-cart-step--current'));
+      const emails=[cart?.email,cart?.customerEmail,c?.email].map(normalize).filter(Boolean);
+      for(const block of receipts){
+        ensure(!block.querySelector('input:not([type=hidden]):not([disabled]),[aria-invalid=true]'));
+        const addresses=(block.querySelector('.ec-cart-step__text')||block).textContent.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[];
+        ensure(addresses.length||!block.textContent.includes('@'));
+        emails.push(...addresses.map(normalize));
+      }
+      ensure(c===null||c?.ownerId===owner&&positive(c.id)&&normalize(c.email));
+      ensure(new Set(emails).size<=1);
+      if(emails.length)ensure(await fingerprint(event.data.nonce,cart,c,emails[0])===event.data.receipt);
+      matched=(await fingerprint(event.data.nonce,cart,c))===event.data.cart&&
         step.isConnected&&step.matches('.ec-cart-step--address.ec-cart-step--current')&&api===window.Ecwid;
     }catch{}
     port.postMessage(matched);
@@ -145,7 +156,7 @@
       const bytes = new TextEncoder().encode(id + '\n' + email);
       const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       if(!expected.every((x,i) => x === proof[i]))throw Error('identity');
-      if(orderEmail&&allowGuest)binding={nonce:id,cart:await fingerprint(id,cart,c,email)};
+      if(orderEmail&&allowGuest)binding={nonce:id,cart:await fingerprint(id,cart,c),receipt:await fingerprint(id,cart,c,email)};
       check();
       return email;
     }

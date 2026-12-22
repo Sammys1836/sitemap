@@ -64,9 +64,9 @@ export function makeCheckout(frame) {
               port.close();
             }
             if (success) {
-              if (shipping && fillBlank && confirmedGuest && binding?.nonce===id && typeof binding.cart==='string') {
+              if (shipping && fillBlank && confirmedGuest && binding?.nonce===id && typeof binding.cart==='string' && typeof binding.receipt==='string') {
                 const {recipient,line1,line2,city,state,zip,country,phone}=shipping;
-                resolve({nonce:id,cart:binding.cart,person:{name:recipient,street:[line1,line2].filter(Boolean).join('\n'),
+                resolve({nonce:id,cart:binding.cart,receipt:binding.receipt,person:{name:recipient,street:[line1,line2].filter(Boolean).join('\n'),
                   city,stateOrProvinceCode:state,postalCode:zip,countryCode:country,phone}});
               } else resolve();
             }

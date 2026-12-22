@@ -1,5 +1,12 @@
 export const star='<span class="req" aria-hidden="true"> *</span>';
-export const unitCheck=filled=>'<label class="wide check noUnit" '+(filled?'hidden':'')+'><input type="checkbox" data-unit '+(filled?'disabled':'required')+'><span>I confirm this address does not have an Apt/Suite/Unit number.'+star+'</span></label>';
+export const hasUnitConfirmation=a=>!!a&&!a.line2?.trim()&&typeof a.no_unit_confirmed_at==='string'&&Number.isFinite(Date.parse(a.no_unit_confirmed_at));
+const locationFields=['line1','line2','city','state','zip','country'];
+const folded=value=>value.trim().toLowerCase();
+export const sameLocation=(a,b)=>!!a&&!!b&&locationFields.every(key=>folded(a[key]||'')===folded(b[key]||''));
+export function unitCheck(filled,confirmed=false){
+ const hidden=filled||confirmed;
+ return '<label class="wide check noUnit" '+(hidden?'hidden':'')+'><input type="checkbox" data-unit '+(confirmed?'data-saved-unit ':'')+(hidden?'disabled':'required')+'><span>I confirm this address does not have an Apt/Suite/Unit number.'+star+'</span></label>';
+}
 function tidy(el){
  const k=el.name;
  if(!k||!el.closest('form[data-form="address"],form[data-key="address"]'))return;
@@ -17,13 +24,17 @@ export function bindForms(scope){
  function sync(form,reset=false){
   const check=form.querySelector('[data-unit]');if(!check)return;
   const filled=!!form.elements.line2.value.trim();
-  if(filled||reset)check.checked=false;
-  check.disabled=filled;check.required=!filled;check.closest('label').hidden=filled;
+  const saved=check.hasAttribute('data-saved-unit')&&locationFields.every(name=>{
+   const input=form.elements[name];return input&&folded(input.value)===folded(input.defaultValue);
+  });
+  const hide=filled||saved;
+  if(hide||reset)check.checked=false;
+  check.disabled=hide;check.required=!hide;check.closest('label').hidden=hide;
  }
  scope.addEventListener('input',e=>{
   const el=e.target;if(!el.form)return;
   el.setCustomValidity('');
-  if(['line1','line2','city','zip','state','country'].includes(el.name))sync(el.form,true);
+  if(locationFields.includes(el.name))sync(el.form,true);
  });
  scope.addEventListener('focusout',e=>{if(e.target.matches('input'))tidy(e.target)});
  scope.addEventListener('submit',e=>{

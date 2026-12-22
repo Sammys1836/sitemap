@@ -21,7 +21,7 @@ bridge="""(()=>{
  addEventListener('message',e=>{
   if(!e.data?.fixture)return;
   if(e.data.fixture.kind===window.logoutAt)delete db['mh-preview-v1'];
-  listeners[1](e.data.fixture,{id:'test',origin:e.origin,url:document.querySelector('iframe').src,tab:{id:7},frameId:1},
+  listeners[1](e.data.fixture,{id:'test',origin:e.origin,url:document.querySelector('iframe').src,tab:{id:7},frameId:window.storeFrame||1},
     v=>e.ports[0].postMessage(v));
  });
  const attach=Element.prototype.attachShadow;
@@ -81,7 +81,14 @@ with sync_playwright() as pw:
  p.on("pageerror",lambda e:print("Page error",e))
  store.addresses[0]['phone']='2125550100'
  session={**t.session(),'user':t.USER,'expires_at':int(time.time())+3600}
- for width,line,negative in [(390,'',''),(1280,'Unit 2',''),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','manual'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone')]:
+ for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(1280,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','manual'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone')]:
+  # The second visit retains the exact record confirmed on the first visit.
+  saved=negative in ('repeat','paired','replace','redraw','unit-reset','persistent-reset','missing-email','pair-conflict','stale')
+  if negative=='repeat':assert store.addresses[0]['no_unit_confirmed_at']
+  elif not saved:store.addresses[0]['no_unit_confirmed_at']=None
+  else:store.addresses[0]['no_unit_confirmed_at']='2026-12-21T10:00:00Z'
+  writes=lambda:len([r for r in store.calls('/rest/v1/addresses') if r[0]=='PATCH'])
+  before=writes()
   store.addresses[0]['line2']=line
   store.addresses[0]['phone']='' if negative=='no-phone' else '2125550100'
   device='mobile' if width<=844 else 'desktop'
@@ -106,8 +113,46 @@ with sync_playwright() as pw:
    if negative=='manual':
     card.locator('.edit').click()
     card.locator('select').select_option('manual')
-   elif not line:card.locator('input').check()
+   elif not line and not saved:card.locator('input').check()
    else:expect(card.locator('input')).to_be_hidden()
+  if negative=='stale':
+   store.addresses[0].update(address_revision=1,no_unit_confirmed_at=None)
+   cf.locator('.go').click()
+   expect(cf.locator('[role=status]')).to_contain_text('address changed')
+   assert cf.evaluate('out')==[] and writes()==before
+   p.unroute(url);p.unroute(frame)
+   store.addresses[0].update(address_revision=0,no_unit_confirmed_at='2026-12-01T16:09:00Z')
+   print('PASS concurrent move blocks stale cart')
+   continue
+  if negative=='replace':
+   cf.evaluate("window.afterDelivery=()=>document.body.replaceChildren();true")
+  if negative=='redraw':
+   cf.evaluate("window.afterDelivery=()=>setTimeout(renderDelivery,130);true")
+  if negative in ('unit-reset','persistent-reset'):
+   cf.evaluate("""always=>{window.afterDelivery=()=>{
+    const box=document.querySelector('#none');
+    let reset=false;
+    box.onchange=()=>{
+     if(!box.checked){out.push('reset');return}
+     out.push('confirmed');
+     if(!reset||always){reset=true;setTimeout(()=>{if(box.checked)box.click()},35)}
+    };
+   }}""",negative=='persistent-reset')
+  if negative=='missing-email':
+   cf.evaluate("window.afterDelivery=()=>{delete cart.email;document.querySelector('.ec-cart-step--email').remove()};true")
+  if negative in ('paired','pair-conflict'):
+   cf.evaluate("""conflict=>{window.afterDelivery=()=>{
+    document.querySelectorAll('select').forEach((el,i)=>{
+     const node=el.closest('label')||el;
+     const face=i?(conflict?'Florida':'New York'):'United States';
+     node.outerHTML='<div class="ec-form__cell"><div class="form-control form-control--select"><div class="form-control__label">'+(i?'State':'Country')+'</div><input class="form-control__text" readonly value="'+face+'"><select class="form-control__select"><option value="'+(i?'25':'229')+'">'+(i?'New York':'United States')+'</option></select></div></div>';
+    });
+    const unit=document.querySelector('#none'),group=unit.closest('section');
+    group.removeAttribute('data-magma-v15-unit');
+    group.innerHTML='<div class="ec-header-h6">Apt / Suite / Unit Confirmation</div><div class="ec-form__cell"><div class="form-control form-control--checkbox"><span class="form-control__inline-label">I confirm this address does not have an Apt/Suite/Unit number.</span></div></div>';
+    group.querySelector('.form-control').prepend(unit);
+    delete cart.email;
+   }}""",negative=='pair-conflict')
   if negative=='terms':
    cf.evaluate('''document.querySelector('.ec-cart__email').insertAdjacentHTML('afterend','<label><input type="checkbox" id="terms" required>Required</label>')''')
    cf.locator('.go').click()
@@ -125,6 +170,24 @@ with sync_playwright() as pw:
   if negative!='terms':
    cf.locator('.go').click()
    cf.wait_for_function("out.includes('delivery')")
+  if negative=='replace':
+   # Wix creates a new element, URL and frame ID. The extension worker persists.
+   same=cf.evaluate('cart')
+   new_url=frame.replace('/store/cart','/store/checkout')
+   p.route(new_url,lambda r:r.fulfill(content_type='text/html',body=cart))
+   p.evaluate("""next=>{window.storeFrame=2;history.pushState(null,'','/online-store/checkout/delivery');
+     const fresh=document.createElement('iframe');fresh.src=next;
+     document.querySelector('iframe').replaceWith(fresh)}""",new_url)
+   p.frame_locator('iframe').locator('.ec-cart').wait_for()
+   cf=p.frames[1]
+   cf.evaluate("a=>{window.cart=a;out=['email','address','delivery'];renderDelivery()}", same)
+   cf.add_script_tag(content=setup)
+   for source in ['delivery-fields','delivery-review','checkout-intent']:
+    cf.add_script_tag(content=js(source))
+   cf.wait_for_timeout(140)
+   for source in ['checkout-frame','fusion-cart','fusion-checkout']:
+    cf.add_script_tag(content=js(source))
+   p.unroute(new_url)
   if negative=='interrupt':
    cf.wait_for_selector('[data-mh-reviewing]',state='attached')
    cf.locator('.ec-cart-step--address > div:first-child').click(position=dict(x=12,y=18))
@@ -132,18 +195,24 @@ with sync_playwright() as pw:
    expect(cf.locator('#apt')).to_have_attribute('aria-invalid','true')
    expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
   if negative=='edit':cf.locator('#apt').fill('Unit 9')
-  if not negative:
-   cf.wait_for_timeout(1000)
-   assert cf.evaluate('out')==['email','address','delivery']+([] if line else ['confirmed'])+['shipping'],cf.evaluate('out')
+  if not negative or negative in ('paired','repeat','replace','redraw','unit-reset','missing-email'):
+   cf.wait_for_function("out.includes('shipping')",timeout=4800)
+   if saved or line:assert writes()==before
+   else:assert writes()==before+1 and store.addresses[0]['no_unit_confirmed_at']
+   confirmations=[] if line else (['confirmed','reset','confirmed'] if negative=='unit-reset' else ['confirmed'])
+   assert cf.evaluate('out')==['email','address','delivery']+confirmations+['shipping'],cf.evaluate('out')
    expect(cf.locator('input[name=method]')).not_to_be_checked()
    expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
    cf.locator('.ec-cart-step__change button').click()
    cf.wait_for_timeout(700)
    assert cf.evaluate("out.filter(x=>x==='shipping').length") == 1
   else:
-   cf.wait_for_timeout(800)
+   cf.wait_for_timeout(1650 if negative=='persistent-reset' else 800)
    assert not cf.evaluate("out.some(x=>['shipping','promo','payment'].includes(x))"),cf.evaluate('out')
-   if negative not in ['validation','late-logout']:assert 'confirmed' not in cf.evaluate('out')
+   if negative=='persistent-reset':
+    assert cf.evaluate('out')==['email','address','delivery','confirmed','reset','confirmed','reset']
+    expect(cf.locator('#none')).not_to_be_checked()
+   elif negative not in ['validation','late-logout']:assert 'confirmed' not in cf.evaluate('out')
   expect(cf.locator('#apt')).to_be_visible()
   expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
   assert not p.evaluate("localStorage.length||sessionStorage.length")
