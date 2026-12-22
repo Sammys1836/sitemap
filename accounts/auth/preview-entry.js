@@ -40,17 +40,10 @@ style.textContent+=`
 const phoneLink=document.createElement('a');
 phoneLink.setAttribute('aria-label','My Account');phoneLink.href=dest;phoneLink.className='mh-phone-account';
 style.textContent+=`
-#SITE_HEADER[data-mh-phone] .mh-phone-account{position:absolute;top:50%;transform:translateY(-50%);right:50px;width:44px;height:44px;display:grid;place-items:center;z-index:7;pointer-events:auto;text-decoration:none;color:white}
+#SITE_HEADER[data-mh-phone] .mh-phone-account{position:absolute;top:50%;transform:translateY(-50%);left:3px;width:44px;height:44px;display:grid;place-items:center;z-index:7;pointer-events:auto;text-decoration:none;color:white}
 #SITE_HEADER[data-mh-phone] .mh-phone-account em{display:none!important}
-#SITE_HEADER[data-mh-phone] .mh-phone-account .mh-preview-avatar{width:31px;height:31px;font-size:13px}
-html[data-mh-landscape] #SITE_HEADER[data-mh-phone] .mh-phone-account{right:calc(57px + var(--mh-inset,0px))}
-/* The wordmark stays on Wix's centerline. Reserve equal space on both sides. */
-#SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] img{
- transform:scale(var(--mh-account-scale,.54));transform-origin:center
-}
-#SITE_HEADER[data-mh-phone]:has(>.mh-phone-account) [data-mh-word] a.mh-home{
- clip-path:inset(0 var(--mh-account-trim,23%))
-}
+#SITE_HEADER[data-mh-phone] .mh-phone-account .mh-preview-avatar{width:34px;height:34px;font-size:13px}
+html[data-mh-landscape] #SITE_HEADER[data-mh-phone] .mh-phone-account{left:calc(10px + var(--mh-inset,0px))}
 `;
 style.textContent+=`
 ${shortcut}[data-mh-preview-user]>svg,#QUICK_ACTION_BAR a[data-mh-preview-user] [data-quick-action=icon]{display:none!important}
@@ -91,35 +84,10 @@ const bindMenu=accountMenu(async key=>{
  }
  location.assign(dest+(key==='home'?'':'?mhTab='+key));
 });
-let phoneHeader,wordmark;
-function fitWordmark(){
- if(!phoneHeader||!wordmark?.offsetWidth)return;
- const width=phoneHeader.clientWidth;
- const right=parseFloat(getComputedStyle(phoneLink).right)||50;
- const available=width-2*(right+phoneLink.offsetWidth+4);
- const scale=Math.min(1,Math.max(0,available/wordmark.offsetWidth));
- wordmark.style.setProperty('--mh-account-scale',String(scale));
- wordmark.style.setProperty('--mh-account-trim',(1-scale)*50+'%');
-}
-const sizes=new ResizeObserver(fitWordmark);
-function observeHeader(header){
- const word=header?.querySelector('[data-mh-word]')||null;
- if(header===phoneHeader&&word===wordmark)return;
- sizes.disconnect();
- wordmark?.style.removeProperty('--mh-account-scale');
- wordmark?.style.removeProperty('--mh-account-trim');
- phoneHeader=header;wordmark=word;
- if(header){
-  sizes.observe(header);if(word)sizes.observe(word);
-  fitWordmark();
- }
-}
-addEventListener('resize',fitWordmark);
 function syncGreeting(){
  const header=greeting&&document.querySelector('#SITE_HEADER[data-mh-phone]');
  if(header){if(phoneLink.parentElement!==header)header.append(phoneLink);}
  else if(phoneLink.isConnected)phoneLink.remove();
- observeHeader(header);
  const a=greeting&&(header?phoneLink:document.querySelector(shortcut)||document.querySelector(mobile));
  bindMenu(a||null);
  if(hello.parentElement&&hello.parentElement!==a){
