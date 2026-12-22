@@ -47,11 +47,12 @@ export function dashboard({addresses,saved,products,recent,preview}){
  '<section class="panel">'+title('Shipping Address',btn('addresses','Manage','text','arrow'))+
  (primary?addressText(primary,primary.is_default):btn('addaddr','Add Address','outline','add')+(preview?btn('tryShipping','Preview Shipping Step','text signin-link'):''))+'</section></div>';
 }
-export function wishlist(saved,products){
- return '<section class="panel">'+title('My Wishlist',btn('nativeWishlist','Store Favorites','text','arrow'))+picks(saved,products,true)+'<div class="bottom">'+btn('orders','View My Orders','outline','orders')+'</div></section>';
+export function wishlist(saved,products,preview){
+ return '<section class="panel">'+title('My Wishlist',preview?'':btn('nativeWishlist','Store Favorites','text','arrow'))+picks(saved,products,true)+'<div class="bottom">'+btn('orders','View My Orders','outline','orders')+'</div></section>';
 }
 export function historyPanel(page,saved,offset,preview){
+ const actions=(offset?btn('first','Newest'):'')+(page?.nextOffset?btn('next','Older Orders'):'')+
+  (preview?'':btn('nativeOrders','Order History & Buy Again','outline','arrow'));
  return '<section class="panel">'+title('My Orders',btn('refreshOrders','Refresh','text','reset'))+(preview&&page?.orders?.length?'<p>Choose Buy Again to review current options and pricing before adding an item.</p>':'')+orderList(page,true,saved,preview)+
- '<div class="buttons bottom">'+(offset?btn('first','Newest'):'')+(page?.nextOffset?btn('next','Older Orders'):'')+
- btn('nativeOrders','Order History & Buy Again','outline','arrow')+'</div></section>';
+ (actions?'<div class="buttons bottom">'+actions+'</div>':'')+'</section>';
 }

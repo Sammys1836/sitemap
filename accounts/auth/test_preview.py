@@ -125,13 +125,10 @@ with sync_playwright() as pw:
   expect(p.locator('iframe')).to_be_visible()
   assert p.frames[1].evaluate("actions.at(-1)")==['product',123]
   p.get_by_role('button',name='Back To My Account',exact=True).click()
-  t.action(p,"nativeOrders")
-  expect(p.locator("iframe")).to_be_visible()
-  p.get_by_role('button',name='Back To My Account',exact=True).click()
+  expect(p.locator('[data-act=nativeOrders],[data-act=nativeWishlist]')).to_have_count(0)
   t.action(p,"wishlist")
-  t.action(p,"nativeWishlist")
-  p.frames[1].wait_for_function("actions.includes('account/favorites')")
-  p.get_by_role('button',name='Back To My Account',exact=True).click()
+  expect(p.locator('[data-act=nativeOrders],[data-act=nativeWishlist]')).to_have_count(0)
+  expect(p.get_by_role('button',name='Open Ecwid')).to_have_count(0)
   f.addresses=[dict(id='a',label='Office',recipient='Test Shopper',line1='10 Main St',line2='Suite 2',city='Boston',state='MA',zip='02108',country='US',phone='5550123',is_default=False)]
   f.addresses.append(dict(f.addresses[0],id='b',label='Home',line1='42 Park Ave',line2='',is_default=True))
   p.evaluate('''() => {const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){return attach.call(this,{mode:'open'})};history.pushState(null,'','/online-store/cart')}''')
@@ -260,8 +257,22 @@ with sync_playwright() as pw:
  cart_tab=f.context.new_page()
  cart_url=t.ORIGIN+'/online-store/cart'
  cart_tab.route(cart_url,lambda r:r.fulfill(content_type='text/html',body=t.HTML))
+ # Both header and cart independently verify the user on a fresh navigation.
+ # Neither should get stuck showing a guest prompt after a transient outage.
+ interruptions=[]
+ def offline(route):
+  if route.request.method!='GET':return route.fallback()
+  interruptions.append(1)
+  if len(interruptions)<=2:
+   return route.fulfill(status=503,json={'message':'temporary failure'},headers=t.CORS)
+  return route.fallback()
+ cart_tab.route('**/auth/v1/user',offline)
  cart_tab.goto(cart_url)
  expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
+ expect(cart_tab.locator('.mh-preview-hello')).to_have_text('Hi, Test')
+ assert len(interruptions)>=4
+ cart_tab.unroute('**/auth/v1/user',offline)
+ print('PASS transient account lookup on a fresh cart visit')
  cart_tab.reload()
  expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
  # Exercise the same-tab extension request, private handoff and actual Fusion button.
@@ -353,15 +364,44 @@ with sync_playwright() as pw:
  expect(cart_tab.locator('#mh-cart-preview')).to_have_count(0)
  expect(cart_tab.locator('iframe')).to_be_visible()
  assert not records
+ # The parent is on Cart even if a stale Wix store frame shows Account.
+ # Recover without transmitting identity or looping when routing fails.
+ cf=cart_tab.frames[1]
+ cf.evaluate("""()=>{window.user=null;window.actions=[];
+ document.body.innerHTML='<div class="ec-store__account-page"><input type="password"></div>';
+ Ecwid.openPage=page=>{actions.push(page);throw Error('store unavailable')}}""")
+ cf.add_script_tag(content=Path('preview/fusion-cart.js').read_text())
+ expect(cf.get_by_role('link',name='Reload Cart')).to_have_attribute('href',cart_url)
+ expect(cf.locator('input[type=password]')).to_be_hidden()
+ cart_tab.wait_for_timeout(600)
+ assert cf.evaluate('actions')==['cart']
+ cart_tab.evaluate("history.pushState(null,'','/online-store/')")
+ expect(cf.locator('[data-mh-cart-recovery]')).to_have_count(0)
+ expect(cf.locator('input[type=password]')).to_be_visible()
+ print('PASS guest cart recovery, no navigation loop or changes beyond the cart')
  p.goto(t.ORIGIN+'/')
  p.evaluate('document.querySelector("#SITE_HEADER").setAttribute("data-mh-phone","")')
  guest=p.locator('.mh-phone-account')
  expect(guest.locator('.mh-guest-icon')).to_be_visible()
  guest.click()
  expect(p.locator('[name=username]')).to_be_visible()
+ p.evaluate("""()=>{document.querySelector('#SITE_HEADER').setAttribute('data-mh-phone','');
+  const nav=document.createElement('nav');nav.id='QUICK_ACTION_BAR';nav.textContent='Bottom shortcuts';document.body.append(nav)}""")
+ expect(p.locator('#QUICK_ACTION_BAR')).to_be_hidden()
+ expect(p.get_by_role('button',name='Open Ecwid')).to_have_count(0)
  expect(p.locator('[data-act=register]')).to_be_visible()
  t.action(p,'register')
  expect(p.locator('form[data-key=register]')).to_be_visible()
+ expect(p.locator('#QUICK_ACTION_BAR')).to_be_hidden()
+ p.evaluate("history.pushState(null,'','/online-store/cart')")
+ expect(p.locator('#mh-private-preview')).to_have_count(0)
+ expect(p.locator('#QUICK_ACTION_BAR')).to_be_hidden()
+ p.evaluate("history.pushState(null,'','/online-store/checkout/shipping')")
+ p.wait_for_timeout(475)
+ expect(p.locator('#QUICK_ACTION_BAR')).to_be_hidden()
+ p.evaluate("history.pushState(null,'','/online-store/')")
+ expect(p.locator('#QUICK_ACTION_BAR')).to_be_visible()
+ p.goto(t.ORIGIN+'/online-store/account')
  p.reload()
  expect(p.locator('[name=username]')).to_be_visible()
  expect(p.locator('.mh-preview-hello')).to_have_count(0)

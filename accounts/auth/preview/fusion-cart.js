@@ -42,6 +42,8 @@
  [data-mh-review] [data-mh-box=coupon]{padding-top:12px}
  [data-mh-review] .ec-cart-item__count select{cursor:pointer;color-scheme:dark}
  [data-mh-review] .ec-cart-item__control-inner{cursor:pointer}
+ [data-mh-review] [data-mh-box=contact] label:has(>input[type=checkbox]:first-child):not(.form-control,.form-control__inline-label){display:flex;align-items:flex-start;gap:9px;line-height:1.5;min-height:36px;cursor:pointer}
+ [data-mh-review] [data-mh-box=contact] label:has(>input[type=checkbox]:first-child):not(.form-control,.form-control__inline-label)>input[type=checkbox]{margin:2px 0 0;flex:none;accent-color:#f02555}
  [data-mh-review] .ec-cart-coupon__wrap{min-width:0}
  [data-mh-review] .ec-cart-coupon__input{min-width:0;flex:1}
  [data-mh-review] .ec-cart-coupon__button--apply button{min-height:44px}
@@ -168,27 +170,41 @@
   }
  }
  let attempted=false,login,routeTimer,deadline;
+ const recovery=document.createElement('div');
+ recovery.dataset.mhCartRecovery='';
+ recovery.setAttribute('role','status');
+ function cartUnavailable(){
+  if(!login?.isConnected||!cartRoute||page()||document.querySelector('.ec-store__checkout-page'))return;
+  recovery.innerHTML='Your cart couldn’t load. <a target="_top" href="https://www.magmahookah.com/online-store/cart">Reload Cart</a> · <a target="_top" href="https://www.magmahookah.com/online-store/account">My Account</a>';
+ }
  function recoverCart(){
-  const view=cartRoute&&verified&&window.Ecwid?.openPage&&Number(window.Ecwid?.getOwnerId?.())===owner&&!page()&&!document.querySelector('.ec-store__checkout-page')&&
+  const view=cartRoute&&window.Ecwid?.openPage&&Number(window.Ecwid?.getOwnerId?.())===owner&&!page()&&!document.querySelector('.ec-store__checkout-page')&&
    document.querySelector('.ec-store__account-page,.ec-store__account-settings-page,[data-magma-account62],.ecwid-productBrowser-AccountSettingsPage');
   const stale=view&&view.querySelector('input[type=password],.ec-sign-in,.ec-account__sign-in,[data-magma-account62-panel]')?view:null;
   if(stale===login)return;
   clearTimeout(routeTimer);clearTimeout(deadline);
   login?.removeAttribute('data-mh-returning');
   login=stale;
-  if(!login||attempted)return;
+  recovery.remove();
+  if(!login)return;
   login.setAttribute('data-mh-returning','');
+  login.before(recovery);
+  if(attempted)return cartUnavailable();
+  recovery.textContent='Opening Shopping Cart…';
   // Wix may briefly retain the account frame while routing. Only recover a
-  // persistent mismatch on the verified parent cart URL, once per visit.
+  // persistent mismatch on the parent cart URL, once per visit. Opening
+  // the cart itself requires no account data and works for guests too.
   routeTimer=setTimeout(()=>{
-   if(!login?.isConnected||!cartRoute||!verified||page()||document.querySelector('.ec-store__checkout-page')||
-      Number(window.Ecwid?.getOwnerId?.())!==owner||!window.Ecwid?.openPage){login?.removeAttribute('data-mh-returning');return;}
+   if(!login?.isConnected||!cartRoute||page()||document.querySelector('.ec-store__checkout-page')||
+      Number(window.Ecwid?.getOwnerId?.())!==owner||!window.Ecwid?.openPage)return recoverCart();
    attempted=true;
-   deadline=setTimeout(()=>login?.removeAttribute('data-mh-returning'),3500);
-   window.Ecwid.openPage('cart');
+   deadline=setTimeout(cartUnavailable,3500);
+   try{window.Ecwid.openPage('cart');}catch{clearTimeout(deadline);cartUnavailable();}
   },350);
  }
- layout.textContent+='[data-mh-returning]{visibility:hidden!important}';
+ layout.textContent+=`[data-mh-returning]{display:none!important}
+ [data-mh-cart-recovery]{padding:16px;background:#20171c;border:1px solid #46323b;border-radius:14px;color:#faf8fa;font:500 14px/1.5 Sora,Arial,sans-serif}
+ [data-mh-cart-recovery] a{display:inline-flex;align-items:center;min-height:44px;color:#ff8ba7}`;
  let timeout;
  function expire(){pending=false;updateContact();}
  timeout=setTimeout(expire,6000);
@@ -275,14 +291,16 @@
   const items=node.querySelector('.ec-cart__products')||node.querySelector('.ec-cart-item')?.parentElement;
   const total=node.querySelector('.ec-cart__summary,.ec-cart-summary,.ec-cart__total,.ec-cart__total-row,[data-magma-cart-total-row]');
   const summary=total?.closest('table')||total;
-  const form=node.querySelector('.ec-cart-step--current .ec-cart-coupon')||node.querySelector('.ec-cart-coupon');
+  // Ecwid can leave both responsive forms in the cart during a redraw.
+  const forms=[...node.querySelectorAll('.ec-cart-coupon')].filter(el=>!el.closest('[hidden],[aria-hidden=true]'));
+  const form=forms.find(el=>el.closest(narrow.matches?'.ec-cart-step--current':'.ec-cart__sidebar'))||forms[0];
   const coupon=form?.closest('.ec-cart__credits-and-coupons')||form||node.querySelector('.ec-cart__credits-and-coupons');
   if(n&&(!items||!summary||items===node))return restore();
   if(!n&&node.querySelector('.ec-cart-item'))return restore();
   const mobile=narrow.matches;
   const step=node.querySelector('.ec-cart-step--email.ec-cart-step--current');
   const contact=step?.querySelector('.ec-cart__email');
-  const extra=step?[...step.querySelectorAll('.ec-cart__agreement,.ec-cart__message,.ec-cart__error,.ec-cart-step__error,.ec-cart__custom-fields,[role=alert],input[required]:not([type=hidden]),input[type=checkbox]')].map(el=>el.closest('.ec-cart__agreement,.ec-cart__custom-fields,label,.form-control')||el).filter(el=>!el.closest('.ec-cart__button--checkout')):[];
+  const extra=step?[...step.querySelectorAll('.ec-cart__agreement,.ec-cart__message,.ec-cart__error,.ec-cart-step__error,.ec-cart__custom-fields,[role=alert],input[required]:not([type=hidden]),input[type=checkbox],textarea[required],select[required]')].map(el=>el.closest('.ec-cart__agreement,.ec-cart__custom-fields,label,.form-control')||el).filter(el=>!el.closest('.ec-cart__button--checkout,.ec-cart__credits-and-coupons,.ec-cart-coupon')):[];
   const keep=n?[items,summary,coupon,contact,...extra].filter((el,i,a)=>el&&el!==node&&a.indexOf(el)===i&&!a.some(other=>other&&other!==el&&other!==node&&other.contains(el))):[];
   if(n&&!keep.includes(items))return restore();
   const paths=new Set([node]);
@@ -308,36 +326,43 @@
   set(node,'display','grid');set(node,'width','100%');
   set(node,'grid-template-columns',mobile?'minmax(0,1fr)':'minmax(0,1.55fr) minmax(305px,1fr)');
   set(node,'gap','0 20px');set(node,'align-items','start');
-  const actionRow=(mobile?4:0)+keep.length+1;
-  const end=mobile||!n?3:actionRow;
+  const actionRow=(mobile?4:0)+keep.length+2;
+  const end=mobile||!n?3:actionRow+1;
   set(node,'box-sizing','border-box');set(node,'margin','0 auto');set(node,'padding','0');
   set(node,'height','auto');set(node,'min-height','0');set(node,'max-width','1120px');
-  set(node,'background','transparent');set(node,'grid-template-rows','none');
+  set(node,'background','transparent');set(node,'grid-template-rows',mobile||!n?'none':'repeat('+actionRow+', auto) minmax(0,1fr)');
   set(node,'grid-auto-rows','auto');set(node,'align-content','start');
   set(node,'--pad',mobile?'14px':'20px');
   place(block('panel'),1,'1 / '+(end+1));
   host=block('heading','<header><h1>Shopping Cart</h1><small aria-live="polite">'+n+(n===1?' Item':' Items')+'</small></header>');
   host.id='mh-fusion-cart';place(host,1,'1');
-  place(block('shop',(n?'':'<p>Your cart is empty.</p>')+'<a href="https://www.magmahookah.com/online-store" target="_top">← Continue Shopping</a>'),1,String(end));
+  const shop=block('shop',(n?'':'<p>Your cart is empty.</p>')+'<a href="https://www.magmahookah.com/online-store" target="_top">← Continue Shopping</a>');
+  place(shop,1,mobile||!n?String(end):'2 / '+(end+1));
+  if(!mobile&&n)set(shop,'align-self','end');
   if(!n){set(node,'grid-template-columns','minmax(0,1fr)');return;}
   const offset=mobile?4:0;
   if(mobile){const spacer=block('gap');set(spacer,'height','12px');place(spacer,1,'4');}
 
+  // A tall product list can span the flexible row below the summary. That way
+  // the browser never distributes its extra height between the checkout controls.
   place(block('panel'),2,(offset+1)+' / '+(actionRow+1));
-  guestSummary=block('heading',`<h2>Order Summary</h2>
-   <style>[hidden]{display:none!important}.guest{margin-top:10px;font-size:13px;color:#d9d0d7;border-top:1px solid #ffffff15}
+  place(block('heading','<h2>Order Summary</h2>'),2,String(offset+1));
+  guestSummary=block('guest',`
+   <style>[hidden]{display:none!important}.guest{margin:0 var(--pad) 10px;font-size:13px;color:#d9d0d7;border-top:1px solid #ffffff15}
    .guest div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.saved{overflow-wrap:anywhere;min-width:0;flex:1}.guest a,.guest button{font-weight:600}</style>
    <section class="guest" hidden><div>Guest Checkout<a href="https://www.magmahookah.com/online-store/account" target="_top">Sign In</a></div>
    <div class="remembered" hidden><span class="saved"></span><button type="button" class="edit">Edit Email</button></div></section>`);
-  place(guestSummary,2,String(offset+1));updateContact();
+  place(guestSummary,2,String(offset+2));updateContact();
   for(const el of keep){
    const products=el===items;
    el.dataset.mhBox=products?'items':el===coupon?'coupon':el===summary?'totals':'contact';
-   place(el,products?1:2,products?'2 / '+end:String(offset+1+keep.indexOf(el)));
+   place(el,products?1:2,products?'2 / '+(mobile?end:end+1):String(offset+2+keep.indexOf(el)));
    if(el===items)set(el,'border-radius','14px');
    if(el===summary)set(el,'border-radius','12px');
    set(el,'min-width','0');set(el,'width','calc(100% - 2 * var(--pad))');
    set(el,'margin',products||el===summary?'0 var(--pad)':'14px var(--pad) 0');
+   // The desktop link occupies a 44px tap target plus 16px of vertical padding.
+   if(products&&!mobile)set(el,'margin-bottom','60px');
    set(el,'position','relative');set(el,'inset','auto');
    set(el,'height','auto');set(el,'min-height','0');set(el,'max-width','calc(100% - 2 * var(--pad))');
    if(!products&&el!==summary)set(el,'padding-block','0');

@@ -205,11 +205,15 @@ def exercise_login(browser, width, google=False):
     expect(p.locator(".ident")).to_contain_text("Saved Name")
     assert mock.profile["instagram"] == "test_edited"
     fits(p)
+    if p.locator("form[data-key=email] .fold").is_visible():
+        p.locator("form[data-key=email] .fold").click()
     fill(p, email="updated@example.invalid")
     submit(p, "email")
     expect(p.locator("[role=status]")).to_contain_text("Check both email accounts")
     assert any(m == "PUT" and data.get("email") == "updated@example.invalid"
                for m, _, data, _ in mock.calls("/auth/v1/user"))
+    if p.locator("form[data-key=password] .fold").is_visible():
+        p.locator("form[data-key=password] .fold").click()
     fill(p, password=PASSWORD, next=PASSWORD + "x", repeat=PASSWORD + "x")
     submit(p, "password")
     expect(p.locator("[role=status]")).to_contain_text("Password updated")

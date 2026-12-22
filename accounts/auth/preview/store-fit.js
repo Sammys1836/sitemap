@@ -3,7 +3,11 @@
  const site='https://www.magmahookah.com',store='https://wix.ecwid.com';
  const id='TPASection_mhdutxbi',type='mh:checkout-fit';
  function valid(url){
-  const u=new URL(url),q=u.searchParams;
+  // Wix can create the frame before setting its URL.
+  if(!url)return false;
+  let u;
+  try{u=new URL(url);}catch{return false;}
+  const q=u.searchParams;
   return u.origin===store&&/^\/wix\/app\/(store|mobile)(\/|$)/.test(u.pathname)&&
    q.get('compId')===id&&q.get('viewMode')==='site'&&['desktop','mobile'].includes(q.get('deviceType'));
  }
@@ -35,12 +39,17 @@
    box.setAttribute('data-mh-fit','');f.setAttribute('data-mh-fit','');
    f.style.setProperty('--mh-frame-h',h+'px','important');
   });
-  let last;
-  function connect(){
+  let last,lastUrl;
+  function connect(loaded){
    const f=document.querySelector('#'+id+' > iframe');
-   if(previous&&previous!==f)reset();
-   if(last!==f){last=f;if(f&&valid(f.src))f.contentWindow?.postMessage({type},store);}
+   const url=f?.src;
+   if(last===f&&lastUrl===url&&loaded!==f)return;
+   last=f;lastUrl=url;
+   const allowed=valid(url);
+   if(previous&&(previous!==f||!allowed))reset();
+   if(allowed)f.contentWindow?.postMessage({type},store);
   }
+  document.addEventListener('load',e=>{if(e.target.matches?.('#'+id+' > iframe'))connect(e.target);},true);
   connect();setInterval(connect,500);
   return;
  }
@@ -51,7 +60,13 @@
  function measure(){
   queued=false;
   // Measure the in-flow content, never the iframe viewport or a 100% wrapper.
-  const boxes=[...document.querySelectorAll('[data-mh-review],[data-mh-box=action],[data-mh-stage] .ec-cart__body,[data-mh-stage] .ec-cart__sidebar,[data-mh-stage] .ec-cart-step--current,[data-mh-stage] .ec-confirmation,[data-mh-stage].ec-confirmation,[data-mh-stage] .ec-cart__order,[data-mh-stage] .ec-cart__body-inner,[data-mh-stage] .ec-cart__sidebar-inner')];
+  // Some receipt layouts put totals and the return link after the order block.
+  const boxes=[...document.querySelectorAll(
+   '[data-mh-review],[data-mh-box=action],[data-mh-stage].ec-confirmation,'+
+   '[data-mh-stage] :is(.ec-cart__body,.ec-cart__sidebar,.ec-cart-step--current,.ec-confirmation,.ec-cart__order,.ec-cart__body-inner,.ec-cart__sidebar-inner),'+
+   '[data-mh-stage="4"] :is(section:has(>.ec-confirmation__title),.ec-cart-summary,.ec-confirmation__actions,.ec-confirmation__button),'+
+   '[data-mh-stage="4"] :is(.ec-cart__order,.ec-cart-summary) ~ :is(a,button)'
+  )];
   if(boxes.some((x,i)=>x!==watched[i])||boxes.length!==watched.length){
    observer.disconnect();watched=boxes;boxes.forEach(x=>observer.observe(x));
   }

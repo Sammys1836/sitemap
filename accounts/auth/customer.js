@@ -35,6 +35,19 @@ const profileFields=['username','display_name','first_name','last_name','instagr
 const humanMessage=err=>err?.code==='23505'?'That username is taken. Try another.':err?.code==='weak_password'?'Use a stronger password with at least 12 characters.':err?.code==='over_email_send_rate_limit'?'Please wait before requesting another email.':err?.code==='validation_failed'?'Check the details and try again.':'Unable to complete this request. Please try again.';
 const googleIcon='<svg viewBox="0 0 24 24" style="stroke:none" aria-hidden="true"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.57 10.57 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>';
 const safeSku=id=>Number.isSafeInteger(id)&&id>0;
+// A brief connection failure during a page transition must not turn a member
+// into a guest. Retry only the identity read. Never retry a checkout write.
+export async function readAccount(auth,active){
+ let response=await auth.getUser();
+ for(const delay of [350,900]){
+  const error=response.error;
+  if(!active()||!error||!(error.status>=500||error.name==='AuthRetryableFetchError'))break;
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  if(!active())break;
+  response=await auth.getUser();
+ }
+ return response;
+}
 export function accountClient(options){
  const storeKey=options.preview?'mh-preview-v1':'mh-auth-v1';
  // The extension supplies isolated persistent storage. Standalone previews default to memory.
@@ -139,7 +152,7 @@ export function mountCustomerArea(host,options={}){
   if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+security+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
   if(tab==='addresses')content='<section class="panel collection">'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
   if(tab==='editor')content=addressSheet();
-  if(tab==='wishlist')content=wishlist(saved,options.products);
+  if(tab==='wishlist')content=wishlist(saved,options.products,options.preview);
   if(tab==='orders')content=historyPanel(orders,saved,offset,options.preview);
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
   if(tab==='details'){
@@ -153,12 +166,13 @@ export function mountCustomerArea(host,options={}){
    }
   }
  }
- let connectedUser='';
+ let connectedUser='',storeTask=null,storeRequest=null;
  async function load(){
   const tag=++revision;
-  const u=result(await auth.getUser()).user;
-  if(current&&current.id!==u.id){clear();return signIn();}
+  const response=await readAccount(auth,()=>tag===revision&&!closed);
   if(tag!==revision||closed)return;
+  const u=result(response).user;
+  if(current&&current.id!==u.id){clear();return signIn();}
   const changed=current&&current.email!==u.email;
   if(changed){recent=orders=null;offset=0;}
   current=u;
@@ -177,12 +191,16 @@ export function mountCustomerArea(host,options={}){
   if(tab==='orders')void fetchOrders(offset);
   if(options.connectStore&&connectedUser!==u.id){
    connectedUser=u.id;
-   const valid=()=>!closed&&current?.id===u.id&&current.email===u.email;
-   const state=await options.connectStore(()=>client.functions.invoke('store-login',{body:{}}),{id:u.id,email:u.email},valid).catch(()=> 'unavailable');
-   if(!valid()||note.textContent)return;
-   if(state==='review')note.textContent='Your existing store account needs verification. Use Open Ecwid for now.';
-   if(state==='unavailable')note.textContent='Store sign-in is separate right now. Use Open Ecwid to check your store account.';
-   if(state==='connected')note.textContent='Signed in to the store.';
+   // The profile is ready. Keep its controls responsive during optional store sign-in.
+   const request=storeRequest=new AbortController();
+   const valid=()=>!request.signal.aborted&&!closed&&current?.id===u.id&&current.email===u.email;
+   const invoke=()=>client.functions.invoke('store-login',{body:{},signal:request.signal});
+   storeTask=options.connectStore(invoke,{id:u.id,email:u.email},valid).catch(()=> 'unavailable').then(state=>{
+    if(!valid()||note.textContent)return;
+    if(state==='review')note.textContent='Your existing store account needs verification before it can be linked.';
+    if(state==='unavailable')note.textContent='You’re signed in to My Account. The store session is separate for now.';
+    if(state==='connected')note.textContent='Signed in to the store.';
+   });
   }
  }
  async function fetchOrders(n=0,summary=false){
@@ -199,6 +217,7 @@ export function mountCustomerArea(host,options={}){
   if(tab===(summary?'home':'orders'))display();
  }
  function clear(){
+  storeRequest?.abort();storeRequest=storeTask=null;
   ++revision;offset=0;recent=null;connectedUser='';custom='';current=profile=orders=null;addresses=[];saved=[];idx=-1;tab='home';note.textContent='';app.replaceChildren();
   options.onGreeting?.(null);
  }
@@ -275,9 +294,10 @@ export function mountCustomerArea(host,options={}){
  }
  async function choose(a,i){
   if(a==='logout'){
-   const email=current?.email;
+   const email=current?.email,pending=storeTask;
    clear();
-   const native=email&&options.signOutStore?Promise.resolve().then(()=>options.signOutStore(email)).then(()=>true,()=>false):Promise.resolve(true);
+   // A profile already sent to the frame must settle before native logout.
+   const native=email&&options.signOutStore?Promise.resolve(pending).then(()=>options.signOutStore(email)).then(()=>true,()=>false):Promise.resolve(true);
    const {error}=await auth.signOut({scope:'local'});
    if(error&&options.forgetSession){
     await options.forgetSession();
@@ -285,7 +305,7 @@ export function mountCustomerArea(host,options={}){
    }
    if(error){note.textContent='Could not finish signing out. Try again.';authUI(btn('logout','Retry Sign Out'));return;}
    signIn();
-   if(!await native)note.textContent='You signed out of your profile. Check the store account below and sign out there too if needed.';
+   if(!await native)note.textContent='You signed out of your profile. We couldn’t confirm sign-out from the store.';
    return;
   }
   if(a==='signin'){signIn();return;}
@@ -318,7 +338,7 @@ export function mountCustomerArea(host,options={}){
    saved.unshift(row);display();note.textContent='Saved to My Wishlist.';return;
   }
   if(a==='next'||a==='first')return await fetchOrders(a==='next'?orders.nextOffset:0);
-  if(a==='nativeOrders'||a==='nativeWishlist'){
+  if(!options.preview&&(a==='nativeOrders'||a==='nativeWishlist')){
    try{await options.openStore(a==='nativeOrders'?'orders':'wishlist',current.email);}
    catch{note.textContent='To see earlier purchases and favorites, sign in below with the same store account.';}
    return;

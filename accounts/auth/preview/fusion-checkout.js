@@ -15,7 +15,11 @@
  const card=active+' > .ec-cart-step__wrap';
  const fields=':is(input.form-control__text,textarea.form-control__textarea,select.form-control__select)';
  const action=':is(.ec-form__row--continue button.form-control__button,button[data-magma-pay-theme-submit],.ec-cart__button--checkout > button,.ec-confirmation__button button)';
- const option=':is(label.ec-radiogroup__item,[data-magma-pay-theme-option],.ec-radio-group__item)';
+ // The storefront sometimes marks a wrapper and sometimes the radio label.
+ // Paint a single card, leaving its hidden single-method control untouched.
+ const group=':is([data-magma-ship-theme-row],[data-magma-pay-theme-option])';
+ const radio=':is(label.ec-radiogroup__item,.ec-radio-group__item)';
+ const option=':is('+radio+','+group+'):not('+group+' *,[data-magma-v15-payment-single],[data-magma-v15-payment-single] *)';
  const done='.ec-cart-step--done:not(.ec-cart-step--current) .ec-cart-step__block';
  const heading=':is([data-magma-pay-theme-heading],[data-magma-v15-stage-heading],.ec-confirmation__title)';
  style.textContent='@layer mhFusionStages{@media screen and (forced-colors:none){'+
@@ -26,7 +30,8 @@
  rule(':is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__body-inner,.ec-cart__sidebar-inner)','height:auto;min-height:0;max-height:none;position:static;overflow-wrap:anywhere')+
  '@media(max-width:760px){'+rule('.ec-cart','display:flex;flex-direction:column;gap:16px')+rule(':is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__body-inner,.ec-cart__sidebar-inner)','margin-inline:0;width:100%;max-width:100%;flex:0 0 auto')+rule('.ec-cart__body','order:-1')+rule(active+' '+fields,'max-width:100%')+'}'+
  rule(card,panel+';padding:var(--mh-space)')+
- rule(done,'background:linear-gradient(110deg,#201c23,#15141a);border:1px solid #39323b;border-radius:15px;color:#e8e2ea')+
+ rule(done,'background:linear-gradient(110deg,#201c23,#15141a);border:1px solid #39323b;border-radius:15px;color:#e8e2ea;margin-block-end:14px')+
+ rule(done+' .ec-cart-step__change','flex-shrink:0;max-width:45%;overflow-wrap:normal')+
  rule(card+' > .ec-cart-step__title:not(:has('+heading+'))','color:#faf9fc;font-weight:700;letter-spacing:-.5px')+
  rule(heading,'border-inline-start:3px solid #ff2859;padding-inline-start:12px;color:#fff;font:700 clamp(18px,2vw,22px)/1.28 Sora,Arial,sans-serif;letter-spacing:-.55px;overflow-wrap:anywhere')+
  rule(':is(.ec-cart-step__change,.ec-cart-step__change a,.ec-confirmation a,.ec-cart__order a,[data-magma-desktop-edit-cart])','color:#ff809d;text-underline-offset:3px')+
@@ -37,17 +42,22 @@
  rule(active+' :is(.form-control--error input,[aria-invalid=true],[data-magma-v15-invalid])','border-color:#ff8299')+
  rule(':is(.form-control__error,.ec-form__error,.ec-cart-step__error)','color:#ff99ac;overflow-wrap:anywhere')+
  rule(':is([data-magma-v15-unit]:not([data-magma-v15-invalid]),[data-magma-pay-theme-billing])','background:#121016;border:1px solid #463640;border-radius:12px')+
- rule(active+' '+option,'box-sizing:border-box;max-width:100%;min-width:0;background:#141218;border:1px solid #453642;border-radius:13px;min-height:50px;padding:14px;margin-block:8px;color:#f7f5fa;overflow-wrap:anywhere')+
- rule(active+' '+option+':has(input[type=radio]:checked)','border-color:#f53764;background:linear-gradient(115deg,#65182e99,#38142088);box-shadow:inset 0 1px #ffffff0d')+
+ rule(active+' '+option,'box-sizing:border-box;max-width:100%;min-width:0;background:#141218;border:1px solid #453642;border-radius:13px;height:auto;max-height:none;min-height:50px;padding:14px;margin-block:8px;color:#f7f5fa;overflow-wrap:anywhere')+
+ rule(active+' '+option+' '+radio,'border:0;background:transparent;box-shadow:none;min-width:0;width:100%;height:auto;max-height:none;margin:0;padding:0')+
+ rule(active+' :is([data-magma-v15-rate-name],.ec-radiogroup__title,[data-magma-v15-payment-label])','min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal')+
+ rule(active+':not([data-magma-shipping-choice=pending]) '+option+':has(input[type=radio]:checked)','border-color:#f53764;background:linear-gradient(115deg,#65182e99,#38142088);box-shadow:inset 0 1px #ffffff0d')+
  rule('input:is([type=checkbox],[type=radio])','accent-color:#ff2556')+
  rule(action+':not(:disabled,[aria-disabled=true],.form-control--disabled *,.form-control--loading *)','background:linear-gradient(155deg,#ae183c,#4c0f20);border:1px solid #fa345f;border-radius:12px;color:white;font:600 15px/1.4 Sora,Arial,sans-serif;box-shadow:inset 0 1px #ffffff19;min-height:52px;max-width:100%;white-space:normal')+
  rule(':is(button,a,input,textarea,select):focus-visible','outline:2px solid #ff809c;outline-offset:2px')+
  rule(':is(.ec-cart__products,[data-magma-desktop-fallback-summary])',panel+';border-radius:18px 18px 0 0;border-bottom:0')+
  rule('table.ec-cart-summary','width:100%;border-spacing:0;background:#151319;border:1px solid #43303b;border-radius:0 0 18px 18px')+
  rule('.ec-cart-summary :is(td,th)','background:transparent;color:#e7e0e6;overflow-wrap:anywhere')+
+ rule('.ec-cart-summary td:last-child:not(:only-child)','overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums')+
  rule('.ec-cart-summary__row--total > :is(td,th)','color:white;border-top:1px solid #49333e;font-weight:700')+
  rule(':is(.ec-cart__order,.ec-confirmation__order):not(.ec-cart__order .ec-confirmation__order)', 'border-color:#48313d;border-radius:14px;color:#faf8fc')+
- '[data-mh-stage="4"].ec-confirmation,[data-mh-stage="4"] .ec-confirmation:not(.ec-confirmation .ec-confirmation){'+(panel+';padding:var(--mh-space)').split(';').map(v=>v+'!important').join(';')+'}'+
+ rule(':is(.ec-confirmation,section:has(>.ec-confirmation__title)) > .ec-cart__order','margin-block:16px')+
+ rule(':is(.ec-confirmation,section:has(>.ec-confirmation__title)) > a:last-child','line-height:44px;overflow-wrap:anywhere;color:#ff809d')+
+ '[data-mh-stage="4"].ec-confirmation,[data-mh-stage="4"] .ec-confirmation:not(.ec-confirmation .ec-confirmation),[data-mh-stage="4"] section:has(>.ec-confirmation__title):not(.ec-confirmation *){'+(panel+';padding:var(--mh-space)').split(';').map(v=>v+'!important').join(';')+'}'+
  '@media(hover:hover){'+rule(action+':enabled:not([aria-disabled=true],.form-control--disabled *,.form-control--loading *):hover','background:linear-gradient(155deg,#c42149,#68122c);border-color:#ff6082')+rule(option+':hover','border-color:#b64766')+'}'+
  '@media(max-width:760px){'+rule(card,'padding:16px;border-radius:16px')+rule(action,'width:100%')+rule('.ec-form__row--continue','margin-block-start:14px')+rule(active+' '+option,'padding:12px')+'}}}';
  document.head.append(style);
@@ -56,7 +66,7 @@
  const rail=document.createElement('div');
  const sh=rail.attachShadow({mode:'open'});
  sh.innerHTML=`<style>
- :host{display:block;box-sizing:border-box;width:100%;margin:0 auto 20px;font:500 14px/1.35 Sora,Arial,sans-serif}
+ :host{display:block;box-sizing:border-box;width:100%;margin:0 auto 20px!important;font:500 14px/1.35 Sora,Arial,sans-serif}
  ol{padding:16px 12px;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:radial-gradient(ellipse at 98% 0,#6a112c77,transparent 62%),linear-gradient(112deg,#251e25,#141319);border:1px solid #49333e;border-radius:18px;box-shadow:inset 0 1px #ffffff09}
  li{display:flex;align-items:center;justify-content:center;gap:10px;color:#c6bec8;text-align:center;font-size:13px;list-style:none;min-width:0}
  li+li{border-left:1px solid #ffffff14}
@@ -64,7 +74,7 @@
  [aria-current]{color:white;font-weight:650}
  [aria-current] svg{background:linear-gradient(145deg,#a01839,#4b1022);border-color:#fe426d;color:white}
  @media(max-width:900px){li{flex-direction:column;gap:6px;font-size:12px}ol{padding:12px 0}}
- @media(max-width:520px){li:last-child span{display:none}li:last-child:after{content:"Confirm"}:host{margin-bottom:12px}li{font-size:11px;justify-content:flex-start;padding:0 2px;overflow-wrap:anywhere}svg{width:18px;height:18px;padding:6px}span{max-width:68px}}
+ @media(max-width:520px){li:last-child span{display:none}li:last-child:after{content:"Confirm"}:host{margin-bottom:12px!important}li{font-size:11px;justify-content:flex-start;padding:0 2px;overflow-wrap:anywhere}svg{width:18px;height:18px;padding:6px}span{max-width:68px}}
  @media(max-width:357px){li{font-size:10px}}
  @media print{ :host{display:none} }
  </style><ol aria-label="Checkout Progress">${names.map((name,i)=>'<li aria-label="'+name+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[i]+'</svg><span>'+name+'</span></li>').join('')}</ol>`;

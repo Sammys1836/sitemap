@@ -1,4 +1,5 @@
 import {makeCheckout} from './checkout.js';
+import {readAccount} from './customer.js';
 import {valid} from './site.js';
 
 const account='/online-store/account?mhTab=addresses';
@@ -44,7 +45,7 @@ export function cartPreview(client){
   const current=()=>state===active&&(state.checkout?checkoutFrame():cartFrame())===frame&&valid(frame);
   const {data:{session},error:sessionError}=await client.auth.getSession();
   if(!current()||sessionError||!session)return;
-  const {data:{user}}=await client.auth.getUser();
+  const {data:{user}}=await readAccount(client.auth,current);
   if(!current()||!user?.email_confirmed_at||!user.email)return;
   state.verified=true;state.pending=false;
   notify(state,true);
@@ -128,7 +129,7 @@ export function cartPreview(client){
     }catch(e){
      note.textContent=e.message==='empty'?'Add an item before choosing a shipping address.':
       e.message==='identity'?'Check that the cart uses the same email as My Account, or enter your address at checkout.':
-      'Check your delivery details in Ecwid. You can still enter them at checkout.';
+      'The address could not be applied. Check your details or enter them at checkout.';
      apply.disabled=false;
     }finally{menu.disabled=false;}
     function clearIfCurrent(){if(active===state)clear();}

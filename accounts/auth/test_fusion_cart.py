@@ -45,7 +45,7 @@ function add(){cart={items:[{product:{name:"Cosmo Shot Bowl",id:800709690,price:
 </script>"""
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
- for w in [320,390,1120]:
+ for w in [280,320,390,760,768,844,980,1120,1277,2048]:
   p=b.new_page(viewport=dict(width=w,height=750))
   p.set_default_timeout(2600)
   errors=[]
@@ -69,6 +69,54 @@ with sync_playwright() as pw:
   expect(f.locator('.ec-cart__email')).to_be_hidden()
   expect(f.locator('.saved')).to_have_text('test@example.invalid')
   expect(f.get_by_role('link',name='Sign In')).to_have_attribute('href',origin+'/online-store/account')
+  # A long saved address and a tall list must not displace either column.
+  f.evaluate("""() => {
+   const address=document.querySelector('#ec-cart-email-input');
+   address.value='long-shipping-contact-address@international-delivery.example.test';
+   cart.items=Array.from({length:6},(_,i)=>({...cart.items[0],options:{Color:i?'Midnight Purple '+i:'Black'}}));
+   update();
+  }""")
+  expect(el.locator('small')).to_have_text('6 Items')
+  expect(f.locator('.saved')).to_contain_text('long-shipping-contact')
+  positions=f.evaluate("""() => {
+   const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+   return [
+    rect('.ec-cart__products').top-rect('#mh-fusion-cart').bottom,
+    rect('.ec-cart__agreement').top-rect('.ec-cart__credits-and-coupons').bottom,
+    rect('[data-mh-box=shop]').top-rect('.ec-cart__products').bottom,
+    document.documentElement.scrollWidth-innerWidth
+   ];
+  }""")
+  assert -1<=positions[0]<8 and -1<=positions[1]<24 and positions[2]>=-1 and positions[3]<=0,(w,positions)
+  if w==1120:
+   # Desktop markup may include an inactive mobile coupon form.
+   f.evaluate("""() => {
+    const mobile=document.querySelector('.ec-cart__credits-and-coupons').cloneNode(true);
+    mobile.hidden=true;
+    mobile.querySelector('input').setAttribute('aria-label','Mobile Promo');
+    document.querySelector('.ec-cart-step--email').append(mobile);
+   }""")
+   p.wait_for_timeout(450)
+   expect(f.get_by_label('Promo Code')).to_be_visible()
+   f.evaluate("document.querySelector('.ec-cart__credits-and-coupons[hidden]').remove()")
+  f.evaluate("cart.items=cart.items.slice(0,1);document.querySelector('#ec-cart-email-input').value='test@example.invalid';update()")
+  expect(el.locator('small')).to_have_text('1 Item')
+  # A guest can correct a remembered order email, and the signed-in handoff
+  # must never change a required confirmation or an optional loyalty setting.
+  f.evaluate("""() => {
+   document.querySelector('.ec-cart__email').insertAdjacentHTML('beforeend','<label><input type=checkbox id=loyalty checked>Receive Promotions</label>');
+  }""")
+  p.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'mh:order-contact',verified:true,cart:true},'https://wix.ecwid.com')")
+  expect(f.locator('.guest')).to_be_hidden()
+  expect(f.locator('#ec-cart-email-input')).to_be_hidden()
+  expect(f.locator('#loyalty')).to_be_visible()
+  expect(f.locator('#loyalty')).to_be_checked()
+  expect(f.locator('input[required]')).not_to_be_checked()
+  f.locator('#loyalty').uncheck()
+  p.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'mh:order-contact',verified:false,cart:true},'https://wix.ecwid.com')")
+  expect(f.locator('.guest')).to_be_visible()
+  expect(f.locator('#loyalty')).not_to_be_checked()
+  f.evaluate("document.querySelector('#loyalty').parentElement.remove()")
   f.get_by_text('Edit Email').click()
   expect(f.locator('.ec-cart__email')).to_be_visible()
   assert f.evaluate('calls===1 && document.documentElement.scrollWidth<=innerWidth')
