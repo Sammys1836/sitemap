@@ -7,18 +7,30 @@ export function unitCheck(filled,confirmed=false){
  const hidden=filled||confirmed;
  return '<label class="wide check noUnit" '+(hidden?'hidden':'')+'><input type="checkbox" data-unit '+(confirmed?'data-saved-unit ':'')+(hidden?'disabled':'required')+'><span>I confirm this address does not have an Apt/Suite/Unit number.'+star+'</span></label>';
 }
-function tidy(el){
- const k=el.name;
- if(!k||!el.closest('form[data-form="address"],form[data-key="address"]'))return;
- let v=el.value.trim().replace(/\s+/gu,' ');
- if(k==='country'||k==='zip'||(k==='state'&&v.length===2))el.value=v.toUpperCase();
- else if(['recipient','label','line1','line2','city','state'].includes(k)){
-  el.value=v.split(' ').map(w=>{
-   if(/^(?:N|S|E|W|NE|NW|SE|SW|USA|US|PO|RR|II|III|IV|LLC|DC)$/i.test(w)||/^#?\d+[a-z]$/i.test(w)||/^#?[a-z]\d+[a-z]?$/i.test(w))return w.toUpperCase();
-   if(/^\d+(st|nd|rd|th)$/i.test(w))return w.toLowerCase();
-   return w.replace(/\p{L}+/gu,t=>/^(?:Mc[A-Z]|Mac[A-Z]|De[A-Z])/.test(t)&&/[a-z]/.test(t.slice(3))?t:t[0].toUpperCase()+t.slice(1).toLowerCase());
-  }).join(' ');
- }
+const textFields=new Set(['first_name','last_name','display_name','recipient','label',...locationFields]);
+// Format the actual form values, including identity provider and saved values.
+// Never change credentials, handles, email addresses or phone numbers.
+export function properField(key,value,typing=false){
+ if(!textFields.has(key)||typeof value!=='string')return value;
+ if(key==='country'||key==='zip'||(key==='state'&&value.trim().length===2))return value.toUpperCase();
+ return value.replace(/[\p{L}\p{M}\d]+/gu,part=>{
+  if(/^\d+(st|nd|rd|th)$/i.test(part))return part.toLowerCase();
+  if(/^(?:NE|NW|SE|SW|USA|US|PO|RR|II|III|IV|LLC|DC)$/i.test(part))return part.toUpperCase();
+  if(/\d/.test(part)&&(key==='line2'||/^\d+[a-z]$|^[a-z]\d+[a-z]?$/i.test(part)))return part.toUpperCase();
+  // Keep deliberate internal capitals in names such as McDonald and DriveCare.
+  // While entering one letter at a time the final syllable can still be empty.
+  const initial=part.replace(/^\p{Ll}/u,c=>c.toUpperCase());
+  if(/^\p{Lu}\p{Ll}+(?:\p{Lu}\p{Ll}+)+$/u.test(initial)||(typing&&/^\p{Lu}\p{Ll}+(?:\p{Lu}\p{Ll}+)*\p{Lu}$/u.test(initial)))return initial;
+  return part.toLowerCase().replace(/^\p{L}/u,c=>c.toUpperCase());
+ });
+}
+function tidy(el,final=false,typing=false){
+ if(!textFields.has(el.name))return;
+ const value=properField(el.name,final?el.value.trim():el.value,typing);
+ if(value===el.value)return;
+ const start=el.selectionStart,end=el.selectionEnd,direction=el.selectionDirection;
+ el.value=value;
+ if(!final&&start!==null)el.setSelectionRange(start,end,direction);
 }
 export function bindForms(scope){
  function sync(form,reset=false){
@@ -31,16 +43,20 @@ export function bindForms(scope){
   if(hide||reset)check.checked=false;
   check.disabled=hide;check.required=!hide;check.closest('label').hidden=hide;
  }
- scope.addEventListener('input',e=>{
-  const el=e.target;if(!el.form)return;
+ function changed(e){
+  const el=e.target;if(!el.form||e.isComposing)return;
   el.setCustomValidity('');
+  tidy(el,e.type==='change',e.inputType==='insertText'&&e.data?.length===1);
   if(locationFields.includes(el.name))sync(el.form,true);
- });
- scope.addEventListener('focusout',e=>{if(e.target.matches('input'))tidy(e.target)});
+ }
+ scope.addEventListener('input',changed);
+ scope.addEventListener('change',changed);
+ scope.addEventListener('compositionend',changed);
+ scope.addEventListener('focusout',e=>{if(e.target.matches('input'))tidy(e.target,true)});
  scope.addEventListener('submit',e=>{
   const f=e.target;
   for(const el of f.querySelectorAll('input:not([type=password])')){
-   tidy(el);
+   tidy(el,true);
    if(el.required&&el.type!=='checkbox'&&!el.value.trim())el.setCustomValidity('Please complete this field.');
   }
   sync(f);

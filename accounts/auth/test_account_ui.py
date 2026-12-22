@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         assert gap(unit, city) >= 8
         t.fits(page)
     page.evaluate('finishStore()')
-    expect(page.locator('[role=status]')).to_contain_text('Signed in to the store.')
+    expect(page.locator('[role=status]')).to_be_empty()
     t.action(page, 'logout')
     expect(page.locator('form[data-key=login]')).to_be_visible()
     assert page.evaluate('window.native') == ['signout']

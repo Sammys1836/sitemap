@@ -45,10 +45,10 @@ def realistic(i):
         return html.replace('<label class="ec-radiogroup__item">','<div data-magma-ship-theme-row><label class="ec-radiogroup__item">').replace('</label>','</label></div>').replace('<b>Priority</b>','<b data-magma-v15-rate-name>USPS Priority Mail Express International</b>')
     return html.replace('<label class="ec-radiogroup__item">','<div data-magma-pay-theme-option><label class="ec-radiogroup__item">').replace('</label>','</label></div>').replace('Credit Or Debit Card','Credit Or Debit Card Via Bankful')
 
-def contact(p,verified=False,pending=False):
+def contact(p,verified=False,pending=False,promotions=False):
     p.evaluate("""flags=>document.querySelector('iframe').contentWindow.postMessage(
        {type:'mh:order-contact',cart:false,checkout:true,...flags},'https://wix.ecwid.com')""",
-       dict(verified=verified,pending=pending))
+       dict(verified=verified,pending=pending,promotions=promotions))
 
 def locked(p,f):
     gate=f.locator('[data-mh-checkout-gate]')
@@ -158,11 +158,39 @@ def render(w,h):
             p.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))')
             p.locator('#TPASection_mhdutxbi').screenshot(path=f'/tmp/fusion-check-{w}-{i}.png',animations='disabled')
         if i==3:
+            # Store redraws can recreate the opt-in next to required agreements.
+            f.locator('.ec-cart__body').evaluate("""el=>el.insertAdjacentHTML('beforeend',`
+              <div class="ec-cart__agreement">
+               <label><input type="checkbox" id="terms" required>Accept Terms</label>
+               <label><input type="checkbox" name="acceptMarketing" checked>Receive Promotions</label>
+               <div class="form-control__error">Please accept the terms.</div>
+              </div>`)""")
+            marketing=f.locator('input[name="acceptMarketing"]')
+            expect(marketing).to_be_hidden()
+            expect(marketing).not_to_be_checked()
+            expect(f.get_by_text('Receive Promotions')).to_be_hidden()
+            expect(f.locator('#terms')).to_be_visible()
+            expect(f.locator('.form-control__error')).to_be_visible()
+            contact(p,verified=True,promotions=True)
+            expect(marketing).to_be_checked()
+            marketing.evaluate("el=>el.outerHTML=el.outerHTML")
+            expect(marketing).to_be_checked()
+            expect(marketing).to_be_hidden()
+            expect(f.locator('#terms')).not_to_be_checked()
+            contact(p,verified=True,promotions='true')
+            expect(marketing).not_to_be_checked()
+            assert not marketing.evaluate("""el=>{
+                el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}));
+                return el.checked;
+            }""")
+            contact(p,verified=True,promotions=True)
+            expect(marketing).to_be_checked()
             f.locator('[data-magma-pay-theme-option]').evaluate('el=>el.toggleAttribute("data-magma-v15-payment-single",true)')
             check(f.locator('[data-magma-pay-theme-option]').bounding_box()['height']<=1,'native single option')
             # Sign-out in another tab should lock even advanced checkout pages.
             contact(p)
             locked(p,f)
+            expect(marketing).not_to_be_checked()
             contact(p,verified=True)
     # Replacing the iframe document at the same URL must still elicit a
     # measurement request, even without an unsolicited initial response.

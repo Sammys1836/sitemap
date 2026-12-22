@@ -65,13 +65,22 @@ with sync_playwright() as pw:
    verify(control)
    p.evaluate("document.querySelector('#mh-cart-preview')?.remove()")
    f.evaluate("html=>document.body.innerHTML=html",checkout['css'])
+   p.evaluate("""()=>{
+    window.heights=[];
+    if(!window.watchHeight){
+     window.watchHeight=true;
+     addEventListener('message',e=>{if(e.data?.type==='mh:checkout-fit')heights.push(e.data.height)});
+    }
+   }""")
    for i in (range(1,5) if signed else range(1,4)):
+    if i==2:p.evaluate("heights.length=0")
     f.evaluate("h=>{document.querySelector('.ec-store')?.remove();document.body.insertAdjacentHTML('beforeend',h)}",checkout['stage'](i).replace('class="ec-store ec-store__checkout-page"','class="ec-store ec-store__checkout-page" data-mh-access="approved"') if signed else checkout['stage'](i))
     if not signed:
      verify('[data-mh-checkout-gate] .create')
      expect(f.locator('.ec-store__checkout-page .ec-cart')).to_be_hidden()
      continue
     verify('.ec-form__row--continue button' if i<4 else '.ec-confirmation a')
+   assert 0 not in p.evaluate("heights"),(w,signed,p.evaluate("heights"))
    f.evaluate("document.body.innerHTML='<div class=ec-store></div>';show()")
   f.evaluate("document.body.innerHTML='<div>Catalog</div>'")
   expect(p.locator('[data-mh-fit]')).to_have_count(0)

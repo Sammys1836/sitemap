@@ -22,7 +22,7 @@ function orderLine(o,full,saved,preview){
 }
 function orderList(page,full,saved,preview){
  if(!page)return '<p aria-live="polite">Loading your orders…</p>';
- if(page.status==='pending')return '<p>Order history is available after your store account is linked.</p>';
+ if(page.status==='pending')return '<p>Your orders will appear here.</p>';
  if(page.status!=='ready')return '<p>We couldn’t load your orders.</p>'+btn('retryOrders','Try Again','text','reset');
  if(!page.orders.length)return '<p>No orders yet.</p>';
  return page.orders.slice(0,full?10:2).map(o=>orderLine(o,full,saved,preview)).join('');

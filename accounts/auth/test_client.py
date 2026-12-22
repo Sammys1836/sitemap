@@ -116,7 +116,17 @@ class MockStore:
             return send({}, 401)
         if path == "/auth/v1/user":
             return send(USER)
+        if path == "/rest/v1/rpc/preview_loyalty_preference":
+            assert verb == "POST" and body["p_member"] == UID
+            if self.scenario == "loyalty-error":
+                return send({"message": "Offline"}, 503)
+            if body["p_opted_in"] is not None:
+                assert type(body["p_opted_in"]) is bool
+                self.promotions = body["p_opted_in"]
+            return send(getattr(self, "promotions", False))
         if path == "/functions/v1/order-history":
+            if self.scenario == "pending":
+                return send(dict(status="pending"))
             order = dict(number="A123", createdAt="2026-01-01", fulfillmentStatus="DELIVERED", total=30.99,
                          currency="USD", items=[{"name": "Example order", "quantity": 1,"productId":123}])
             return send(dict(status="ready",total=1, orders=[order]))

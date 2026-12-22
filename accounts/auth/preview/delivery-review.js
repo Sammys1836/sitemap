@@ -111,7 +111,7 @@
    card.remove();
    wrap.removeAttribute('data-mh-reviewing');
   };
-  const timer=setTimeout(restore,2300);
+  const timer=setTimeout(restore,6500);
   root.querySelector('button').onclick=()=>{
    cancel();restore();wrap.querySelector('input:not([type=hidden]):not(:disabled)')?.focus();
   };
@@ -144,19 +144,53 @@
   const approval=await chrome.runtime.sendMessage({kind:'mh-delivery-take',nonce:proof.nonce});
   if(!approval?.person||!current())return;
   const {person,noUnit}=approval;
-  const check=()=>current()&&Date.now()<limit&&step.closest('[data-mh-access="approved"][data-mh-member]')&&window.__mhDeliveryFields(step,person);
+  const approved=()=>step.closest('[data-mh-access="approved"][data-mh-member]');
+  function block(){
+   const root=step.closest('.ec-store__checkout-page');
+   if(root&&current()){
+    ++routeVersion;
+    root.removeAttribute('data-mh-member');
+    root.dataset.mhAccess='blocked';
+   }
+  }
+  const check=(inspectJoined=false)=>current()&&Date.now()<limit&&approved()&&
+   window.__mhDeliveryFields(step,person,inspectJoined);
   let transfers=0;
+  const repaired=new Set();
   // Wait for a stable render, including Ecwid's paired state/country controls.
   // A replaced node is checked again from scratch, never used after removal.
   while(current()&&Date.now()<limit){
-   const fields=check();
+   const fields=check(!noUnit);
+   if(fields?.joined){
+    const inputs=fields.joined;
+    if(repaired.has(inputs[0])||repaired.size>=2)return;
+    await delay(150);
+    if(!current())return;
+    if(!await sameCart(approval))return block();
+    const stable=check(true)?.joined;
+    if(!stable||!inputs.every((input,i)=>input===stable[i]))continue;
+    // Restore both saved values before notifying the native form. Never
+    // toggle the no-unit checkbox for a shopper who supplied a unit.
+    repaired.add(inputs[0]);
+    const lines=person.street.split(/\r?\n/);
+    const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+    inputs.forEach((input,i)=>setter.call(input,lines[i]));
+    for(const type of ['input','change'])for(const [i,input] of inputs.entries()){
+     if(!current()||!step.contains(input)||input.value!==lines[i])break;
+     input.dispatchEvent(new Event(type,{bubbles:true}));
+    }
+    // Re-read the native result from scratch after any validation/redraw.
+    // Only the strict comparison below can lead to Shipping Method.
+    await delay(100);
+    continue;
+   }
    if(!fields||!!fields.unit!==noUnit){await delay(90);continue;}
    const restore=showReview(step,person);
    try{
     await delay(260);
     const stable=check();
     if(!stable||stable.button!==fields.button||stable.unit!==fields.unit)continue;
-    if(!await sameCart(approval))return;
+    if(!await sameCart(approval))return block();
     const match=check();
     if(!match||match.button!==stable.button||match.unit!==stable.unit)continue;
     if(match.unit&&!match.unit.checked){
@@ -168,6 +202,7 @@
      await delay(120);
     }
     const final=check();
+    if(!final&&!approved())continue;
     if(!final||!!final.unit!==noUnit)return;
     if(final.unit&&!final.unit.checked){
      // The store can reset a prechecked box once on initial mount.
@@ -176,17 +211,19 @@
      if(transfers===1)continue;
      return;
     }
-    if(!await authorized(approval)){
-     const root=step.closest('.ec-store__checkout-page');
-     if(root&&current()){
-      ++routeVersion;
-      root.removeAttribute('data-mh-member');
-      root.dataset.mhAccess='blocked';
+    if(!await authorized(approval))return block();
+    // Wix can change the parent route from cart to checkout while the
+    // one-use server decision is in flight. Wait for the fresh membership
+    // and route checks, then verify the cart again before touching Continue.
+    let ready;
+    while(current()&&Date.now()<limit){
+     if(step.closest('[data-mh-access="blocked"]'))return;
+     if(approved()){
+      if(!await sameCart(approval))return block();
+      if(approved()){ready=check();break;}
      }
-     return;
+     await delay(75);
     }
-    if(!current())return;
-    const ready=check();
     if(!ready||ready.button!==final.button||ready.unit!==final.unit||(ready.unit&&!ready.unit.checked))return;
     ready.button.click();
     const until=Date.now()+1100;

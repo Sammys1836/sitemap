@@ -1,6 +1,6 @@
 import {cartPreview} from './cart-preview.js';
 import {accountMenu} from './account-menu.js';
-import {googlePicture} from './preferences.js';
+import {googlePicture,properField} from './preferences.js';
 import {accountClient,readAccount} from './customer.js';
 import {checkCheckout} from './checkout-access.js';
 import {connectStore} from './store-session.js';
@@ -141,7 +141,7 @@ function onGreeting(first,url=''){
 }
 shell.id='mh-private-preview';
 const root=shell.attachShadow({mode:'open'});
-root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}button[hidden],section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · ${globalThis.chrome?.runtime?.getManifest?.().version||'1.20.0'}</span><button type="button" hidden>Back To My Account</button></header><section></section>`;
+root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}button[hidden],section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · ${globalThis.chrome?.runtime?.getManifest?.().version||'1.21.0'}</span><button type="button" hidden>Back To My Account</button></header><section></section>`;
 const button=root.querySelector('button');
 if(new URL(location.href).searchParams.get('mhFrom')==='cart'){
  const back=document.createElement('a');
@@ -160,7 +160,7 @@ async function restoreGreeting(){
   const {data:{user}}=await readAccount(client.auth,()=>tag===revision&&!stopped&&!unit);
   if(!user||tag!==revision||stopped||unit)return;
   const {data}=await client.from('profiles').select('first_name,photo_webp').eq('id',user.id).maybeSingle();
-  if(tag===revision&&!unit&&!stopped)onGreeting(data?.first_name||user.user_metadata?.given_name||'',
+  if(tag===revision&&!unit&&!stopped)onGreeting(properField('first_name',data?.first_name||user.user_metadata?.given_name||''),
    data?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?data.photo_webp:googlePicture(user));
  }catch{/* A failed lookup leaves the guest shortcut available. */}
 }

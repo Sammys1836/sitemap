@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  iframe=p.frames[1]
  iframe.evaluate('user.email="different@example.invalid"')
  t.action(p,'nativeWishlist')
- expect(p.locator('[role=status]')).to_contain_text('same store account')
+ expect(p.locator('[role=status]')).to_contain_text('We couldn’t open this section. Please try again.')
  assert iframe.evaluate('actions')==[]
  iframe.evaluate('user.email="local@example.invalid"')
  t.action(p,'nativeWishlist')

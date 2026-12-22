@@ -1,6 +1,7 @@
+import {bindLoyalty} from './loyalty.js';
 import {dashboard,wishlist,historyPanel} from './dashboard.js';
 import fusion from './fusion.css';
-import {star,unitCheck,hasUnitConfirmation,sameLocation,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
+import {star,unitCheck,hasUnitConfirmation,sameLocation,properField,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
 import preferences from './preferences.css';
 // First-party account UI. Never attach to the Ecwid checkout or other frames.
 import { createClient, navigatorLock } from '@supabase/supabase-js';
@@ -27,8 +28,9 @@ const field=(name,s={},wide=false)=>{
  if(name==='country')attrs+='pattern="[A-Za-z]{2}" title="Two-letter country code, such as US"';
  if(name==='instagram')attrs+='pattern="@?[a-zA-Z0-9._]{1,30}" title="Use up to 30 letters, numbers, underscores or periods"';
  if(['next','repeat'].includes(name))attrs+='minlength="12"';
- return '<label class="'+(wide?'wide':'widePhone')+'">'+label+(attrs.startsWith('required')?star:'')+'<input type="'+type+'" name="'+name+'" '+attrs+' maxlength="'+size+'" autocomplete="'+autocomplete+'" value="'+(type==='password'?'':esc(s[name]))+'"></label>';
+ return '<label class="'+(wide?'wide':'widePhone')+'">'+label+(attrs.startsWith('required')?star:'')+'<input type="'+type+'" name="'+name+'" '+attrs+' maxlength="'+size+'" autocomplete="'+autocomplete+'" value="'+(type==='password'?'':esc(properField(name,s[name])))+'"></label>';
 };
+export const formatted=row=>row&&Object.fromEntries(Object.entries(row).map(([key,value])=>[key,properField(key,value)]));
 function result(r){if(r.error)throw r.error;return r.data}
 const send=(label,alt='')=>'<div class="formend">'+alt+'<button type="submit" class="accent">'+label+'</button></div>';
 const grid=(names,row={})=>'<div class="formgrid">'+names.map(v=>field(v,row,names.length===1)).join('')+'</div>';
@@ -112,7 +114,7 @@ export function mountCustomerArea(host,options={}){
  function refreshPicture(){
   if(!current)return;
   const photo=custom||googlePicture(current);
-  options.onGreeting?.(profile?.first_name||current.user_metadata?.given_name||"",photo);
+  options.onGreeting?.(properField('first_name',profile?.first_name||current.user_metadata?.given_name||""),photo);
   paint(app,photo,profile?.display_name||current.user_metadata?.name,custom);
  }
  bindForms(app);
@@ -130,10 +132,12 @@ export function mountCustomerArea(host,options={}){
  const back=()=>btn('signin','Back To Sign In','text signin-link');
  const gButton=()=>google?btn('google',googleIcon+'Continue With Google','google'):'';
  function signIn(){
-  authUI(sheet('login','Sign In',field('username',{},true)+field('password',{},true)+send('Sign In')+gButton()+ '<div class="row bottom">'+btn('register','Create Account','text')+btn('forgot','Forgot Password?','text')+'</div>'+btn('finish','Finish Email Verification','text signin-link')));
+  authUI(sheet('login','Sign In',field('username',{},true)+field('password',{},true)+send('Sign In')+gButton()+ '<div class="row bottom">'+btn('register','Create Account','text')+btn('forgot','Forgot Password?','text')+'</div>'));
  }
  function profileSheet(isNew){
-  const seed=isNew?{first_name:current.user_metadata?.given_name||'',last_name:current.user_metadata?.family_name||'',display_name:current.user_metadata?.name||'',username:current.user_metadata?.requested_username||''}:profile;
+  const google=current.identities?.find(i=>i.provider==='google')?.identity_data;
+  const meta=current.user_metadata||{};
+  const seed=isNew?{first_name:meta.given_name||google?.given_name||'',last_name:meta.family_name||google?.family_name||'',display_name:meta.name||meta.full_name||google?.name||google?.full_name||'',username:meta.requested_username||''}:profile;
   return sheet('profile',isNew?'Step 1 · Account Details':'Account Details',photoControls(googlePicture(current))+(isNew?'<label>Email Address'+star+'<input type="email" readonly required value="'+esc(current.email)+'"></label>':'')+grid(isNew?profileFields.filter(k=>k!=='instagram'):profileFields,seed)+send(isNew?'Continue To Shipping Address':'Save Details',isNew?btn('logout','Sign Out'):''));
  }
  function shippingSetup(){
@@ -152,21 +156,27 @@ export function mountCustomerArea(host,options={}){
  }
  function display(){
   if(closed||!current||!profile)return;
-  const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses,wishlistCount:saved.length,orderCount:recent?.total};
+  // Keep the original address rows for change checks and checkout. Apply display casing only to the view.
+  const model={profile:{first:profile.first_name,last:profile.last_name,display:profile.display_name||profile.first_name,email:current.email},addresses:addresses.map(formatted),wishlistCount:saved.length,orderCount:recent?.total};
   let content='';
-  if(tab==='home')content=dashboard({addresses,saved,products:options.products,recent,preview:options.preview});
+  if(tab==='home')content=dashboard({addresses:model.addresses,saved,products:options.products,recent,preview:options.preview});
   const providers=current.app_metadata?.providers;
   const googleLinked=providers?.includes('google')||current.identities?.some(i=>i.provider==='google');
   const googleOnly=googleLinked&&!providers?.includes('email');
   const security='<section class="panel">'+title('Sign-In &amp; Security')+'<div class="line"><b>Google</b><span class="badge">'+(googleLinked?'Connected':'Not Connected')+'</span></div></section>';
   const setupPassword=()=>'<section class="panel">'+title('Password Sign-In')+'<p>You use Google to sign in. To also sign in with your username and a password, request a setup link at '+esc(current.email)+'.</p><div class="bottom">'+btn('setupPassword','Send Password Setup Link','outline')+'</div></section>';
-  if(tab==='details')content=profileSheet(false)+sheet('email','Email Address',field('email',current)+send('Update Email'))+security+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
-  if(tab==='addresses')content='<section class="panel collection">'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
+  const loyaltySheet=()=>'<form class="panel" data-key="loyalty">'+title('Loyalty &amp; Promotions')+
+   '<label class="check"><input type="checkbox" name="promotions" disabled><span>Sign Up For Our Loyalty Program &amp; Receive Promotions</span></label>'+
+   '<p class="sample">Get member offers by email. You can change this preference anytime.</p>'+
+   '<div class="formend"><button type="submit" class="accent" disabled>Save Preferences</button></div><p class="notice" aria-live="polite"></p></form>';
+  if(tab==='details')content=profileSheet(false)+loyaltySheet()+sheet('email','Email Address',field('email',current)+send('Update Email'))+security+(googleOnly?setupPassword():sheet('password','Change Password',grid(['password','next','repeat'])+send('Change Password')));
+  if(tab==='addresses')content='<section class="panel collection">'+title('Addresses',btn('addaddr','Add Address','accent','add'))+'<div class="twocol">'+model.addresses.map(addressCard).join('')+'</div>'+(addresses.length?'':'<p class="empty">You have no saved addresses.</p>')+'</section>';
   if(tab==='editor')content=addressSheet();
   if(tab==='wishlist')content=wishlist(saved,options.products,options.preview);
   if(tab==='orders')content=historyPanel(orders,saved,offset,options.preview);
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
   if(tab==='details'){
+   bindLoyalty(app.querySelector('form[data-key=loyalty]'),client,current.id);
    for(const form of app.querySelectorAll('form[data-key=email],form[data-key=password]')){
     const heading=form.querySelector('h2'),toggle=document.createElement('button');
     toggle.type='button';toggle.className='fold';
@@ -193,7 +203,7 @@ export function mountCustomerArea(host,options={}){
   }
   const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
   if(tag!==revision||closed)return;
-  profile=owned;
+  profile=formatted(owned);
   custom=owned?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?owned.photo_webp:'';
   if(!profile){authUI(profileSheet(true));refreshPicture();return;}
   if(returnToCart){
@@ -218,14 +228,8 @@ export function mountCustomerArea(host,options={}){
    const request=storeRequest=new AbortController();
    const valid=()=>!request.signal.aborted&&!closed&&current?.id===u.id&&current.email===u.email;
    const invoke=()=>client.functions.invoke('store-login',{body:{},signal:request.signal});
-   storeTask=options.connectStore(invoke,{id:u.id,email:u.email},valid).catch(()=> 'unavailable').then(state=>{
-    // The pilot may link the store in the background. Magma is the only
-    // interactive account in this preview.
-    if(!valid()||note.textContent||options.preview)return;
-    if(state==='review')note.textContent='Your existing store account needs verification before it can be linked.';
-    if(state==='unavailable')note.textContent='You’re signed in to My Account. The store session is separate for now.';
-    if(state==='connected')note.textContent='Signed in to the store.';
-   });
+   // Keep the store handoff in the background. My Orders reports its own errors.
+   storeTask=options.connectStore(invoke,{id:u.id,email:u.email},valid).catch(()=> 'unavailable');
   }
  }
  async function fetchOrders(n=0,summary=false){
@@ -263,7 +267,7 @@ export function mountCustomerArea(host,options={}){
     const r=result(await auth.signUp({email:d.email,password:d.next,options:{emailRedirectTo:dest,data:{requested_username:d.username}}}));
     if(r.session)return await load();
     rememberCart();
-    authUI('<section class="panel">'+title('Check Your Inbox')+'<p>Confirm your email once to finish setting up your username. You can then sign in with your username and password.</p>'+btn('finish','Finish Setup','text signin-link')+back()+'</section>');return;
+    authUI('<section class="panel">'+title('Check Your Inbox')+'<p>Open the link in your email to verify your address. If you verified it on another device, continue here to finish setup.</p>'+btn('finish','Finish Email Verification','text signin-link')+back()+'</section>');return;
    }
    if(task==='finish'){
     const {error}=await auth.signInWithPassword({email:d.email,password:d.password});
@@ -342,7 +346,7 @@ export function mountCustomerArea(host,options={}){
    }
    if(error){note.textContent='Could not finish signing out. Try again.';authUI(btn('logout','Retry Sign Out'));return;}
    signIn();
-   if(!await native)note.textContent='You signed out of your profile. We couldn’t confirm sign-out from the store.';
+   if(!await native)note.textContent='We couldn’t confirm sign-out everywhere. Close other shop tabs before leaving this browser.';
    return;
   }
   if(a==='signin'){signIn();return;}
@@ -353,7 +357,7 @@ export function mountCustomerArea(host,options={}){
   }
   if(a==='forgot'){authUI(sheet(a,'Reset Password',field('email')+send('Send Reset Email')+back()));return;}
   if(a==='finish'){authUI(sheet(a,'Finish Setup','<p class="desc">After confirming your email, sign in once to choose your username.</p>'+grid(['email','password'])+send('Continue')+back()));return;}
-  if(a==='register'){authUI(sheet(a,'Create An Account',grid(['username','email','next','repeat'])+'<p class="sample">Choose a password with at least 12 characters. Confirm your email once to finish setup.</p>'+send('Create Account')+gButton()+back()));return;}
+  if(a==='register'){authUI(sheet(a,'Create An Account',grid(['username','email','next','repeat'])+'<p class="sample">Choose a password with at least 12 characters. Confirm your email once to finish setup.</p>'+send('Create Account')+gButton()+btn('finish','Resume Account Setup','text signin-link')+back()));return;}
   if(!current||!profile)return;
   if(a==='tryShipping'&&options.preview&&!addresses.length)return shippingSetup();
   if(a==='skipShipping'&&tab==='shipping'){tab='home';return await load();}
@@ -381,7 +385,7 @@ export function mountCustomerArea(host,options={}){
   if(a==='next'||a==='first')return await fetchOrders(a==='next'?orders.nextOffset:0);
   if(!options.preview&&(a==='nativeOrders'||a==='nativeWishlist')){
    try{await options.openStore(a==='nativeOrders'?'orders':'wishlist',current.email);}
-   catch{note.textContent='To see earlier purchases and favorites, sign in below with the same store account.';}
+   catch{note.textContent='We couldn’t open this section. Please try again.';}
    return;
   }
   if(a==='setupPassword'&&tab==='details'){
@@ -400,7 +404,7 @@ export function mountCustomerArea(host,options={}){
    const fresh=result(await client.from('addresses').select('*').eq('id',adr.id).eq('user_id',current.id).single());
    if(Object.keys(adr).some(k=>adr[k]!==fresh[k])){await load();note.textContent='Address changed. Review it and choose again.';return;}
    try{await options.useAddress(fresh,current.email);note.textContent='Review your shipping address at checkout.';}
-   catch{note.textContent=options.preview?'Open your cart and review the saved address under Ship To.':'Check your cart and shipping address before continuing. Use the same store account and email.';}
+   catch{note.textContent=options.preview?'Open your cart and review the saved address under Ship To.':'Check your cart and shipping address before continuing.';}
   }
  }
  async function run(task){

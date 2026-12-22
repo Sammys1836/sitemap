@@ -54,7 +54,7 @@
   return;
  }
  if(parent!==top||location.ancestorOrigins?.[0]!==site||!valid(location.href))return;
- let queued=false,last,watched=[];
+ let queued=false,last,watched=[],deferred=false;
  function schedule(){if(!queued){queued=true;requestAnimationFrame(measure);}}
  const observer=new ResizeObserver(schedule);
  function measure(){
@@ -76,6 +76,12 @@
    if(r.width&&r.height)bottom=Math.max(bottom,r.bottom+scrollY);
   }
   const height=Math.ceil(bottom);
+  // A new checkout step can mount one animation frame before the theme
+  // marks its measurable content. Keep the previous height for that frame.
+  if(!height&&last>0&&!deferred&&document.querySelector('.ec-store__checkout-page,.ec-confirmation')){
+   deferred=true;schedule();return;
+  }
+  deferred=false;
   if(height!==last){last=height;parent.postMessage({type,height},site);}
  }
  addEventListener('message',e=>{if(e.source===parent&&e.origin===site&&e.data?.type===type){last=null;schedule();}});

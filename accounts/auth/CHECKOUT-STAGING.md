@@ -1,12 +1,18 @@
 # Private Checkout Testing
 
-Version 1.20.0 is for the private customer accounts project only. The Chrome preview still uses the existing storefront cart. Do not submit a purchase. No live Ecwid setting, payment method, production table or Wix script is changed by this release.
+Version 1.21.0 is for the private customer accounts project only. The Chrome preview still uses the existing storefront cart. Do not submit a purchase. No live Ecwid setting, payment method, production table or Wix script is changed by this release.
 
 ## What The Server Enforces
 
 Apply `checkout-staging.sql` once after `address-confirmation.sql` in the dedicated preview project. The two invoker functions in the public API require the authenticated role. Their private implementations derive the member from the verified Supabase request and check the active session, confirmation, email, profile, saved address ownership, revision, phone and unit confirmation.
 
 The preview asks for an authorization after matching the shopping cart and before continuing. Only one ticket is current per login session. A new checkout replaces it. Each stage rechecks the member, ticket, delivery record and two cart comparisons. The ticket expires after 30 minutes independently of the login. Expired rows are cleared on subsequent successful starts. Tickets stay in the extension and the private database. The iframe receives neither a Magma access token nor a ticket.
+
+## Account Preferences And Saved Addresses
+
+Apply `loyalty-preview.sql` once to the private account project. The preference is off by default and is tied to the member and verified email. Only an explicit save in Account Details changes it. A failed read offers a retry there and defaults to no marketing in checkout. The account service sends no subscriber exports. The cart checks the setting again at handoff and uses the existing optional control for the verified member only. Required agreements stay separate.
+
+An exact match of both saved street lines joined with a space can be split back into two inputs. The extension verifies the remaining fields, account and cart before continuing to Shipping Method. It never infers a unit from a number or marks a unit address as having no unit. Editing, a conflicting address, an unrecognized control or a validation error stops automatic advancement.
 
 ## Store Boundary
 
@@ -20,4 +26,4 @@ Before any rollout, obtain confirmation of a supported, server-enforced pre-orde
 
 Run `python test_checkout_staging.py` to generate the SQL test. Execute the output as one transaction on a staging database with the Supabase Auth helpers. It creates isolated fictional fixtures, checks permission boundaries, revoked sessions, stale addresses, changed carts and one-time consumption, and rolls back. The test does not insert into Auth or read customer rows.
 
-Build with `sh build-preview.sh`. Run `python test_direct_delivery.py`, `python test_preview.py`, `python test_return_cart.py`, `python test_fusion_cart.py`, `python test_checkout_responsive.py` and `npm test`. Browser tests use synthetic accounts and simulated storefront and RPC responses. They do not verify provider-side order rejection.
+Build with `sh build-preview.sh`. Run `python test_signup_case.py`, `python test_loyalty.py`, `python test_direct_delivery.py`, `python test_preview.py`, `python test_return_cart.py`, `python test_fusion_cart.py`, `python test_checkout_responsive.py` and `npm test`. Browser tests use synthetic accounts and simulated storefront and RPC responses. They do not verify provider-side order rejection.

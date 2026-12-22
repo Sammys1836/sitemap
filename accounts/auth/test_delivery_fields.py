@@ -50,13 +50,18 @@ with sync_playwright() as pw:
               const before=document.body.innerHTML, forms=new FormData(document.querySelector('form'));
               const observer=new MutationObserver(()=>{});
               observer.observe(document.body,{attributes:true,subtree:true,childList:true,characterData:true});
-              const result=window.__mhDeliveryFields(step,user);
+              const result=window.__mhDeliveryFields(step,user,true);
               const touched=observer.takeRecords().length;
               observer.disconnect();
               if(events||touched||before!==document.body.innerHTML||
                 JSON.stringify([...new FormData(document.querySelector('form'))])!==JSON.stringify([...forms]))
                 throw Error('The helper must be read only');
               if(result===null)return null;
+              if(result.joined){
+                if(result.button||result.unit||result.joined[0]!==find('#line')||result.joined[1]!==find('#apartment')
+                   ||window.__mhDeliveryFields(step,user)!==null)throw Error('Joined values cannot authorize delivery');
+                return 'joined';
+              }
               if(result.button!==button||result.unit!==null&&result.unit!==none)throw Error('Unexpected control');
               return result.unit===null?'filled':result.unit.checked?'confirmed':'needs confirmation';
             }""")
@@ -117,6 +122,22 @@ with sync_playwright() as pw:
           find('form').after(row);
         """
         check(storefront,'needs confirmation')
+        joined = """user.street+='\\n3201';find('#line').value+=' 3201';
+          user.name='test person';user.city='north example beach';find('#city').value='North Example Beach';
+          user.stateOrProvinceCode='FL';find('#region').innerHTML='<option value="FL">Florida</option>';"""
+        check(joined,'joined')
+        check(joined+storefront.replace('Massachusetts','Florida').replace("'MA'","'FL'"),'joined')
+        check(joined+"none.closest('section').hidden=true",'joined')
+        for change in [
+            "find('#line').value+='0'", "find('#line').value='12 Wrong Ave 3201'",
+            "find('#apartment').value='3201'", "find('#apartment').value='41'",
+            "find('#apartment').readOnly=true", "find('#line').readOnly=true",
+            "find('#line').disabled=true", "find('#apartment').maxLength=3",
+            "find('#city').value='Wrong City'", "find('#recipient').value='Other Person'",
+            "none.checked=true", "none.disabled=true", "button.innerText='Pay'",
+            "user.street='12 Example Ave'", "user.street+='\\nA'",
+        ]:
+            check(joined+change)
         check(storefront+"none.checked=true;find('.form-control__text').disabled=true;",'confirmed')
         check(storefront+"""find('#cc').options[0].value='229';find('#region').options[0].value='13';
           none.style.opacity='0';""",'needs confirmation')

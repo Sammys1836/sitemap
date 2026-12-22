@@ -301,11 +301,11 @@ with sync_playwright() as pw:
  cf.evaluate("""()=>{const email=document.querySelector('.ec-cart__email');
  email.insertAdjacentHTML('afterbegin','<h3>Email Address</h3><p>Order updates</p>');
  email.insertAdjacentHTML('beforeend','<label><input type=checkbox checked>Loyalty</label>')}""")
- expect(cf.get_by_text('Loyalty')).to_be_visible()
+ expect(cf.get_by_text('Loyalty')).to_be_hidden()
  expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
  expect(cf.get_by_text('Email Address')).to_be_hidden()
- expect(cf.locator('input[type=checkbox]')).to_be_checked()
- print('PASS mixed contact and loyalty controls')
+ expect(cf.locator('input[type=checkbox]')).not_to_be_checked()
+ print('PASS remembered marketing default cleared and hidden')
  cf.locator('.go').click()
  expect(cf.locator('[role=status]')).to_contain_text('unit details')
  assert cf.evaluate('out')==[]
@@ -313,7 +313,6 @@ with sync_playwright() as pw:
  print('PASS explicit unit confirmation required before handoff')
  # Ecwid can accept the email and then reject the shipping address.
  # The address failure must not ask for the same order email or opt anyone in.
- cf.locator('input[type=checkbox]').uncheck()
  cf.evaluate('''()=>{window.write=Ecwid.Cart.setAddress; Ecwid.Cart.setAddress=(a,ok,fail)=>fail()}''')
  cf.locator('.go').click()
  expect(cf.locator('[role=status]')).to_contain_text('saved address')

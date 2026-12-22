@@ -1,7 +1,8 @@
 import {hasUnitConfirmation} from './preferences.js';
 import {beginCheckout} from './checkout-access.js';
 import {makeCheckout} from './checkout.js';
-import {readAccount} from './customer.js';
+import {loyalty} from './loyalty.js';
+import {readAccount,formatted} from './customer.js';
 import {valid} from './site.js';
 
 const account='/online-store/account?mhTab=addresses&mhFrom=cart';
@@ -44,9 +45,9 @@ button:disabled{opacity:.65;cursor:default}
 <p role="status"></p></section>`;
 export function cartPreview(client){
  let active;
- // Only layout state crosses this channel. Verified data uses the private cart port.
+ // Only state flags cross this channel. Delivery details stay on the private cart port.
  function notify(state,verified,pending=false,cart=true){
-  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,cart:cart&&!state.checkout},'https://wix.ecwid.com');
+  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,promotions:verified&&!pending&&state.promotions===true,cart:cart&&!state.checkout},'https://wix.ecwid.com');
  }
  addEventListener('message',e=>{
   if(e.origin==='https://wix.ecwid.com'&&active&&
@@ -64,9 +65,13 @@ export function cartPreview(client){
   if(!current()||sessionError||!session)return;
   const {data:{user}}=await readAccount(client.auth,current);
   if(!current()||!user?.email_confirmed_at||!user.email)return;
+  const preference=()=>loyalty(client,user.id).catch(()=>false);
   state.verified=true;state.pending=false;
   notify(state,true);
-  if(state.checkout)return;
+  if(state.checkout){
+   state.promotions=await preference();
+   return;
+  }
   const read=()=>client.from('addresses').select('*').eq('user_id',user.id)
    .order('is_default',{ascending:false}).order('created_at');
   const phoneFor=async a=>{
@@ -84,7 +89,11 @@ export function cartPreview(client){
     if(!chosen)return 'address';
     let fresh=null;
     if(chosen){
-     const {data,error}=await read();
+     const [{data,error},choice]=await Promise.all([read(),preference()]);
+     if(current()&&state.promotions!==choice){
+      state.promotions=choice;
+      notify(state,true);
+     }
      if(!current()||error||!data)return 'unavailable';
      fresh=data.find(a=>a.id===chosen.id);
      if(!fresh||['recipient','line1','line2','city','state','zip','country','phone','address_revision'].some(k=>fresh[k]!==chosen[k]))return 'changed';
@@ -118,7 +127,8 @@ export function cartPreview(client){
    }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}
   }
   state.prepare=async()=>'address';
-  let result=await read();
+  let [result,choice]=await Promise.all([read(),preference()]);
+  state.promotions=choice;
   if(current()&&result.error&&(!result.status||result.status>=500)){
    await new Promise(resolve=>setTimeout(resolve,400));
    if(!current())return;
@@ -138,7 +148,7 @@ export function cartPreview(client){
    note.textContent=rows?'Add a shipping address to My Account to continue.':
     'Saved addresses couldn’t load. Refresh your cart to try again.';
   }else{
-   rows.forEach((a,i)=>menu.add(new Option(a.label+' · '+a.city+(a.is_default?' · Default':''),String(i))));
+   rows.map(formatted).forEach((a,i)=>menu.add(new Option(a.label+' · '+a.city+(a.is_default?' · Default':''),String(i))));
    menu.selectedIndex=Math.max(0,rows.findIndex(a=>a.is_default));
    try{
     const selection=JSON.parse(sessionStorage.getItem('mh-cart-selection')||'null');
@@ -155,7 +165,7 @@ export function cartPreview(client){
    };
    edit.onclick=()=>toggle(options.hidden);
    function display(){
-    const a=rows[menu.selectedIndex];
+    const a=formatted(rows[menu.selectedIndex]);
     confirmed=unit.checked=false;
     el('label').hidden=!a||!!a.line2?.trim()||hasUnitConfirmation(a);
     address.replaceChildren();
@@ -191,7 +201,7 @@ export function cartPreview(client){
      unit.focus();host.scrollIntoView({block:'center',behavior:'smooth'});
      return 'unit';
     }
-    if(manual&&!confirm('Use this shipping address for your current cart?\n\n'+line(chosen)))return 'cancelled';
+    if(manual&&!confirm('Use this shipping address for your current cart?\n\n'+line(formatted(chosen))))return 'cancelled';
     unit.disabled=edit.disabled=menu.disabled=apply.disabled=true;
     note.textContent='Preparing your delivery details…';
     try{

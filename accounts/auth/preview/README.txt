@@ -12,13 +12,15 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.20.0. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.21.0. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
 Your account stays signed in across normal tabs and browser restarts in this Chrome profile. Use Sign Out before leaving a shared computer. Signing out clears this profile's saved session. A revoked or expired session or removing the extension can require sign-in again. The Ecwid store session is separate.
 This extension also runs in the embedded Wix Ecwid store frame. My Orders and My Wishlist stay in the Magma dashboard. The sign-in flow redirects through Supabase to Google.
 
+After email registration, use Check Your Inbox to finish verification. To return later, choose Create Account and Resume Account Setup. Names and shipping details are formatted during setup and editing.
+My Account → Account Details → Loyalty & Promotions stores an optional email preference. It starts off for new members. Saving only records the choice in the private account service. The preview uses it at verified checkout. It does not send campaigns or sync mailing lists.
 New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
 Your account photo and wishlist are saved to your profile. Choose your photo again if it was saved only in an older extension. Use My Orders to save products to My Wishlist. Store Favorites remains separate until store integration is complete. Open a product to check current pricing, options and availability. Google pictures require a Google identity that supplies a photo.
@@ -29,15 +31,15 @@ In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a 
 Private Checkout Checks
 The Magma server checks your active login, saved address and cart when you continue. It checks again as the preview moves between checkout steps. An Ecwid login alone cannot pass the Magma check. Keep the preview in one checkout tab. Starting another checkout replaces the previous approval in the same login session. After 30 minutes, return to the cart and continue again. You can stay signed in.
 
-Shopping Cart Preview · 1.20.0
+Shopping Cart Preview · 1.21.0
 Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 
 1. Open https://www.magmahookah.com/online-store/cart with a test item. While signed out, quantity, removal, promo code and shopping controls remain available. The cart offers Sign In To Checkout and Create Account. The store’s previous contact and delivery details stay hidden.
 2. Both links open MagmaHookah accounts. Finish signing in or setting up the account to return to the cart. A verification link opened in a separate tab can finish on My Account. Reopen your cart there.
 3. Review Ship To. Use Edit to select another saved address or Manage Addresses to make changes. Add an address in My Account if you do not have one. An older address without a recorded no-unit confirmation needs a single confirmation. Each new location with an empty unit field needs its own confirmation.
-4. Press Continue To Checkout. The preview checks the account, cart, email and delivery details. An unchanged, complete, confirmed address advances to Shipping Method. Choose a rate yourself. Edit can reopen delivery details. Validation errors, missing fields and unexpected store controls may require review.
+4. Press Continue To Checkout. The preview checks the account, cart, email and delivery details. An unchanged, complete, confirmed address advances to Shipping Method. A unit combined with the street is separated only when it matches your saved address. Choose a rate yourself. Edit can reopen delivery details. Validation errors, missing fields and unexpected store controls may require review.
 5. If the store has another active customer, checkout stops before transferring the address. If you opened a direct checkout link without reviewing the current cart, return to the cart first.
-6. Stop before paying. Age verification, required agreements, optional promotions, delivery rates and payment remain separate. The preview never chooses a rate, pays or places an order.
+6. Stop before paying. Age verification, required agreements, delivery rates and payment remain separate. The preview never chooses a rate, pays or places an order.
 7. Sign out. Confirm that no saved contact or delivery details show on the cart or active checkout. An open checkout in another tab should require sign-in again.
 
 This preview changes the experience only in the Chrome profile running it. Ecwid continues to process the order and may retain information in its own cart. This extension does not change production store access rules. Before launch, enforce membership on the store side and validate the payment handoff with an approved test order.

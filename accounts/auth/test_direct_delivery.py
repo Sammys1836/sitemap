@@ -23,6 +23,12 @@ bridge="""(()=>{
  addEventListener('message',e=>{
   if(!e.data?.fixture)return;
   if(e.data.fixture.kind===window.logoutAt)delete db['mh-preview-v1'];
+  if(e.data.fixture.kind==='mh-delivery-final'&&window.refreshOnFinal){
+   // Wix can recheck the account on the same frame during navigation.
+   const frame=e.source,origin=e.origin;
+   frame.postMessage({type:'mh:order-contact',pending:true,verified:false},origin);
+   setTimeout(()=>frame.postMessage({type:'mh:order-contact',pending:false,verified:true},origin),350);
+  }
   listeners[1](e.data.fixture,{id:'test',origin:e.origin,url:document.querySelector('iframe').src,tab:{id:7},frameId:window.storeFrame||1},
     v=>{frameReplies.push(v);e.ports[0].postMessage(v)});
  });
@@ -86,17 +92,24 @@ with sync_playwright() as pw:
  session={**t.session(),'user':t.USER,'expires_at':int(time.time())+3600}
  for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(390,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','previous-email'),(390,'','competing-profile'),(1280,'','no-address'),(390,'','profile-phone'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone'),
   (1280,'','ecwid-only'),(390,'','start-null'),(1280,'Unit 9','start-error'),
-  (390,'','check-denied'),(1280,'Unit 7','check-error'),(1280,'','final-denied'),(390,'','revoked')]:
+  (390,'','check-denied'),(1280,'Unit 7','check-error'),(1280,'','final-denied'),(390,'','revoked'),
+  (1280,'','refresh'),(390,'','changed-during-final'),
+  (390,'Unit 2','opt-in'),(1280,'Unit 2','opt-out'),(390,'Unit 2','loyalty-error'),
+  (1280,'3201','joined'),(390,'3201','joined'),(320,'Suite 2','joined'),(390,'3201','joined-refresh'),
+  (1280,'3201','joined-wrong'),(390,'3201','joined-edit'),(390,'3201','joined-denied')]:
   # The second visit retains the exact record confirmed on the first visit.
-  store.reset_checkout(negative,session)
+  store.reset_checkout('check-denied' if negative=='joined-denied' else negative,session)
+  store.promotions=negative in ('opt-out','loyalty-error')
   signed_out=negative in ('guest','ecwid-only')
-  saved=negative in ('repeat','paired','replace','redraw','unit-reset','persistent-reset','missing-email','pair-conflict','stale','profile-phone','previous-email','competing-profile')
+  saved=negative in ('repeat','paired','replace','redraw','unit-reset','persistent-reset','missing-email','pair-conflict','stale','profile-phone','previous-email','competing-profile','refresh','changed-during-final')
   if negative=='repeat':assert store.addresses[0]['no_unit_confirmed_at']
   elif not saved:store.addresses[0]['no_unit_confirmed_at']=None
   else:store.addresses[0]['no_unit_confirmed_at']='2026-12-21T10:00:00Z'
   writes=lambda:len([r for r in store.calls('/rest/v1/addresses') if r[0]=='PATCH'])
   before=writes()
   store.addresses[0]['line2']=line
+  if negative.startswith('joined'):
+   store.addresses[0].update(recipient='test shopper',city='north example beach',state='FL',zip='33101')
   store.addresses[0]['phone']='' if negative in ('profile-phone','no-phone') else '2125550100'
   store.profile['phone']='' if negative=='no-phone' else '2125550100'
   if negative=='no-address':addresses=store.addresses;store.addresses=[]
@@ -200,9 +213,42 @@ with sync_playwright() as pw:
   if negative=='validation':cf.evaluate("window.afterDelivery=()=>document.querySelector('.ec-form__row--continue button').onclick=()=>document.querySelector('#apt').setAttribute('aria-invalid','true');true")
   if negative=='cart':cf.evaluate("window.afterDelivery=()=>cart.cartId='different';true")
   if negative=='changed':cf.evaluate("window.afterDelivery=()=>document.querySelector('#apt').value='Unit 4';true")
+  if negative.startswith('joined'):
+   cf.evaluate("""([unit,wrong])=>{window.afterDelivery=()=>{
+    const street=document.querySelector('[autocomplete="shipping address-line1"]');
+    const apt=document.querySelector('#apt'),box=document.querySelector('#none');
+    const group=box.closest('section');
+    street.value+=' '+(wrong?'3202':unit);
+    apt.value='';group.hidden=false;
+    document.querySelector('[placeholder=City]').value='North Example Beach';
+    document.querySelector('[placeholder^=ZIP]').value='33101';
+    document.querySelector('[autocomplete="shipping address-level1"]').innerHTML='<option value="FL">Florida</option>';
+    window.bound=[];
+    for(const input of [street,apt])for(const type of ['input','change']){
+     input.addEventListener(type,()=>{
+      bound.push([type,street.value,apt.value,box.checked]);
+      if(input===apt&&type==='input')requestAnimationFrame(()=>group.hidden=!!apt.value.trim());
+     });
+    }
+   }}""",[line,negative=='joined-wrong'])
   if negative=='receipt':cf.evaluate("window.afterDelivery=()=>document.querySelector('.ec-cart-step__text').textContent='other@example.invalid';true")
   if negative=='late-logout':
    p.evaluate("window.logoutAt='mh-delivery-final'")
+  if negative in ('refresh','joined-refresh'):
+   p.evaluate("window.refreshOnFinal=true")
+  if negative=='changed-during-final':
+   cf.evaluate("""()=>{
+    const send=chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage=msg=>{
+     if(msg.kind==='mh-delivery-final')cart.items[0].quantity=2;
+     return send(msg);
+    };
+   }""")
+  if negative in ('opt-in','opt-out','loyalty-error'):
+   # A change on another tab must take precedence over the cart's old snapshot.
+   expect(cf.locator('#promo')).to_be_hidden()
+   expect(cf.locator('#promo')).not_to_be_checked()
+   if negative!='loyalty-error':store.promotions=negative=='opt-in'
   if negative=='signout':
    p.evaluate("window.logoutAt='mh-delivery-arm'")
   if negative!='terms':
@@ -217,7 +263,7 @@ with sync_playwright() as pw:
     print('PASS',width,negative,'blocked in cart')
     p.unroute(url);p.unroute(frame);continue
    cf.wait_for_function("out.includes('delivery')")
-  if negative in ('check-denied','check-error','final-denied','revoked'):
+  if negative in ('check-denied','check-error','final-denied','revoked','joined-denied'):
    if negative=='revoked':
     expect(cf.locator('input[name=method]')).to_be_visible()
     assert store.checks>=3
@@ -230,6 +276,7 @@ with sync_playwright() as pw:
    for selector in ['#apt','.ec-cart-step--email','#pay','input[name=method]']:
     expect(cf.locator(selector)).to_be_hidden()
    assert store.checks>0
+   if negative=='joined-denied':assert cf.evaluate('bound')==[]
    if negative=='revoked':
     assert store.checks>at_shipping
    else:
@@ -262,15 +309,19 @@ with sync_playwright() as pw:
   if negative=='validation':
    expect(cf.locator('#apt')).to_have_attribute('aria-invalid','true')
    expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
-  if negative=='edit':cf.locator('#apt').fill('Unit 9')
-  if not negative or negative in ('paired','repeat','replace','redraw','unit-reset','missing-email','previous-email','profile-phone'):
+  if negative in ('edit','joined-edit'):cf.locator('#apt').fill('Unit 9')
+  if not negative or negative in ('opt-in','opt-out','loyalty-error','paired','repeat','replace','redraw','unit-reset','missing-email','previous-email','profile-phone','joined','joined-refresh','refresh'):
    cf.wait_for_function("out.includes('shipping')",timeout=4800)
+   if negative in ('joined','joined-refresh'):
+    assert cf.evaluate('bound')==[[kind,'1 First St',line,False] for kind in ['input','input','change','change']]
    if saved or line:assert writes()==before
    else:assert writes()==before+1 and store.addresses[0]['no_unit_confirmed_at']
    confirmations=[] if line else (['confirmed','reset','confirmed'] if negative=='unit-reset' else ['confirmed'])
-   assert cf.evaluate('out')==['email','address','delivery']+confirmations+['shipping'],cf.evaluate('out')
+   marketing=['promo'] if negative=='opt-in' else []
+   assert cf.evaluate('out')==['email','address','delivery']+marketing+confirmations+['shipping'],cf.evaluate('out')
    expect(cf.locator('input[name=method]')).to_be_visible()
    assert store.ticket and store.checks>=3
+   if negative in ('refresh','joined-refresh'):assert store.checks>=4
    replies=p.evaluate("JSON.stringify(frameReplies)")
    assert store.ticket not in replies and session['access_token'] not in replies
    expect(cf.locator('input[name=method]')).not_to_be_checked()
@@ -285,8 +336,15 @@ with sync_playwright() as pw:
    if negative=='persistent-reset':
     assert cf.evaluate('out')==['email','address','delivery','confirmed','reset','confirmed','reset']
     expect(cf.locator('#none')).not_to_be_checked()
+   elif negative in ('joined-wrong','joined-edit'):
+    assert 'confirmed' not in cf.evaluate('out')
+    expect(cf.locator('#apt')).to_have_value('Unit 9' if negative=='joined-edit' else '')
+    expect(cf.locator('[autocomplete="shipping address-line1"]')).to_have_value('1 First St '+('3201' if negative=='joined-edit' else '3202'))
+   elif negative=='changed-during-final':
+    assert cf.evaluate('out')==['email','address','delivery','confirmed']
+    assert cf.evaluate('cart.items[0].quantity')==2
    elif negative not in ['validation','late-logout']:assert 'confirmed' not in cf.evaluate('out')
-  if negative in ('cart','receipt','signout','terms','late-logout'):
+  if negative in ('cart','receipt','signout','terms','late-logout','changed-during-final'):
    expect(cf.locator('#apt')).to_be_hidden()
    expect(cf.locator('[data-mh-checkout-gate]')).to_be_visible()
   else:expect(cf.locator('#apt')).to_be_visible()

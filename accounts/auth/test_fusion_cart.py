@@ -50,10 +50,10 @@ window.Ecwid={getOwnerId:()=>126092259,Cart:{get:cb=>cb(cart)},OnCartChanged:{ad
 function add(){cart={items:[{product:{name:"Cosmo Shot Bowl",id:800709690,price:19.99},quantity:1,options:{Color:"Black"}}],subtotal:19.99};changed(cart)}
 </script>"""
 
-def status(p,member=False,pending=False):
+def status(p,member=False,pending=False,promotions=None):
  p.evaluate("""args=>document.querySelector('iframe').contentWindow.postMessage(
-   {type:'mh:order-contact',verified:args.member,pending:args.pending,cart:true},'https://wix.ecwid.com')""",
-   dict(member=member,pending=pending))
+   {type:'mh:order-contact',verified:args.member,pending:args.pending,promotions:args.promotions,cart:true},'https://wix.ecwid.com')""",
+   dict(member=member,pending=pending,promotions=promotions))
 
 def private_contact(f):
  # Check the rendered UI, including the extension's open shadow roots.
@@ -74,6 +74,7 @@ def signed_out(f):
   assert link.bounding_box()['height']>=44
  expect(action.locator('.go')).to_be_hidden()
  expect(f.locator('#loyalty')).to_be_hidden()
+ expect(f.locator('#loyalty')).not_to_be_checked()
  expect(f.locator('.ec-cart__agreement')).to_be_hidden()
  private_contact(f)
  assert f.evaluate('advanced===0 && document.documentElement.scrollWidth<=innerWidth')
@@ -125,8 +126,8 @@ with sync_playwright() as pw:
    const rect=selector=>document.querySelector(selector).getBoundingClientRect();
    return [
     rect('.ec-cart__products').top-rect('#mh-fusion-cart').bottom,
-    rect('.ec-cart__email').top-rect('.ec-cart__credits-and-coupons').bottom,
-    rect('.ec-cart__agreement').top-rect('.ec-cart__email').bottom,
+    rect('.ec-cart__agreement').top-rect('.ec-cart__credits-and-coupons').bottom,
+    rect('[data-mh-box=action]').top-rect('.ec-cart__agreement').bottom,
     rect('[data-mh-box=shop]').top-rect('.ec-cart__products').bottom,
     document.documentElement.scrollWidth-innerWidth
    ];
@@ -145,20 +146,21 @@ with sync_playwright() as pw:
    f.evaluate("document.querySelector('.ec-cart__credits-and-coupons[hidden]').remove()")
   f.evaluate("cart.items=cart.items.slice(0,1);document.querySelector('#ec-cart-email-input').value='test@example.invalid';update()")
   expect(el.locator('small')).to_have_text('1 Item')
-  # Account changes cannot change loyalty or mandatory consent.
+  # A stored email or a site default never supplies consent.
   expect(f.locator('.signin')).to_be_hidden()
   expect(f.locator('.create')).to_be_hidden()
   private_contact(f)
-  expect(f.locator('#loyalty')).to_be_visible()
-  expect(f.locator('#loyalty')).to_be_checked()
+  expect(f.locator('#loyalty')).to_be_hidden()
+  expect(f.locator('#loyalty')).not_to_be_checked()
+  expect(f.locator('.ec-cart__email')).to_be_hidden()
   expect(f.locator('input[required]')).not_to_be_checked()
-  f.locator('#loyalty').uncheck()
+  status(p,member=True,promotions=True)
   f.evaluate("chrome.runtime.sendMessage=async()=> 'unavailable';true")
   f.locator('.go').click()
   expect(f.locator('[data-mh-box=action] [role=status]')).not_to_be_empty()
   expect(f.locator('.go')).to_be_enabled()
   private_contact(f)
-  expect(f.locator('#loyalty')).to_be_visible()
+  expect(f.locator('#loyalty')).to_be_hidden()
   expect(f.locator('#loyalty')).not_to_be_checked()
   expect(f.locator('input[required]')).not_to_be_checked()
   assert f.evaluate('advanced===0')
@@ -196,10 +198,12 @@ with sync_playwright() as pw:
   expect(el.locator('small')).to_have_text('1 Item')
   assert f.evaluate('cart.items[0].options.Color')=='White'
   signed_out(f)
-  status(p,member=True)
+  explicit=w in (390,1120)
+  status(p,member=True,promotions=True if explicit else 'true')
   f.evaluate("chrome.runtime.sendMessage=async()=>({status:'ready',nonce:'mock-approval'});true")
-  expect(f.locator('#loyalty')).to_be_visible()
+  expect(f.locator('#loyalty')).to_be_hidden()
   expect(f.locator('#loyalty')).not_to_be_checked()
+  expect(f.locator('.go')).to_be_visible()
   private_contact(f)
   if w in (390,1120):
    f.locator('.ec-cart').screenshot(path=f'/tmp/edit-cart-member-{p.viewport_size["width"]}.png')
@@ -207,9 +211,44 @@ with sync_playwright() as pw:
   expect(f.locator('[data-mh-box=action] [role=status]')).to_contain_text('required')
   private_contact(f)
   assert f.evaluate('advanced===0')
-  f.locator('.ec-cart__agreement input').check()
+  expect(f.locator('#loyalty')).not_to_be_checked()
+  f.evaluate("""() => {
+   const box=document.querySelector('#loyalty');
+   box.checked=true;
+   const wrapper=document.querySelector('.ec-cart__agreement');
+   wrapper.insertAdjacentHTML('beforeend',`
+    <div class="form-control"><input type="checkbox" id="form-control__checkbox-accept-marketing" checked>
+     <label class="form-control__inline-label" for="form-control__checkbox-accept-marketing">Sign Up For Our Loyalty Program & Receive Promotions</label></div>
+    <p role="alert">Check your age</p><label><input type="checkbox" id="age">I am 21 or older</label>
+    <label><input type="checkbox" aria-required="true" checked id="required-marketing">Loyalty</label>`);
+   window.choices=[];
+   wrapper.addEventListener('change',e=>{if(e.target.id==='form-control__checkbox-accept-marketing')choices.push(e.target.checked)});
+  }""")
+  native=f.locator('#form-control__checkbox-accept-marketing')
+  expect(native).to_be_hidden()
+  expect(native).not_to_be_checked()
+  expect(f.locator('#loyalty')).not_to_be_checked()
+  expect(f.get_by_text('Sign Up For Our Loyalty Program')).to_be_hidden()
+  expect(f.get_by_text('Check your age')).to_be_visible()
+  expect(f.locator('#age')).to_be_visible()
+  expect(f.locator('#age')).not_to_be_checked()
+  expect(f.locator('#required-marketing')).to_be_visible()
+  expect(f.locator('#required-marketing')).to_be_checked()
+  f.evaluate("""() => {
+   const label=document.querySelector('.form-control__inline-label');
+   label.outerHTML='<span class="form-control__inline-label">Receive Promotions</span><div class="form-control__error">Please review your agreement</div>';
+  }""")
+  expect(f.locator('.form-control__inline-label')).to_be_hidden()
+  expect(f.locator('.form-control__error')).to_be_visible()
+  f.locator('.ec-cart__agreement input[required]').check()
   f.locator('.go').click()
   f.wait_for_function('advanced===1',timeout=2000)
+  assert native.is_checked()==explicit
+  assert f.locator('#loyalty').is_checked()==explicit
+  assert f.evaluate('choices')==([False,True] if explicit else [False])
+  expect(f.locator('#age')).not_to_be_checked()
+  status(p,member=True,promotions=False)
+  expect(native).not_to_be_checked()
   expect(f.get_by_text('Old Cart')).to_be_hidden()
   expect(f.get_by_text('Original Checkout')).to_be_hidden()
   expect(el).to_be_visible()
