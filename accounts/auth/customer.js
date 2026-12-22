@@ -387,6 +387,10 @@ export function mountCustomerArea(host,options={}){
   if(!closed){signIn();if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';}
  });
  return {navigate(key){
+   if(key==='signin'){
+    if(!current&&!busy&&!closed&&!app.querySelector('form[data-key=login]'))signIn();
+    return;
+   }
    if(key==='home'&&tab==='home'&&app.querySelector('.banner'))return;
    if(!['home','wishlist','orders','addresses','details','logout'].includes(key))return;
    run(()=>choose(key));

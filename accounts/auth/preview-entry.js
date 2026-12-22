@@ -38,9 +38,19 @@ style.textContent+=`
 #QUICK_ACTION_BAR .mh-preview-hello{display:block;max-width:18vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font:500 10px/14px Sora,Arial,sans-serif;color:#fff}
 `;
 const phoneLink=document.createElement('a');
-phoneLink.setAttribute('aria-label','My Account');phoneLink.href=dest;phoneLink.className='mh-phone-account';
+phoneLink.innerHTML='<svg class="mh-guest-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/></svg>';
+phoneLink.addEventListener('click',e=>{
+ if(greeting||!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(here()&&unit){view(false);unit.navigate('signin');}
+ else location.assign(dest);
+},true);
+phoneLink.href=dest;phoneLink.className='mh-phone-account';
 style.textContent+=`
 #SITE_HEADER[data-mh-phone] .mh-phone-account{position:absolute;top:50%;transform:translateY(-50%);left:3px;width:44px;height:44px;display:grid;place-items:center;z-index:7;pointer-events:auto;text-decoration:none;color:white}
+#SITE_HEADER[data-mh-phone] .mh-phone-account .mh-guest-icon{display:block;box-sizing:border-box;width:34px;height:34px;padding:5px;border:1px solid #ffffff18;border-radius:50%;background:#ffffff0c;color:#ff4169}
+#SITE_HEADER[data-mh-phone] .mh-phone-account:focus-visible{outline:2px solid #ff6685;border-radius:50%}
+#SITE_HEADER[data-mh-phone] .mh-phone-account[data-mh-preview-user] .mh-guest-icon,
 #SITE_HEADER[data-mh-phone] .mh-phone-account em{display:none!important}
 #SITE_HEADER[data-mh-phone] .mh-phone-account .mh-preview-avatar{width:34px;height:34px;font-size:13px}
 html[data-mh-landscape] #SITE_HEADER[data-mh-phone] .mh-phone-account{left:calc(10px + var(--mh-inset,0px))}
@@ -85,7 +95,9 @@ const bindMenu=accountMenu(async key=>{
  location.assign(dest+(key==='home'?'':'?mhTab='+key));
 });
 function syncGreeting(){
- const header=greeting&&document.querySelector('#SITE_HEADER[data-mh-phone]');
+ const header=!stopped&&document.querySelector('#SITE_HEADER[data-mh-phone]');
+ const name=greeting?'My Account':'Sign In Or Create Account';
+ if(phoneLink.getAttribute('aria-label')!==name)phoneLink.setAttribute('aria-label',name);
  if(header){if(phoneLink.parentElement!==header)header.append(phoneLink);}
  else if(phoneLink.isConnected)phoneLink.remove();
  const a=greeting&&(header?phoneLink:document.querySelector(shortcut)||document.querySelector(mobile));

@@ -46,6 +46,10 @@ export function accountMenu(select){
  function click(e){
   if(!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();e.stopImmediatePropagation();
+  // The portrait is the direct dashboard link. The greeting keeps its shortcut menu.
+  if(anchor.classList.contains('mh-phone-account')||!e.target.closest('.mh-preview-hello')){
+   close();select('home');return;
+  }
   if(pinned)return close();
   pinned=true;open();
   if(!e.detail)buttons[0].focus();
