@@ -173,9 +173,12 @@ with sync_playwright() as pw:
  expect(phone).to_have_text('Hi, Test')
  expect(phone.locator('.mh-preview-avatar img')).to_be_visible()
  assert phone.bounding_box()['height']<=60
- for width in [320,330,375,390,430,480,844]:
+ for width in [320,330,360,375,390,412,430,480,844,320]:
   p.set_viewport_size({'width':width,'height':720})
+  p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))')
   logo=p.locator('[data-mh-word] img').bounding_box()
+  assert abs(logo['x']+logo['width']/2-width/2)<.5,(width,logo)
+  assert abs(logo['width']-min(224,p.locator('#SITE_HEADER[data-mh-phone]').bounding_box()['width']-196))<1,(width,logo)
   box=phone.bounding_box()
   assert logo['x']>=0 and logo['x']+logo['width']<=box['x'] and box['x']+box['width']<=width-48,(width,logo,box)
  p.set_viewport_size({'width':320,'height':720})
