@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MagmaHookah Account Preview",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "minimum_chrome_version": "102",
   "incognito": "not_allowed",
   "permissions": [
@@ -28,7 +28,7 @@
       "js": [
         "sso-frame.js",
         "session-frame.js",
-        "checkout-frame.js"
+        "checkout-frame.js", "fusion-cart.js"
       ],
       "run_at": "document_idle"
     }

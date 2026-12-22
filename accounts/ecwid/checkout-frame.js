@@ -56,7 +56,7 @@
       port.postMessage({ type: 'declined' }); port.close(); return;
     }
     const deadline = Date.now() + 14000;
-    let phase = 'new', signedId, cartId, proof;
+    let phase = 'new', signedId, cartId, proof, allowGuest=false;
     const stop = (ok = false, reason) => {
       if (active?.stop !== stop) return;
       active = null;
@@ -80,15 +80,19 @@
       const [c, cart] = await Promise.all([
         new Promise(ok => api.Customer.get(ok)), new Promise(ok => api.Cart.get(ok))
       ]);
-      const email = normalize(c?.email);
-      if(c?.ownerId!==owner||!positive(c.id)||!/^\S+@\S+$/.test(email))throw Error('identity');
+      // The preview shopper explicitly confirmed a delivery address. This
+      // never signs in to Ecwid or grants access to native account data.
+      const guest = allowGuest && c===null && Number(api.getOwnerId?.())===owner;
+      const email = normalize(guest?document.querySelector(selector)?.value:c?.email);
+      const identity = guest?'guest':c?.id;
+      if((!guest&&(c?.ownerId!==owner||!positive(identity)))||!/^\S+@\S+$/.test(email))throw Error('identity');
       if(cart?.items?.length===0)throw Error('empty');
       ensure(typeof cart?.cartId === 'string' && cart.cartId.trim() && Array.isArray(cart.items) &&
         cart.items.some(item => positive(item?.quantity) && positive(item.product?.id)));
       ensure([cart.email, cart.customerEmail].every(v => v == null || (typeof v === 'string' &&
         (!v.trim() || normalize(v) === email))));
-      if (signedId !== undefined) ensure(c.id === signedId && cart.cartId === cartId);
-      signedId = c.id; cartId = cart.cartId;
+      if (signedId !== undefined) ensure(identity === signedId && cart.cartId === cartId);
+      signedId = identity; cartId = cart.cartId;
       const bytes = new TextEncoder().encode(id + '\n' + email);
       const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       if(!expected.every((x,i) => x === proof[i]))throw Error('identity');
@@ -113,6 +117,7 @@
         if (phase === 'new' && data?.type === 'verify') {
           phase = 'checking';
           proof = data.proof;
+          allowGuest = data.guest===true && !!document.querySelector('.ec-store__cart-page');
           ensure(proof instanceof Uint8Array && proof.length === 32);
           const email = await inspect();
           if (!document.querySelector('.ec-store__cart-page')) {

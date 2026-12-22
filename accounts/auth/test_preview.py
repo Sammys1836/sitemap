@@ -157,6 +157,14 @@ with sync_playwright() as pw:
   card.locator('button').click()
   expect(card.get_by_role('status')).to_contain_text('Add an item')
   assert frame.evaluate('applied.length')==1
+  frame.evaluate("user=null;cart.items=[{quantity:1,product:{id:22}}];document.querySelector('input').value='other@example.test'")
+  card.locator('button').click()
+  expect(card.get_by_role('status')).to_contain_text('same email')
+  assert frame.evaluate('applied.length')==1
+  frame.evaluate("document.querySelector('input').value='local@example.invalid'")
+  card.locator('button').click()
+  expect(card.get_by_role('status')).to_contain_text('Address applied')
+  assert frame.evaluate('applied.length')==2
   p.evaluate("history.pushState(null,'','/online-store/checkout')")
   expect(card).to_have_count(0)
   expect(p.locator('#mh-private-preview')).to_have_count(0)

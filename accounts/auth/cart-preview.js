@@ -70,11 +70,11 @@ export function cartPreview(client){
       note.textContent='The address changed. Refresh your cart to review it.';
       return;
      }
-     await makeCheckout(frame).useAddress(fresh,user.email,current);
+     await makeCheckout(frame).useAddress(fresh,user.email,current,true);
      note.textContent='Address applied. Review your delivery details at checkout.';
     }catch(e){
      note.textContent=e.message==='empty'?'Add an item before choosing a shipping address.':
-      e.message==='identity'?'Sign in to the store with the same email, or enter your address at checkout.':
+      e.message==='identity'?'Check that the cart uses the same email as My Account, or enter your address at checkout.':
       'Check your delivery details in Ecwid. You can still enter them at checkout.';
      apply.disabled=false;
     }finally{menu.disabled=false;}

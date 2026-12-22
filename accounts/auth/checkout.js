@@ -40,7 +40,7 @@ function shippingOnly(a) {
 
 export function makeCheckout(frame) {
   return {
-    async useAddress(address, email, stillSignedIn=()=>true) {
+    async useAddress(address, email, stillSignedIn=()=>true, confirmedGuest=false) {
       if (pending.has(frame) || !currentFrame(frame) || typeof email !== 'string' ||
           !/^[^\s@]+@[^\s@]+$/.test(email.trim())) throw new Error(unavailable);
       const shipping = shippingOnly(address);
@@ -81,7 +81,7 @@ export function makeCheckout(frame) {
                 port.postMessage({ type: 'apply', shipping });
               } else finish(sent && data?.type === 'applied', data?.reason);
             };
-            port.postMessage({ type: 'verify', proof });
+            port.postMessage({ type: 'verify', proof, guest:confirmedGuest && /^\/online-store\/cart\/?$/.test(location.pathname) });
           }
           const timer = setTimeout(cancel, 15000);
           if (!current()) return cancel();
