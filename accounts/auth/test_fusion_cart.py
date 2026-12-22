@@ -4,17 +4,50 @@ import os
 origin='https://www.magmahookah.com'
 url='https://wix.ecwid.com/wix/app/store/?deviceType=desktop&viewMode=site&compId=TPASection_mhdutxbi'
 script=Path('preview/fusion-cart.js').read_text()
-mock="""<style>body{margin:0;background:black;color:white}</style><div class="ec-store"><button class="grid-product__button">Add To Cart</button></div>
+mock="""<meta charset="utf-8"><style>body{margin:0;background:black;color:white;font:14px Sora,Arial,sans-serif}
+.ec-cart-item{display:flex;align-items:center;gap:10px;border-top:1px solid #ffffff22;padding:16px 0}
+.ec-cart-item__wrap{flex:1;min-width:0}.ec-cart-item img{width:60px;height:60px;object-fit:contain}
+.ec-cart-item__name{font-weight:bold} .ec-cart-item__options{color:#c8bec4;margin:6px 0}
+button,select,input{min-height:40px;border-radius:9px;font:inherit;color:white;background:#15141a;border:1px solid #574049;padding:6px 9px}
+button{cursor:pointer;color:#ff8ba0} .ec-cart-coupon__wrap{display:flex;gap:7px;margin-top:8px}
+input{width:100%;box-sizing:border-box}td:last-child{text-align:right}td{padding:5px 0}
+.ec-cart-coupon__button--apply button{background:#5a1628;color:white}
+[role=alert]{color:#ff99ae;margin-top:6px}
+</style><div class="ec-store"><button class="grid-product__button">Add To Cart</button></div>
 <script>
-let cart={items:[],subtotal:0},changed,calls=0;
-function show(){document.querySelector('.ec-store').className='ec-store ec-store__cart-page';document.querySelector('.ec-store').innerHTML='<div class="ec-cart"><div class="ec-cart__sidebar">Quantity and Promo Code</div><div class="ec-cart__body">Order Email</div></div>'}
+let cart={items:[],subtotal:0},changed,calls=0,valid=false;
+function total(){
+ const t=document.querySelector('.ec-cart__summary');
+ t.innerHTML='<tr><td>Subtotal</td><td>$'+cart.subtotal.toFixed(2)+'</td></tr>'+(valid?'<tr><td>Discount</td><td>−$5.00</td></tr>':'')+'<tr><td><b>Total</b></td><td><b>$'+(cart.subtotal-(valid?5:0)).toFixed(2)+'</b></td></tr>';
+}
+function show(){
+ const store=document.querySelector('.ec-store');
+ store.className='ec-store ec-store__cart-page';
+ const coupon='<div class="ec-cart__credits-and-coupons"><div class="ec-cart-coupon">Promo Code<div class="ec-cart-coupon__wrap"><form class="ec-cart-coupon__input"><input aria-label="Promo Code" placeholder="Enter Promo Code"></form><div class="ec-cart-coupon__button--apply"><button>Apply</button></div></div><div role="alert"></div></div></div>';
+ store.innerHTML='<div class="ec-cart"><div class="ec-cart__sidebar"><div class="ec-cart__sidebar-inner"><div class="ec-page-title">Old Cart</div><div class="ec-cart__products"></div><table class="ec-cart__summary"></table>'+(innerWidth>760?coupon:'')+'</div></div><div class="ec-cart__body"><div class="ec-cart-step--email"><div class="ec-cart__email">Order Email</div>'+(innerWidth<=760?coupon:'')+'</div></div></div>';
+ document.querySelector('.ec-cart-coupon button').onclick=()=>{valid=document.querySelector('input').value==='TEST5';document.querySelector('[role=alert]').textContent=valid?'Promo applied':'Invalid promo code';total()};
+ rows();
+}
+function rows(){
+ const list=document.querySelector('.ec-cart__products');list.replaceChildren();
+ cart.items.forEach((item,index)=>{
+ const row=document.createElement('div');row.className='ec-cart-item';
+ row.innerHTML='<img src="https://d2j6dbq0eux0bg.cloudfront.net/images/126092259/sample.png"><div class="ec-cart-item__wrap"><div class="ec-cart-item__name">Cosmo Shot Bowl</div><div class="ec-cart-item__options">Color · '+item.options.Color+'</div><label class="ec-cart-item__count">Qty <select><option>1</option><option>2</option><option>3</option></select></label></div><button class="ec-cart-item__control-inner">Remove</button>';
+ row.querySelector('select').value=item.quantity;
+ row.querySelector('select').onchange=e=>{item.quantity=+e.target.value;update()};
+ row.querySelector('button').onclick=()=>{cart.items.splice(index,1);update()};
+ list.append(row);
+ });total();
+}
+function update(){cart.subtotal=cart.items.reduce((s,i)=>s+i.quantity*i.product.price,0);rows();changed(cart)}
 window.Ecwid={getOwnerId:()=>126092259,Cart:{get:cb=>cb(cart)},OnCartChanged:{add:cb=>changed=cb},openPage:p=>{if(p==='cart'){calls++;show()}}};
-function add(){cart={items:[{product:{name:"Cosmo Shot Bowl",id:800709690,price:19.99,mediaItem:{image160pxUrl:"https://d2j6dbq0eux0bg.cloudfront.net/images/126092259/sample.png"}},quantity:1,options:{Color:"Black"}}],subtotal:19.99};changed(cart)}
+function add(){cart={items:[{product:{name:"Cosmo Shot Bowl",id:800709690,price:19.99},quantity:1,options:{Color:"Black"}}],subtotal:19.99};changed(cart)}
 </script>"""
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
- for w in [390,1120]:
+ for w in [320,390,1120]:
   p=b.new_page(viewport=dict(width=w,height=750))
+  p.set_default_timeout(2600)
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.route('**/*',lambda r:r.abort())
@@ -29,21 +62,42 @@ with sync_playwright() as pw:
   f.evaluate('add()')
   el=f.locator('#mh-fusion-cart')
   expect(el).to_be_visible()
-  expect(el.locator('footer')).to_contain_text('$19.99')
-  expect(f.locator('.ec-cart')).to_be_hidden()
+  expect(f.get_by_text('Old Cart')).to_be_hidden()
+  expect(f.locator('.ec-cart__email')).to_be_hidden()
   assert f.evaluate('calls===1 && document.documentElement.scrollWidth<=innerWidth')
-  el.screenshot(path=f'/tmp/new-cart-{w}.png')
-  f.evaluate("cart.items[0].quantity=2;cart.subtotal=39.98;changed({...cart})")
+  f.locator('select').select_option('2')
   expect(el.locator('small')).to_have_text('2 Items')
-  el.locator('.go').click()
-  expect(f.locator('.ec-cart')).to_be_visible()
-  f.evaluate("document.querySelector('.ec-store').className='ec-store';")
+  expect(f.locator('table')).to_contain_text('$39.98')
+  f.get_by_label('Promo Code').fill('NO')
+  f.get_by_text('Apply',exact=True).click()
+  expect(f.get_by_role('alert')).to_have_text('Invalid promo code')
+  # Ecwid can redraw its form and totals after rejecting a code.
+  f.evaluate('''()=>{const box=document.querySelector('.ec-cart__credits-and-coupons');
+    const next=box.cloneNode(true);next.querySelector('button').onclick=box.querySelector('button').onclick;box.replaceWith(next);
+    const table=document.querySelector('table');table.replaceWith(table.cloneNode(true))}''')
+  p.wait_for_timeout(500)
+  f.get_by_label('Promo Code').fill('TEST5')
+  f.get_by_text('Apply',exact=True).click()
+  expect(f.locator('table')).to_contain_text('$34.98')
+  expect(f.locator('.ec-cart__email')).to_be_hidden()
+  assert f.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  f.locator('.ec-cart').screenshot(path=f'/tmp/edit-cart-{w}.png')
+  f.evaluate("cart.items.push({...cart.items[0],quantity:1,options:{Color:'White'}});update()")
+  p.set_viewport_size({'width':390 if w>760 else 1120,'height':750})
   p.wait_for_timeout(480)
-  f.evaluate('show()')
+  expect(f.get_by_label('Promo Code')).to_have_value('TEST5')
+  f.get_by_text('Remove',exact=True).first.click()
+  expect(el.locator('small')).to_have_text('1 Item')
+  assert f.evaluate('cart.items[0].options.Color')=='White'
+  f.locator('.go').click()
+  expect(f.locator('.ec-cart__email')).to_be_visible()
+  f.get_by_text('Back To Shopping Cart',exact=False).click()
   expect(el).to_be_visible()
-  el.get_by_text('Edit Items').click()
-  expect(f.locator('.ec-cart__sidebar')).to_be_visible()
-  assert not errors, errors
-  print('PASS cart add, refresh, checkout handoff, direct cart and edit',w)
+  expect(f.locator('table')).to_contain_text('$14.99')
+  f.get_by_text('Remove',exact=True).click()
+  expect(f.get_by_text('Your cart is empty.')).to_be_visible()
+  expect(f.locator('.go')).to_have_count(0)
+  assert not errors,errors
+  print('PASS quantity, variant removal, valid/invalid promo, checkout, empty',w)
   p.close()
  b.close()

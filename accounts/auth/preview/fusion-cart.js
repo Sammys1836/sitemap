@@ -11,95 +11,141 @@
  const page=()=>document.querySelector(selector);
  const safe=()=>api===window.Ecwid&&Number(api?.getOwnerId?.())===owner;
  const count=c=>Array.isArray(c?.items)?c.items.reduce((v,x)=>v+x.quantity,0):NaN;
- let api,last,armed,painted=-1,back,seq=0,root,host,original,oldStyle,review=true;
- const price=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+ let api,last,armed,back,seq=0,root,host,original,review=true,parts=[];
  const css=`
- :host{display:block!important;color:#fbf9fc;font:500 14px/1.5 Sora,Arial,sans-serif;text-align:left;padding:6px 0 24px}
- *{box-sizing:border-box;min-width:0}
- main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(285px,1fr);gap:20px;align-items:start}
- section,aside{border:1px solid #46323b;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 90% -40%,#63182d,transparent 63%),linear-gradient(130deg,#211e24,#100f14 85%);padding:23px}
- h1,h2,p{margin:0}h1,h2{font-size:21px;line-height:1.2;letter-spacing:-.6px}
+ :host{display:block;color:#fbf9fc;font:500 14px/1.5 Sora,Arial,sans-serif;min-width:0}
+ *{box-sizing:border-box}header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ h1,h2{margin:0;font-size:21px;line-height:1.25;letter-spacing:-.6px}
  h1:before,h2:before{content:'';display:inline-block;height:1em;width:3px;margin-right:10px;background:#ff2556;vertical-align:-.1em;border-radius:4px}
- header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
- small{color:#ffadbe;border-radius:16px;padding:4px 10px;background:#ff375519;border:1px solid #fa436533;font-size:12px}
- article{display:grid;align-items:center;grid-template-columns:82px minmax(0,1fr) auto;gap:16px;padding:20px 0;border-bottom:1px solid #ffffff14}
- figure{margin:0;display:grid;place-items:center;background:linear-gradient(145deg,#ffffff0e,#09090d);border:1px solid #ffffff18;border-radius:14px;height:82px;color:#ff7391}
- img{width:100%;height:80px;object-fit:contain;padding:5px}
- b{font-size:16px;overflow-wrap:anywhere}p{font-size:13px;color:#d0c7ce;overflow-wrap:anywhere;margin-top:5px}
- footer{margin-top:21px;padding-top:15px;border-top:1px solid #ffffff20;font-size:16px}
- footer b{font-size:21px}
- a,button{font:inherit;color:#ff839f;cursor:pointer;background:none;border:0;padding:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+ small{color:#ffadbe;border-radius:16px;padding:4px 10px;background:#ff375519;border:1px solid #fa436533;font-size:12px;white-space:nowrap}
+ p{font-size:13px;color:#d0c7ce;margin:0 0 12px}
+ a,button{font:inherit;color:#ff839f;cursor:pointer;background:none;border:0;padding:0;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
  button:hover,a:hover{color:white}
- .go{margin-top:20px;background:linear-gradient(160deg,#b5183c,#4c0e20);color:white;border:1px solid #ff3863;border-radius:12px;min-height:52px;font-weight:600;width:100%}
+ .go{background:linear-gradient(160deg,#b5183c,#4c0e20);color:white;border:1px solid #ff3863;border-radius:12px;min-height:52px;font-weight:600;width:100%;justify-content:center}
  .go:hover{background:#a21336}
- nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
- nav button{color:#eee}aside button:last-child{width:100%}
  :focus-visible{outline:2px solid #ff7591;outline-offset:2px}
- @media(max-width:760px){main{grid-template-columns:1fr;gap:12px}section,aside{padding:16px}article{grid-template-columns:60px 1fr;gap:10px}figure{height:60px;grid-row:span 2}img{height:58px}article>b{grid-column:2}h1,h2{font-size:18px}nav{font-size:13px;gap:4px}b{font-size:15px}}
+ @media(max-width:760px){h1,h2{font-size:18px}}
  `;
- function restore(){
-  if(original){
-   if(oldStyle)original.style.setProperty('display',...oldStyle);
-   else original.style.removeProperty('display');
-  }
-  host?.remove();host=original=oldStyle=null;
+ // Keep store-controlled nodes in place, including their event handlers, form
+ // ownership, variant identity and error messages. Only change presentation.
+ const layout=document.createElement('style');
+ layout.textContent=`
+ [data-mh-review]{--pad:22px;--gap:20px;isolation:isolate;align-items:start;grid-template-columns:minmax(0,1.55fr) minmax(305px,1fr);column-gap:var(--gap);padding:0;margin:0 auto;color:white}
+ [data-mh-review] [data-mh-box]{box-sizing:border-box;min-width:0;max-width:100%}
+ [data-mh-review] [data-mh-box=panel]{align-self:stretch;z-index:-1;pointer-events:none;border:1px solid #46323b;border-radius:20px;background:radial-gradient(ellipse at 90% -40%,#63182d,transparent 63%),linear-gradient(130deg,#211e24,#100f14 85%)}
+ [data-mh-review] [data-mh-box=heading]{padding:var(--pad) var(--pad) 16px}
+ [data-mh-review] [data-mh-box=action]{padding:16px var(--pad) var(--pad)}
+ [data-mh-review] [data-mh-box=shop]{padding:6px var(--pad) 12px}
+ [data-mh-review] [data-mh-box=coupon]{padding-top:12px}
+ [data-mh-review] .ec-cart-item__count select{cursor:pointer;color-scheme:dark}
+ [data-mh-review] .ec-cart-item__control-inner{cursor:pointer}
+ [data-mh-review] .ec-cart-coupon__wrap{min-width:0}
+ [data-mh-review] .ec-cart-coupon__input{min-width:0;flex:1}
+ [data-mh-review] .ec-cart-coupon__button--apply button{min-height:44px}
+ @media(max-width:760px){[data-mh-review]{--pad:14px;--gap:12px;grid-template-columns:minmax(0,1fr)}}
+ `;
+ document.head.append(layout);
+ const changes=new Map();
+ function set(el,key,val){
+  let map=changes.get(el);
+  if(!map){map=new Map();changes.set(el,map);}
+  if(!map.has(key))map.set(key,[el.style.getPropertyValue(key),el.style.getPropertyPriority(key)]);
+  el.style.setProperty(key,val,'important');
  }
- function native(edit){
+ function restore(){
+  for(const [el,map] of changes){
+   for(const [key,[v,p]] of map)if(v)el.style.setProperty(key,v,p);else el.style.removeProperty(key);
+   el.removeAttribute('data-mh-box');
+  }
+  changes.clear();
+  for(const el of parts)el.remove();
+  original?.removeAttribute('data-mh-review');
+  host=original=null;parts=[];snapshot=null;
+ }
+ function block(role,html=''){
+  const el=document.createElement('div');
+  el.dataset.mhBox=role;
+  const shadow=el.attachShadow({mode:'open'});
+  shadow.innerHTML='<style>'+css+'</style>'+html;
+  original.append(el);parts.push(el);
+  return el;
+ }
+ function checkout(){
   const node=original;
   review=false;restore();
-  if(node?.isConnected){
-   back=document.createElement('div');
-   const r=back.attachShadow({mode:'open'});
-   r.innerHTML='<style>'+css+'</style><button type="button">← Back To Shopping Cart</button>';
-   r.querySelector('button').onclick=()=>{back.remove();review=true;paint();host?.scrollIntoView({block:'start'});};
-   node.before(back);
-  }
-  const dest=node?.querySelector(edit?'.ec-cart__sidebar':'.ec-cart__body')||node;
-  dest?.scrollIntoView({block:'start'});
+  if(!node?.isConnected)return;
+  back=document.createElement('div');
+  const r=back.attachShadow({mode:'open'});
+  r.innerHTML='<style>'+css+'</style><button type="button">← Back To Shopping Cart</button>';
+  r.querySelector('button').onclick=()=>{back.remove();review=true;paint();host?.scrollIntoView({block:'start'});};
+  node.before(back);
+  (node.querySelector('.ec-cart__body')||node).scrollIntoView({block:'start'});
  }
+ let snapshot;
+ const narrow=matchMedia('(max-width:760px)');
  function paint(){
   const next=page();
   if(next!==root){back?.remove();restore();root=next;review=true;}
   if(!safe()||!root||document.querySelector('.ec-store__checkout-page'))back?.remove();
   if(!root||!review||!safe()||!last||document.querySelector('.ec-store__checkout-page'))return restore();
   const node=root.querySelector('.ec-cart');
-  if(!node||!Array.isArray(last.items)||last.items.some(i=>!i.product?.name||!Number.isSafeInteger(i.quantity)||i.quantity<1))return restore();
-  if(host?.isConnected&&original===node&&painted===seq)return;
-  restore();
-  const el=document.createElement('div'),s=el.attachShadow({mode:'open'});
-  el.id='mh-fusion-cart';painted=seq;
-  s.innerHTML='<style>'+css+'</style><main><section><header><h1>Shopping Cart</h1><small></small></header><div></div><nav><a href="https://www.magmahookah.com/online-store" target="_top">← Continue Shopping</a><button type="button">Edit Items</button></nav></section><aside><h2>Order Summary</h2><footer>Subtotal <b></b></footer><p>Shipping, taxes and discounts are calculated at checkout.</p><button type="button" class="go">Continue To Checkout →</button><button type="button">Apply Promo Code</button></aside></main>';
-  const $=v=>s.querySelector(v);
+  if(!node)return restore();
   const n=count(last);
-  $('small').textContent=n+(n===1?' Item':' Items');
-  if(!n){
-   $('aside').remove();$('nav button').remove();$('div').innerHTML='<p>Your cart is empty.</p>';
-  }else{
-   $('footer b').textContent=Number.isFinite(last.subtotal)?price.format(last.subtotal):'At Checkout';
-   const totals=last.items.map(i=>i.quantity*i.product.price);
-   const priced=Math.abs(totals.reduce((a,b)=>a+b,0)-last.subtotal)<.01;
-   for(const [j,i] of last.items.entries()){
-    const p=i.product,row=document.createElement('article');
-    row.innerHTML='<figure><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7h18l-1 14H4zM8 10V6a4 4 0 0 1 8 0v4"/></svg></figure><div><b></b><p></p><p></p></div>';
-    row.querySelector('b').textContent=p.name;
-    row.querySelector('p').textContent=Object.entries(i.options||{}).filter(([,v])=>['string','number'].includes(typeof v)).map(([k,v])=>k+': '+v).join(' · ');
-    row.querySelector('p:last-child').textContent='Qty '+i.quantity;
-    if(priced){const b=document.createElement('b');b.textContent=price.format(totals[j]);row.append(b);}
-    const src=p.mediaItem?.image160pxUrl||p.mediaItem?.image400pxUrl;
-    if(/^https:\/\/(?:d2j6dbq0eux0bg\.cloudfront\.net|[\w.-]+\.ecwid\.com)\//.test(src)){
-     const img=new Image();img.alt='';img.referrerPolicy='no-referrer';
-     img.onload=()=>row.querySelector('figure').replaceChildren(img);img.src=src;
-    }
-    $('div').append(row);
-   }
-   $('nav button').onclick=()=>native(true);
-   $('aside button:last-child').onclick=()=>native(true);
-   $('.go').onclick=()=>native(false);
+  const items=node.querySelector('.ec-cart__products')||node.querySelector('.ec-cart-item')?.parentElement;
+  const total=node.querySelector('.ec-cart__summary,.ec-cart-summary,.ec-cart__total,.ec-cart__total-row,[data-magma-cart-total-row]');
+  const summary=total?.closest('table')||total;
+  const form=node.querySelector('.ec-cart-step--current .ec-cart-coupon')||node.querySelector('.ec-cart-coupon');
+  const coupon=form?.closest('.ec-cart__credits-and-coupons')||form||node.querySelector('.ec-cart__credits-and-coupons');
+  if(n&&(!items||!summary||items===node))return restore();
+  if(!n&&node.querySelector('.ec-cart-item'))return restore();
+  const mobile=narrow.matches;
+  const keep=n?[items,summary,coupon].filter((el,i,a)=>el&&el!==node&&a.indexOf(el)===i&&!a.some(other=>other&&other!==el&&other!==node&&other.contains(el))):[];
+  if(n&&!keep.includes(items))return restore();
+  const paths=new Set([node]);
+  for(const el of keep)for(let p=el.parentElement;p&&p!==node;p=p.parentElement)paths.add(p);
+  const others=[...paths].flatMap(p=>[...p.children].filter(e=>!paths.has(e)&&!keep.includes(e)&&!parts.includes(e)));
+  // Leave the native view accessible if the store needs a cart-level
+  // validation response or opens an interactive dialog outside the panels.
+  if(others.some(e=>e.matches('[role=dialog],dialog[open]')||e.querySelector('[role=dialog],dialog[open]')))return restore();
+  const key=[node,mobile,!!n,...keep,...paths,...others];
+  if(snapshot&&key.length===snapshot.length&&key.every((x,i)=>x===snapshot[i])&&parts.every(x=>x.isConnected)){
+   const badge=host.shadowRoot.querySelector('small'),label=n+(n===1?' Item':' Items');
+   if(badge.textContent!==label)badge.textContent=label;
+   return;
   }
-  original=node;host=el;
-  if(node.style.display)oldStyle=[node.style.display,node.style.getPropertyPriority('display')];
-  node.before(el);node.style.setProperty('display','none','important');
+  restore();original=node;snapshot=key;
+  const place=(el,col,row)=>{
+   set(el,'grid-column',String(mobile?1:col));set(el,'grid-row',row);
+  };
+  // Let both desktop and phone layouts keep the store's live coupon form.
+  for(const p of paths)if(p!==node)set(p,'display','contents');
+  for(const el of others)set(el,'display','none');
+  node.setAttribute('data-mh-review','');
+  set(node,'display','grid');set(node,'width','100%');
+  set(node,'grid-template-columns',mobile?'minmax(0,1fr)':'minmax(0,1.55fr) minmax(305px,1fr)');
+  set(node,'gap','0 20px');set(node,'align-items','start');
+  place(block('panel'),1,mobile||!n?'1 / 4':'1 / 5');
+  host=block('heading','<header><h1>Shopping Cart</h1><small aria-live="polite">'+n+(n===1?' Item':' Items')+'</small></header>');
+  host.id='mh-fusion-cart';place(host,1,'1');
+  place(block('shop',(n?'':'<p>Your cart is empty.</p>')+'<a href="https://www.magmahookah.com/online-store" target="_top">← Continue Shopping</a>'),1,'3');
+  if(!n){set(node,'grid-template-columns','minmax(0,1fr)');return;}
+  const offset=mobile?4:0;
+  if(mobile){const spacer=block('gap');set(spacer,'height','12px');place(spacer,1,'4');}
+  place(block('panel'),2,(offset+1)+' / '+(offset+5));
+  place(block('heading','<h2>Order Summary</h2>'),2,String(offset+1));
+  for(const el of keep){
+   const products=el===items;
+   el.dataset.mhBox=products?'items':el===coupon?'coupon':'totals';
+   place(el,products?1:2,products?'2':String(offset+(el===coupon?3:2)));
+   if(el===items)set(el,'border-radius','14px');
+   if(el===summary)set(el,'border-radius','12px');
+   set(el,'min-width','0');set(el,'width','calc(100% - 2 * var(--pad))');
+   set(el,'margin-inline','var(--pad)');set(el,'box-sizing','border-box');
+  }
+  const action=block('action','<p>Review shipping and taxes at checkout.</p><button type="button" class="go">Continue To Checkout →</button>');
+  place(action,2,String(offset+4));action.shadowRoot.querySelector('button').onclick=checkout;
  }
+ narrow.addEventListener('change',paint);
  function receive(c,event){
   if(!safe()||!Number.isSafeInteger(count(c)))return;
   const go=event&&armed&&Date.now()<armed.until&&armed.path===location.href&&count(c)>armed.qty;
