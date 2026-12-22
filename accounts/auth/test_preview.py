@@ -188,7 +188,7 @@ with sync_playwright() as pw:
  chrome.storage.session=chrome.storage.local;
  const channel=new BroadcastChannel('test-tabs');
  channel.onmessage=e=>listeners.forEach(fn=>fn(e.data,{id:'test'},()=>{}));
- chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>data.kind==='mh-delivery-prepare'?new Promise(ok=>listeners.forEach(fn=>fn(data,{id:'test'},ok))):channel.postMessage(data)};
+ chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>['mh-delivery-prepare','mh-checkout-validate'].includes(data.kind)?new Promise(ok=>listeners.forEach(fn=>fn(data,{id:'test'},ok))):channel.postMessage(data)};
  chrome.runtime={id:'test',onMessage:{addListener(fn){listeners.push(fn)}},
  sendMessage:msg=>new Promise(resolve=>listeners[0](msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},resolve))};
  window.fromCart=(msg={kind:'mh-delivery-click'})=>new Promise(resolve=>listeners[1](msg,{id:'test',origin:'https://wix.ecwid.com',url:'https://wix.ecwid.com/wix/app/store/?viewMode=site&compId=TPASection_mhdutxbi',tab:{id:7},frameId:1},resolve));

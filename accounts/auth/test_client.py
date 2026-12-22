@@ -6,7 +6,9 @@ CHROMIUM_PATH optionally selects an existing browser binary.
 import base64
 import json
 import os
+import re
 import time
+import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -53,6 +55,7 @@ class MockStore:
         self.context = browser.new_context(viewport={"width": width, "height": 880}, service_workers="block")
         self.google = google
         self.history = []
+        self.reset_checkout()
         self.errors = []
         self.profile = dict(id=UID, username="tester", first_name="Test", last_name="Shopper",
                             display_name="Test Person", instagram="tester", phone="5550100")
@@ -67,6 +70,13 @@ class MockStore:
         self.page.on("dialog", lambda dialog: dialog.accept())
         self.context.set_default_timeout(3200)
         self.page.goto(ACCOUNT)
+
+    def reset_checkout(self, scenario="", auth=None):
+        self.scenario = scenario
+        self.bearer = "Bearer " + auth["access_token"] if auth else None
+        self.start = None
+        self.ticket = None
+        self.checks = 0
 
     def mock(self, route):
         req = route.request
@@ -155,6 +165,33 @@ class MockStore:
                         row["no_unit_confirmed_at"] = None
                 return send(selected(row) if singular else [selected(row)])
             return send(self.addresses)
+        # The checkout endpoints take only two opaque comparisons and either
+        # a saved address reference or a ticket. Never accept an email as proof.
+        if path.startswith("/rest/v1/rpc/preview_checkout_"):
+            assert verb == "POST" and not query
+            assert not self.bearer or req.headers.get("authorization") == self.bearer
+            if path == "/rest/v1/rpc/preview_checkout_start":
+                assert set(body) == {"p_address","p_revision","p_cart","p_receipt"}
+                row = next(r for r in self.addresses if r["id"] == body["p_address"])
+                assert body["p_revision"] == row["address_revision"]
+                assert row["line2"] or row["no_unit_confirmed_at"]
+                assert all(re.fullmatch("[a-f0-9]{64}", body[k]) for k in ("p_cart","p_receipt"))
+                assert body["p_cart"] != body["p_receipt"]
+                self.start = body
+                if self.scenario == "start-error":
+                    return send({"message":"Simulated backend outage"}, 503)
+                if self.scenario == "start-null":
+                    return route.fulfill(content_type="application/json", headers=CORS, body="null")
+                self.ticket = str(uuid.uuid4())
+                return send(self.ticket)
+            assert path == "/rest/v1/rpc/preview_checkout_check" and self.ticket
+            assert body == dict(p_ticket=self.ticket,p_cart=self.start["p_cart"],p_receipt=self.start["p_receipt"])
+            self.checks += 1
+            if self.scenario == "check-error":
+                return send({"message":"Simulated backend outage"}, 503)
+            if self.scenario == "final-denied" and self.checks >= 2:
+                return send(False)
+            return send(self.scenario != "check-denied")
         if path == "/rest/v1/rpc/set_default_address":
             for a in self.addresses:
                 a["is_default"] = a["id"] == body["p_id"]

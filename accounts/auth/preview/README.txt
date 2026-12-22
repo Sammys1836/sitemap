@@ -1,6 +1,7 @@
 MagmaHookah.com | Private Account Preview
 
 This desktop Chrome preview uses the real Magma Customer Accounts service.
+The test authorization runs in the private backend. The Ecwid cart still belongs to the live store. Stop before payment.
 Choose a Google test account. Signing in may create a real customer record.
 Use a dedicated test account. Do not enter payment details. Only the server-approved pilot can attempt Ecwid single sign-on.
 The live site is unchanged. Only a browser with this extension sees the panel.
@@ -11,7 +12,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.19.0. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.20.0. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -25,7 +26,10 @@ Your account photo and wishlist are saved to your profile. Choose your photo aga
 Check The Mobile Layout
 In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a phone and refresh the page so Wix serves its mobile layout. Check portrait and landscape. The desktop extension does not install on an iPhone.
 
-Shopping Cart Preview · 1.19.0
+Private Checkout Checks
+The Magma server checks your active login, saved address and cart when you continue. It checks again as the preview moves between checkout steps. An Ecwid login alone cannot pass the Magma check. Keep the preview in one checkout tab. Starting another checkout replaces the previous approval in the same login session. After 30 minutes, return to the cart and continue again. You can stay signed in.
+
+Shopping Cart Preview · 1.20.0
 Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 
 1. Open https://www.magmahookah.com/online-store/cart with a test item. While signed out, quantity, removal, promo code and shopping controls remain available. The cart offers Sign In To Checkout and Create Account. The store’s previous contact and delivery details stay hidden.

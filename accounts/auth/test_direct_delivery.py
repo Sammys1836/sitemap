@@ -1,6 +1,7 @@
 """Offline checkout journey with the packaged preview, mock store and extension runtime."""
-import json, os, time
+import json, os, re, time, uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 import test_client as t
 
@@ -18,11 +19,12 @@ bridge="""(()=>{
  chrome.tabs={query:async()=>[],sendMessage:async(id,msg)=>new Promise(ok=>listeners.forEach(fn=>fn(msg,{id:'test'},ok)))};
  chrome.runtime={id:'test',onMessage:{addListener(fn){listeners.push(fn)}},
  sendMessage:msg=>new Promise(ok=>listeners[0](msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},ok))};
+ window.frameReplies=[];
  addEventListener('message',e=>{
   if(!e.data?.fixture)return;
   if(e.data.fixture.kind===window.logoutAt)delete db['mh-preview-v1'];
   listeners[1](e.data.fixture,{id:'test',origin:e.origin,url:document.querySelector('iframe').src,tab:{id:7},frameId:window.storeFrame||1},
-    v=>e.ports[0].postMessage(v));
+    v=>{frameReplies.push(v);e.ports[0].postMessage(v)});
  });
  const attach=Element.prototype.attachShadow;
  Element.prototype.attachShadow=function(init){return attach.call(this,this.id==='mh-cart-preview'?{mode:'open'}:init)};
@@ -82,8 +84,12 @@ with sync_playwright() as pw:
  p.on("pageerror",lambda e:print("Page error",e))
  store.addresses[0]['phone']='2125550100'
  session={**t.session(),'user':t.USER,'expires_at':int(time.time())+3600}
- for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(1280,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','previous-email'),(390,'','competing-profile'),(1280,'','no-address'),(390,'','profile-phone'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone')]:
+ for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(390,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','previous-email'),(390,'','competing-profile'),(1280,'','no-address'),(390,'','profile-phone'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone'),
+  (1280,'','ecwid-only'),(390,'','start-null'),(1280,'Unit 9','start-error'),
+  (390,'','check-denied'),(1280,'Unit 7','check-error'),(1280,'','final-denied'),(390,'','revoked')]:
   # The second visit retains the exact record confirmed on the first visit.
+  store.reset_checkout(negative,session)
+  signed_out=negative in ('guest','ecwid-only')
   saved=negative in ('repeat','paired','replace','redraw','unit-reset','persistent-reset','missing-email','pair-conflict','stale','profile-phone','previous-email','competing-profile')
   if negative=='repeat':assert store.addresses[0]['no_unit_confirmed_at']
   elif not saved:store.addresses[0]['no_unit_confirmed_at']=None
@@ -100,15 +106,17 @@ with sync_playwright() as pw:
   p.route(url,lambda r:r.fulfill(content_type='text/html',body=wrapper.replace('FRAME',frame)))
   p.route(frame,lambda r:r.fulfill(content_type='text/html',body=cart))
   p.goto(url)
-  p.add_script_tag(content=bridge.replace('SESSION',json.dumps(None if negative=='guest' else json.dumps(session))))
+  p.add_script_tag(content=bridge.replace('SESSION',json.dumps(None if signed_out else json.dumps(session))))
   p.add_script_tag(content=js('preview'))
   cf=p.frames[1]
   cf.add_script_tag(content=setup)
   for source in ['cart-guard','delivery-fields','delivery-review','checkout-intent','checkout-frame','fusion-cart','fusion-checkout']:
    cf.add_script_tag(content=js(source))
   card=p.locator('#mh-cart-preview')
-  if negative=='guest':
+  if signed_out:
    cf.evaluate("document.querySelector('#ec-cart-email-input').value='previous@example.invalid'")
+   if negative=='ecwid-only':
+    cf.evaluate("user={id:99, ownerId:126092259, email:'local@example.invalid'};cart.email=user.email")
    expect(card).to_have_count(0)
    expect(cf.locator('.signin')).to_be_visible()
    expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
@@ -116,8 +124,8 @@ with sync_playwright() as pw:
    cf.evaluate("renderDelivery()")
    expect(cf.locator('[data-mh-checkout-gate] .signin')).to_be_visible()
    expect(cf.locator('#apt')).to_be_hidden()
-   assert cf.evaluate('out')==[]
-   print('PASS signed-out contact and direct checkout blocked')
+   assert cf.evaluate('out')==[] and store.start is None and store.checks==0
+   print('PASS',negative,'signed-out contact and direct checkout blocked')
    p.unroute(url);p.unroute(frame);continue
   elif negative=='no-address':
    expect(card.get_by_text('Add Address')).to_be_visible()
@@ -199,7 +207,37 @@ with sync_playwright() as pw:
    p.evaluate("window.logoutAt='mh-delivery-arm'")
   if negative!='terms':
    cf.locator('.go').click()
+   if negative in ('start-null','start-error'):
+    expect(cf.locator('.go')).to_be_enabled()
+    assert store.start and store.ticket is None and store.checks==0
+    expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+    expect(cf.locator('.ec-cart__button--checkout button')).to_be_hidden()
+    expect(cf.locator('[role=status]')).to_have_text(re.compile('.+'))
+    assert not cf.evaluate("out.some(x=>['delivery','shipping','promo','payment'].includes(x))")
+    print('PASS',width,negative,'blocked in cart')
+    p.unroute(url);p.unroute(frame);continue
    cf.wait_for_function("out.includes('delivery')")
+  if negative in ('check-denied','check-error','final-denied','revoked'):
+   if negative=='revoked':
+    expect(cf.locator('input[name=method]')).to_be_visible()
+    assert store.checks>=3
+    at_shipping=store.checks
+    # Simulate loss of membership between shipping and payment.
+    store.scenario='check-denied'
+    cf.evaluate("""document.body.innerHTML='<div class="ec-store ec-store__checkout-page"><div class="ec-cart-step--payment ec-cart-step--current"><button id="pay">Place Order</button></div></div>'""")
+   expect(cf.locator('.ec-store__checkout-page')).to_have_attribute('data-mh-access','blocked')
+   expect(cf.locator('[data-mh-checkout-gate]')).to_be_visible()
+   for selector in ['#apt','.ec-cart-step--email','#pay','input[name=method]']:
+    expect(cf.locator(selector)).to_be_hidden()
+   assert store.checks>0
+   if negative=='revoked':
+    assert store.checks>at_shipping
+   else:
+    assert not cf.evaluate("out.some(x=>['shipping','payment'].includes(x))")
+    if negative=='final-denied':assert store.checks>=2
+    else:assert 'confirmed' not in cf.evaluate('out')
+   print('PASS',width,negative,'blocked in checkout')
+   p.unroute(url);p.unroute(frame);continue
   if negative=='replace':
    # Wix creates a new element, URL and frame ID. The extension worker persists.
    same=cf.evaluate('cart')
@@ -232,6 +270,9 @@ with sync_playwright() as pw:
    confirmations=[] if line else (['confirmed','reset','confirmed'] if negative=='unit-reset' else ['confirmed'])
    assert cf.evaluate('out')==['email','address','delivery']+confirmations+['shipping'],cf.evaluate('out')
    expect(cf.locator('input[name=method]')).to_be_visible()
+   assert store.ticket and store.checks>=3
+   replies=p.evaluate("JSON.stringify(frameReplies)")
+   assert store.ticket not in replies and session['access_token'] not in replies
    expect(cf.locator('input[name=method]')).not_to_be_checked()
    if negative=='previous-email':assert cf.evaluate('cart.email')==t.EMAIL
    expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')

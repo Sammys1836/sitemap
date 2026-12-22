@@ -1,4 +1,5 @@
 import {hasUnitConfirmation} from './preferences.js';
+import {beginCheckout} from './checkout-access.js';
 import {makeCheckout} from './checkout.js';
 import {readAccount} from './customer.js';
 import {valid} from './site.js';
@@ -109,7 +110,9 @@ export function cartPreview(client){
     // Only Continue To Checkout can authorize a one-time delivery review.
     // Return exactly the normalized fields sent over the private address port.
     if(current()&&review&&binding?.person?.phone&&binding.cart){
-     return {status:'ready',review:{...binding,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:hasUnitConfirmation(fresh)}};
+     const ticket=await beginCheckout(client,fresh,binding);
+     if(!ticket||!current())return 'unavailable';
+     return {status:'ready',review:{...binding,ticket,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:hasUnitConfirmation(fresh)}};
     }
     return !review&&current()?'ready':'unavailable';
    }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}

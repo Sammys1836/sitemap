@@ -2,6 +2,7 @@ import {cartPreview} from './cart-preview.js';
 import {accountMenu} from './account-menu.js';
 import {googlePicture} from './preferences.js';
 import {accountClient,readAccount} from './customer.js';
+import {checkCheckout} from './checkout-access.js';
 import {connectStore} from './store-session.js';
 import font from './preview/Sora.woff2';
 import {mountCustomerArea,valid,action} from './site.js';
@@ -140,7 +141,7 @@ function onGreeting(first,url=''){
 }
 shell.id='mh-private-preview';
 const root=shell.attachShadow({mode:'open'});
-root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}button[hidden],section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · ${globalThis.chrome?.runtime?.getManifest?.().version||'1.19.0'}</span><button type="button" hidden>Back To My Account</button></header><section></section>`;
+root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}button[hidden],section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · ${globalThis.chrome?.runtime?.getManifest?.().version||'1.20.0'}</span><button type="button" hidden>Back To My Account</button></header><section></section>`;
 const button=root.querySelector('button');
 if(new URL(location.href).searchParams.get('mhFrom')==='cart'){
  const back=document.createElement('a');
@@ -263,7 +264,12 @@ addEventListener('pagehide',stop);
 addEventListener('pageshow',e=>{if(e.persisted&&stopped){client.auth.startAutoRefresh();boot();}});
 boot();
 if(sessionStore)chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.id!==chrome.runtime.id||sender.tab||msg?.kind!=='mh-delivery-prepare'||stopped)return;
+ if(sender.id!==chrome.runtime.id||sender.tab||stopped)return;
+ if(msg?.kind==='mh-checkout-validate'){
+  checkCheckout(client,msg.access).then(ok=>reply(ok&&!stopped),()=>reply(false));
+  return true;
+ }
+ if(msg?.kind!=='mh-delivery-prepare')return;
  shipping.prepare().then(reply,()=>reply('unavailable'));
  return true;
 });

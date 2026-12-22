@@ -52,7 +52,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
 
 // One shopper click, one tab, one address advance. Wix may replace the store
 // frame during navigation. A replacement first proves it has the same cart.
-// Nothing from this handoff survives a browser or extension worker restart.
+// The short-lived delivery review is held only in worker memory.
 const reviews=new Map(),checkouts=new Map();
 // Only a tab that actually continued from the verified cart can show delivery
 // or payment. Retain opaque cart/receipt fingerprints across worker sleeps.
@@ -62,6 +62,14 @@ async function forgetCheckout(tab){
  await chrome.storage.session?.remove(checkoutKey(tab));
 }
 chrome.tabs.onRemoved?.addListener(tab=>{reviews.delete(tab);void forgetCheckout(tab);});
+// A fresh server decision is required on entry to each checkout stage.
+// Only the top-level Magma content script can make the authenticated RPC.
+async function recheck(tab,{ticket,cart,receipt}){
+ if(!ticket)return false;
+ try{
+  return await chrome.tabs.sendMessage(tab,{kind:'mh-checkout-validate',access:{ticket,cart,receipt}},{frameId:0})===true;
+ }catch{return false;}
+}
 async function member(){
  await ready;
  const session=JSON.parse((await store.get(sessionKey))[sessionKey]||'null');
@@ -84,6 +92,10 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
    if(!access||access.until<=Date.now())return null;
    const user=await member();
    if(!user||user.id!==access.uid)return null;
+   if(!await recheck(tab,access))return {denied:true};
+   const fresh=await member();
+   const latest=checkouts.get(tab)||(await chrome.storage.session?.get(key))?.[key];
+   if(!fresh||access.uid!==fresh.id||access.ticket!==latest?.ticket||access.until<=Date.now())return null;
    const {nonce,cart,receipt}=access;
    return {nonce,cart,receipt};
   }
@@ -92,6 +104,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
    reviews.delete(tab);
    const result=await chrome.tabs.sendMessage(tab,{kind:'mh-delivery-prepare'},{frameId:0});
    if(!result?.review||result.status!=='ready')return result==='ready'?'unavailable':result||'unavailable';
+   if(!result.review.ticket)return 'unavailable';
    const owner=await member();
    if(!owner||result.review.uid!==owner.id||owner.email.trim().toLowerCase()!==result.review.email)return 'guest';
    const review={...result.review,expires:Date.now()+25000,armed:false,sourceFrame:frame};
@@ -105,8 +118,8 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
     const user=await member();
     if(!user||user.id!==old.uid||user.email.trim().toLowerCase()!==old.email||reviews.get(tab)!==old)return null;
     old.armed=true;
-    const {nonce,cart,receipt,uid}=old;
-    const access={nonce,cart,receipt,uid,until:Date.now()+2*60*60*1000};
+    const {nonce,cart,receipt,uid,ticket}=old;
+    const access={nonce,cart,receipt,uid,ticket,until:Date.now()+30*60*1000};
     checkouts.set(tab,access);
     await chrome.storage.session?.set({[checkoutKey(tab)]:access});
    }
@@ -123,7 +136,8 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   const user=await member();
   if(!user||reviews.get(tab)!==old||user.id!==old.uid||user.email.trim().toLowerCase()!==old.email||expires<=Date.now())return null;
   if(msg.kind==='mh-delivery-final'){
-   if(old.reviewFrame!==frame)return null;
+   if(old.reviewFrame!==frame||!await recheck(tab,old))return null;
+   if(reviews.get(tab)!==old||(await member())?.id!==old.uid||expires<=Date.now())return null;
    reviews.delete(tab);
    return true;
   }

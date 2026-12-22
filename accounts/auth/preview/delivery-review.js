@@ -45,6 +45,7 @@
   for(let i=0;current()&&Date.now()<until;i++){
    const proof=await chrome.runtime.sendMessage({kind:'mh-checkout-proof'}).catch(()=>null);
    if(!current())return;
+   if(proof?.denied)return void (root.dataset.mhAccess='blocked');
    if(proof?.nonce){
     const matched=await sameCart(proof,'mh:match-checkout');
     if(!current())return;
