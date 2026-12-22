@@ -177,7 +177,7 @@ function start(){
  if(stopped)return;
  if(unit&&(!here()||!shell.isConnected||!slot.isConnected))detach();
  syncGreeting();
- shipping.sync(!!greeting);
+ shipping.sync();
  if(!here()||unit)return;
  slot=document.getElementById(slotId);
  if(!slot||!valid(slot.querySelector(':scope > iframe')))return;

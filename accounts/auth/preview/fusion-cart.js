@@ -36,7 +36,7 @@
  [data-mh-review] [data-mh-box=heading]{padding:var(--pad) var(--pad) 16px}
  [data-mh-review] [data-mh-box=action]{padding:16px var(--pad) var(--pad)}
  [data-mh-review] [data-mh-box=shop]{padding:6px var(--pad) 12px}
- [data-mh-order-contact] [data-mh-review] .ec-cart__email:not(:has([aria-invalid=true],.form-control--error,input[type=checkbox],input[type=radio])){display:none!important}
+ 
  [data-mh-review] [data-mh-box=contact]{padding-top:14px;color:#eee}
  [data-mh-review] [data-mh-box=contact] input[type=email]{max-width:100%;box-sizing:border-box}
  [data-mh-review] [data-mh-box=coupon]{padding-top:12px}
@@ -47,7 +47,7 @@
  [data-mh-review] .ec-cart-coupon__button--apply button{min-height:44px}
  @media(max-width:760px){[data-mh-review]{--pad:14px;--gap:12px;grid-template-columns:minmax(0,1fr)}}
  `;
- layout.textContent+='@layer mhReview{[data-mh-order-contact] [data-mh-review] .ec-cart__email:not(:has([aria-invalid=true],.form-control--error,input[type=checkbox],input[type=radio])){display:none!important}[data-mh-review] :is(.ec-cart-coupon__input,.ec-cart-coupon__input input,.ec-cart-item__wrap){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}[data-mh-review] [data-mh-box=contact] input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important}}';
+ layout.textContent+='@layer mhReview{[data-mh-review] :is(.ec-cart-coupon__input,.ec-cart-coupon__input input,.ec-cart-item__wrap){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}[data-mh-review] [data-mh-box=contact] input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important}}';
  document.head.append(layout);
  const changes=new Map();
  function set(el,key,val){
@@ -83,16 +83,74 @@
   }else set(el,'padding',({heading:pad+' '+pad+' 14px',action:'16px '+pad+' '+pad,shop:'6px '+pad+' 10px'})[role]||'0');
   return el;
  }
- let busy=false,feedback='',verified=false,needsEmail=false;
- function updateContact(){
-  if(!root)return;
-  root.toggleAttribute('data-mh-order-contact',verified&&!needsEmail);
+ let busy=false,feedback='',verified=false,needsEmail=false,pending=true,cartRoute=false;
+ // Hide only the order contact. Ecwid can put loyalty and required agreements
+ // inside the email wrapper. Keep those controls and validation messages intact.
+ const masked=new Map();
+ function unmask(){
+  for(const [el,[value,priority]] of masked){
+   if(value)el.style.setProperty('display',value,priority);
+   else el.style.removeProperty('display');
+  }
+  masked.clear();
  }
+ function updateContact(){
+  const hide=(verified||pending)&&!needsEmail;
+
+  const wanted=new Set();
+  const email=root?.querySelector('.ec-cart-step--email.ec-cart-step--current .ec-cart__email');
+  if(hide&&email&&!email.querySelector('[aria-invalid=true],.form-control--error')){
+   const preserve='input:not([type=email],#ec-cart-email-input,[type=hidden]),select,textarea,button,[role=alert],[role=checkbox],.ec-cart__agreement';
+   const walk=el=>{
+    if(el.matches(preserve))return;
+    if(!el.querySelector(preserve)){wanted.add(el);return;}
+    if(el.matches('label,.form-control')&&el.querySelector('input[type=checkbox],input[type=radio]')&&!el.querySelector('#ec-cart-email-input,input[type=email]'))return;
+    for(const child of el.children)walk(child);
+   };
+   walk(email);
+  }
+  if(masked.size===wanted.size&&[...wanted].every(el=>masked.has(el)&&el.style.display==='none'))return;
+  unmask();
+  for(const el of wanted){
+   masked.set(el,[el.style.display,el.style.getPropertyPriority('display')]);
+   el.style.setProperty('display','none','important');
+  }
+ }
+ let attempted=false,login,routeTimer,deadline;
+ function recoverCart(){
+  const view=cartRoute&&verified&&window.Ecwid?.openPage&&Number(window.Ecwid?.getOwnerId?.())===owner&&!page()&&!document.querySelector('.ec-store__checkout-page')&&
+   document.querySelector('.ec-store__account-page,.ec-store__account-settings-page,[data-magma-account62],.ecwid-productBrowser-AccountSettingsPage');
+  const stale=view&&view.querySelector('input[type=password],.ec-sign-in,.ec-account__sign-in,[data-magma-account62-panel]')?view:null;
+  if(stale===login)return;
+  clearTimeout(routeTimer);clearTimeout(deadline);
+  login?.removeAttribute('data-mh-returning');
+  login=stale;
+  if(!login||attempted)return;
+  login.setAttribute('data-mh-returning','');
+  // Wix may briefly retain the account frame while routing. Only recover a
+  // persistent mismatch on the verified parent cart URL, once per visit.
+  routeTimer=setTimeout(()=>{
+   if(!login?.isConnected||!cartRoute||!verified||page()||document.querySelector('.ec-store__checkout-page')||
+      Number(window.Ecwid?.getOwnerId?.())!==owner||!window.Ecwid?.openPage){login?.removeAttribute('data-mh-returning');return;}
+   attempted=true;
+   deadline=setTimeout(()=>login?.removeAttribute('data-mh-returning'),3500);
+   window.Ecwid.openPage('cart');
+  },350);
+ }
+ layout.textContent+='[data-mh-returning]{visibility:hidden!important}';
+ let timeout;
+ function expire(){pending=false;updateContact();}
+ timeout=setTimeout(expire,6000);
  addEventListener('message',e=>{
   if(e.source!==parent||e.origin!=='https://www.magmahookah.com'||e.data?.type!=='mh:order-contact')return;
+  clearTimeout(timeout);
+  pending=e.data.pending===true;
+  if(pending)timeout=setTimeout(expire,6000);
+  cartRoute=e.data.cart===true;
+  if(!cartRoute)attempted=false;
   verified=e.data.verified===true;
   if(!verified)needsEmail=false;
-  updateContact();
+  updateContact();recoverCart();
  });
  parent.postMessage({type:'mh:contact-ready'},'https://www.magmahookah.com');
  function report(message,waiting=false){
@@ -116,6 +174,7 @@
    button.addEventListener('mh-delivery-result',done,{once:true});
   });
   if(!current())return report('Your cart changed. Review it before continuing.');
+  if(outcome==='guest'){pending=false;verified=false;updateContact();}
   if(outcome==='identity'){
    needsEmail=true;updateContact();
    return report('The store email differs from My Account. Check the order email or switch store accounts.');
@@ -149,13 +208,14 @@
  function paint(){
   const next=page();
   if(next!==root){
-   root?.removeAttribute('data-mh-order-contact');
+   unmask();
    restore();root=next;busy=false;feedback='';needsEmail=false;updateContact();
    if(root){
     const target=root;
     setTimeout(()=>{if(root===target&&!host)target.setAttribute('data-mh-wait','');},9000);
    }
   }
+  recoverCart();updateContact();
   if(!root||!safe()||!last||document.querySelector('.ec-store__checkout-page'))return restore();
   const node=root.querySelector('.ec-cart');
   if(!node)return restore();

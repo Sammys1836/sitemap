@@ -25,24 +25,26 @@ button:disabled{opacity:.65;cursor:default}
 export function cartPreview(client){
  let active;
  // Only layout state crosses this channel. Verified data uses the private cart port.
- function notify(state,verified){
-  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified},'https://wix.ecwid.com');
+ function notify(state,verified,pending=false,cart=true){
+  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,cart},'https://wix.ecwid.com');
  }
  addEventListener('message',e=>{
-  if(e.origin==='https://wix.ecwid.com'&&active&&active.verified&&
-     e.source===active.frame.contentWindow&&e.data?.type==='mh:contact-ready')notify(active,true);
+  if(e.origin==='https://wix.ecwid.com'&&active&&
+     e.source===active.frame.contentWindow&&e.data?.type==='mh:contact-ready')notify(active,!!active.verified,active.pending);
  });
  function clear(){
-  if(active)notify(active,false);
+  if(active)notify(active,false,false,false);
   active?.host.remove();
   active=null;
  }
  async function mount(state){
   const {host,frame}=state;
   const current=()=>state===active&&cartFrame()===frame&&valid(frame);
+  const {data:{session},error:sessionError}=await client.auth.getSession();
+  if(!current()||sessionError||!session)return;
   const {data:{user}}=await client.auth.getUser();
   if(!current()||!user?.email_confirmed_at||!user.email)return;
-  state.verified=true;
+  state.verified=true;state.pending=false;
   notify(state,true);
   async function emailOnly(){
    const {data:{user:now}}=await client.auth.getUser();
@@ -52,6 +54,7 @@ export function cartPreview(client){
     return current()?'ready':'unavailable';
    }catch(e){return e.message==='identity'?'identity':'unavailable';}
   }
+  state.prepare=emailOnly;
   const read=()=>client.from('addresses').select('*').eq('user_id',user.id)
    .order('is_default',{ascending:false}).order('created_at');
   const {data:rows,error}=await read();
@@ -130,23 +133,28 @@ export function cartPreview(client){
   }
   if(current())frame.before(host);
  }
- function sync(signedIn){
-  const frame=signedIn&&cartFrame();
+ function sync(){
+  const frame=cartFrame();
   if(!frame||!valid(frame)){if(active)clear();return;}
   if(active?.frame===frame&&active.src===frame.src)return;
   clear();
   const host=document.createElement('div');
   host.id='mh-cart-preview';
-  active={host,frame,src:frame.src};
-  active.loading=mount(active).catch(()=>{if(active?.host===host)host.remove();});
+  const state=active={host,frame,src:frame.src,pending:true};
+  notify(state,false,true);
+  state.loading=mount(state).catch(()=>host.remove()).finally(()=>{
+   state.pending=false;
+   if(active===state)notify(state,!!state.verified);
+  });
  }
  async function prepare(){
   const frame=cartFrame();
   if(!frame||!valid(frame))return 'unavailable';
   const {data:{session},error}=await client.auth.getSession();
   if(error||cartFrame()!==frame)return 'unavailable';
-  if(!session)return active?'unavailable':'guest';
-  sync(true);
+  if(!session)return active?.verified?'unavailable':'guest';
+  if(active&&!active.verified&&!active.pending)clear();
+  sync();
   const state=active;
   if(!state)return 'unavailable';
   await state.loading;

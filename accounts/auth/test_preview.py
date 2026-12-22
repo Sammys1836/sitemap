@@ -278,6 +278,14 @@ with sync_playwright() as pw:
  for name in ['cart-guard','checkout-intent','fusion-cart']:
   cf.add_script_tag(content=Path('preview/'+name+'.js').read_text())
  expect(cf.locator('.ec-cart__email')).to_be_hidden()
+ cf.evaluate("""()=>{const email=document.querySelector('.ec-cart__email');
+ email.insertAdjacentHTML('afterbegin','<h3>Email Address</h3><p>Order updates</p>');
+ email.insertAdjacentHTML('beforeend','<label><input type=checkbox checked>Loyalty</label>')}""")
+ expect(cf.get_by_text('Loyalty')).to_be_visible()
+ expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+ expect(cf.get_by_text('Email Address')).to_be_hidden()
+ expect(cf.locator('input[type=checkbox]')).to_be_checked()
+ print('PASS mixed contact and loyalty controls')
  cf.locator('.go').click()
  cf.wait_for_function("out.includes('delivery')",timeout=4000)
  assert cf.evaluate('out')==[t.EMAIL,'1 First St','delivery']
@@ -296,6 +304,12 @@ with sync_playwright() as pw:
  cf.evaluate("document.querySelector('input').value='different@example.test'")
  assert cart_tab.evaluate('fromCart()')=='identity'
  assert cf.evaluate('out')==[t.EMAIL]
+ cf.evaluate("""()=>{window.actions=[];document.body.innerHTML='<div class="ec-store__account-page"><input type="password"></div>';
+ Ecwid.openPage=page=>{actions.push(page);document.body.innerHTML='<div class="ec-store__cart-page">Restored</div>'}}""")
+ cf.add_script_tag(content=Path('preview/fusion-cart.js').read_text())
+ expect(cf.get_by_text('Restored')).to_be_visible()
+ assert cf.evaluate('actions')==['cart']
+ print('PASS stale account frame recovery')
  f.addresses=saved_rows
  print('PASS automatic account email without a saved address and conflicting email protection')
  other=f.context.new_page()

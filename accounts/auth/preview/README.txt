@@ -19,8 +19,8 @@ New profiles can save a default shipping address or choose Skip For Now.
 Existing profiles without addresses can select Preview Shipping Step on the dashboard.
 Your account photo and wishlist are saved to your profile. Choose your photo again if it was saved only in an older extension. Use My Orders to save products to My Wishlist. Store Favorites remains separate until store integration is complete. Open a product to check current pricing, options and availability. Google pictures require a Google identity that supplies a photo.
 
-Shopping Cart Preview · 1.17.1
-Replace the contents of the existing unpacked folder, including store-fit.js. Reload the extension, then refresh any open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
+Shopping Cart Preview · 1.17.2
+Replace the contents of the existing unpacked folder, including preview.js, fusion-cart.js and store-fit.js. Reload the extension, then refresh any open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 1. Save a default address in My Account. Add a product to your cart.
 2. Open https://www.magmahookah.com/online-store/cart. Review Ship To or select another address. Enter At Checkout keeps the store's existing delivery details for manual review.
 3. Review any required confirmations. Guests enter an order email. A verified sign-in supplies it automatically, even without a saved address. Resolve any conflicting cart or store identity before proceeding.

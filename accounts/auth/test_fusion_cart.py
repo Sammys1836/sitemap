@@ -59,6 +59,7 @@ with sync_playwright() as pw:
   f.evaluate("window.advanced=0;window.chrome??={};window.chrome.runtime={sendMessage:async()=> 'guest'}")
   for name in ['cart-guard','checkout-intent']:f.add_script_tag(content=Path('preview/'+name+'.js').read_text())
   f.add_script_tag(content=script)
+  p.evaluate("document.querySelector('iframe').contentWindow.postMessage({type:'mh:order-contact',verified:false,cart:true},'https://wix.ecwid.com')")
   f.locator('button').click()
   assert f.evaluate('calls')==0
   f.evaluate('add()')
