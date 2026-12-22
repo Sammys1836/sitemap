@@ -14,14 +14,61 @@
  async function authorized({nonce}){
   return await chrome.runtime.sendMessage({kind:'mh-delivery-final',nonce})===true;
  }
- function sameCart({cart,nonce,receipt}){
+ function sameCart({cart,nonce,receipt},type='mh:match-delivery'){
   return new Promise(resolve=>{
    const {port1,port2}=new MessageChannel();
    const finish=ok=>{clearTimeout(timer);port1.close();resolve(ok);};
    const timer=setTimeout(()=>finish(null),850);
    port1.onmessage=event=>finish(event.data==='loading'?null:event.data===true);
-   window.postMessage({type:'mh:match-delivery',nonce,cart,receipt},location.origin,[port2]);
+   window.postMessage({type,nonce,cart,receipt},location.origin,[port2]);
   });
+ }
+ // A direct checkout URL, a sign-out or a changed receipt must never
+ // reveal a prior shopper's delivery form, including after a frame reload.
+ let routeRoot,routeStep,routeContact,routeVersion=0;
+ let verifiedParent=false;
+ addEventListener('message',event=>{
+  if(event.source!==parent||event.origin!=='https://www.magmahookah.com'||event.data?.type!=='mh:order-contact')return;
+  const next=event.data.verified===true&&!event.data.pending;
+  if(!next&&verifiedParent&&routeRoot){
+   ++routeVersion;
+   routeRoot.removeAttribute('data-mh-member');
+   routeRoot.removeAttribute('data-mh-access');
+   routeRoot=null;
+  }
+  if(next&&!verifiedParent&&!routeRoot)auditRoute(active());
+  verifiedParent=next;
+ });
+ async function authorizeRoute(root,version){
+  const current=()=>root.isConnected&&version===routeVersion;
+  const until=Date.now()+4200;
+  for(let i=0;current()&&Date.now()<until;i++){
+   const proof=await chrome.runtime.sendMessage({kind:'mh-checkout-proof'}).catch(()=>null);
+   if(!current())return;
+   if(proof?.nonce){
+    const matched=await sameCart(proof,'mh:match-checkout');
+    if(!current())return;
+    if(matched===true){
+     root.dataset.mhAccess='approved';
+     return;
+    }
+    if(matched===false)break;
+   }else if(i>=5)break;
+   await delay(115);
+  }
+  if(current())root.dataset.mhAccess='blocked';
+ }
+ function auditRoute(step){
+  const root=document.querySelector('.ec-store__checkout-page');
+  const contact=root?.querySelector('.ec-cart-step--email')?.textContent;
+  if(root===routeRoot&&routeStep===step&&routeContact===contact)return;
+  // Never put the receipt or delivery values into attributes.
+  routeRoot= root;routeStep=step;routeContact=contact;
+  const version=++routeVersion;
+  if(!root)return;
+  root.dataset.mhAccess='checking';
+  root.removeAttribute('data-mh-member');
+  authorizeRoute(root,version).catch(()=>{if(version===routeVersion)root.dataset.mhAccess='blocked';});
  }
  let lastStep,wasAddress=false,revision=0,transferring;
  function cancel(){++revision;void send('cancel');}
@@ -31,11 +78,13 @@
    // On mount the store can reset the unit box and emit native input/change.
    // A customer click or keyboard interaction still cancels immediately.
    if((type==='input'||type==='change')&&e.target.type==='checkbox')return;
+   active()?.removeAttribute('data-mh-loading-address');
    cancel();
   },true);
  }
  addEventListener('popstate',cancel);
- addEventListener('pagehide',()=>{++revision;});
+ addEventListener('pagehide',()=>{++revision;++routeVersion;routeRoot?.removeAttribute('data-mh-member');routeRoot=null;});
+ addEventListener('pageshow',()=>observe());
  // Keep the address visible while the store validates it. The native form
  // stays mounted, and any interruption restores it without replacing fields.
  function showReview(step,person){
@@ -53,6 +102,7 @@
    <b></b><p></p><small role="status">Checking Delivery Details…</small></section>`;
   root.querySelector('b').textContent=person.name;
   root.querySelector('p').textContent=[...person.street.split('\n'),person.city,person.stateOrProvinceCode+' '+person.postalCode,person.countryCode].join(', ');
+  step.removeAttribute('data-mh-loading-address');
   const wrap=step.querySelector(':scope > .ec-cart-step__wrap');
   if(!wrap)return ()=>{};
   const restore=()=>{
@@ -74,10 +124,15 @@
     ![...step.querySelectorAll('[aria-invalid=true],.form-control--error')].some(el=>el.getClientRects().length);
   // The address component can arrive before the MAIN script and Ecwid API.
   // Prove the cart in this store frame before receiving the selected address.
-  let proof=await send('probe');
-  if(!proof?.nonce&&current()){await delay(120);proof=await send('probe');}
+  let proof;
+  for(let i=0;i<10&&current();i++){
+   proof=await send('probe');
+   if(proof?.nonce)break;
+   if(step.closest('[data-mh-access="approved"]')&&i>=1)return;
+   await delay(110);
+  }
   if(!proof?.nonce||!current())return;
-  const limit=Math.min(Date.now()+5000,proof.expires);
+  const limit=Math.min(Date.now()+7500,proof.expires);
   let matched;
   do{
    matched=await sameCart(proof);
@@ -88,7 +143,7 @@
   const approval=await chrome.runtime.sendMessage({kind:'mh-delivery-take',nonce:proof.nonce});
   if(!approval?.person||!current())return;
   const {person,noUnit}=approval;
-  const check=()=>current()&&Date.now()<limit&&window.__mhDeliveryFields(step,person);
+  const check=()=>current()&&Date.now()<limit&&step.closest('[data-mh-access="approved"][data-mh-member]')&&window.__mhDeliveryFields(step,person);
   let transfers=0;
   // Wait for a stable render, including Ecwid's paired state/country controls.
   // A replaced node is checked again from scratch, never used after removal.
@@ -120,7 +175,16 @@
      if(transfers===1)continue;
      return;
     }
-    if(!await authorized(approval)||!current())return;
+    if(!await authorized(approval)){
+     const root=step.closest('.ec-store__checkout-page');
+     if(root&&current()){
+      ++routeVersion;
+      root.removeAttribute('data-mh-member');
+      root.dataset.mhAccess='blocked';
+     }
+     return;
+    }
+    if(!current())return;
     const ready=check();
     if(!ready||ready.button!==final.button||ready.unit!==final.unit||(ready.unit&&!ready.unit.checked))return;
     ready.button.click();
@@ -132,12 +196,21 @@
  }
  function observe(){
   const step=active();
+  auditRoute(step);
   if(step===lastStep&&wasAddress===!!isAddress(step))return;
   lastStep=step;wasAddress=!!isAddress(step);
   ++revision;
-  if(isAddress(step))void review(step,revision).catch(()=>{});
+  if(isAddress(step)){
+   // Keep the native editor mounted for comparison without flashing the
+   // entire form as Ecwid populates it. Expose it on Edit or validation.
+   const version=revision;
+   step.setAttribute('data-mh-loading-address','');
+   const reveal=()=>step.removeAttribute('data-mh-loading-address');
+   const timer=setTimeout(reveal,1900);
+   void review(step,version).catch(()=>{}).finally(()=>{clearTimeout(timer);reveal();});
+  }
   else if(step&&!step.matches('.ec-cart-step--email'))cancel();
  }
- new MutationObserver(observe).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ new MutationObserver(observe).observe(document,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  observe();
 })();

@@ -78,19 +78,22 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
  store=t.MockStore(b,1280)
  p=store.page
+ p.set_default_timeout(6000)
  p.on("pageerror",lambda e:print("Page error",e))
  store.addresses[0]['phone']='2125550100'
  session={**t.session(),'user':t.USER,'expires_at':int(time.time())+3600}
- for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(1280,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','manual'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone')]:
+ for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(1280,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','previous-email'),(390,'','competing-profile'),(1280,'','no-address'),(390,'','profile-phone'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone')]:
   # The second visit retains the exact record confirmed on the first visit.
-  saved=negative in ('repeat','paired','replace','redraw','unit-reset','persistent-reset','missing-email','pair-conflict','stale')
+  saved=negative in ('repeat','paired','replace','redraw','unit-reset','persistent-reset','missing-email','pair-conflict','stale','profile-phone','previous-email','competing-profile')
   if negative=='repeat':assert store.addresses[0]['no_unit_confirmed_at']
   elif not saved:store.addresses[0]['no_unit_confirmed_at']=None
   else:store.addresses[0]['no_unit_confirmed_at']='2026-12-21T10:00:00Z'
   writes=lambda:len([r for r in store.calls('/rest/v1/addresses') if r[0]=='PATCH'])
   before=writes()
   store.addresses[0]['line2']=line
-  store.addresses[0]['phone']='' if negative=='no-phone' else '2125550100'
+  store.addresses[0]['phone']='' if negative in ('profile-phone','no-phone') else '2125550100'
+  store.profile['phone']='' if negative=='no-phone' else '2125550100'
+  if negative=='no-address':addresses=store.addresses;store.addresses=[]
   device='mobile' if width<=844 else 'desktop'
   frame=frameurl.replace('DEVICE',device)
   p.set_viewport_size(dict(width=width,height=900))
@@ -101,20 +104,47 @@ with sync_playwright() as pw:
   p.add_script_tag(content=js('preview'))
   cf=p.frames[1]
   cf.add_script_tag(content=setup)
-  for source in ['delivery-fields','delivery-review','checkout-intent','checkout-frame','fusion-cart','fusion-checkout']:
+  for source in ['cart-guard','delivery-fields','delivery-review','checkout-intent','checkout-frame','fusion-cart','fusion-checkout']:
    cf.add_script_tag(content=js(source))
   card=p.locator('#mh-cart-preview')
   if negative=='guest':
-   cf.locator('#ec-cart-email-input').fill(t.EMAIL)
+   cf.evaluate("document.querySelector('#ec-cart-email-input').value='previous@example.invalid'")
    expect(card).to_have_count(0)
+   expect(cf.locator('.signin')).to_be_visible()
+   expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+   expect(cf.locator('.go')).to_be_hidden()
+   cf.evaluate("renderDelivery()")
+   expect(cf.locator('[data-mh-checkout-gate] .signin')).to_be_visible()
+   expect(cf.locator('#apt')).to_be_hidden()
+   assert cf.evaluate('out')==[]
+   print('PASS signed-out contact and direct checkout blocked')
+   p.unroute(url);p.unroute(frame);continue
+  elif negative=='no-address':
+   expect(card.get_by_text('Add Address')).to_be_visible()
+   cf.locator('.go').click()
+   expect(cf.locator('[role=status]')).to_contain_text('saved address')
+   assert cf.evaluate('out')==[]
+   store.addresses=addresses
+   print('PASS missing address never reuses stored delivery')
+   p.unroute(url);p.unroute(frame);continue
   else:
    expect(card.locator('.address')).to_contain_text('1 First St')
    assert card.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-   if negative=='manual':
-    card.locator('.edit').click()
-    card.locator('select').select_option('manual')
-   elif not line and not saved:card.locator('input').check()
+   if not line and not saved:card.locator('input').check()
    else:expect(card.locator('input')).to_be_hidden()
+   if negative=='profile-phone':expect(card.locator('.address')).to_contain_text('2125550100')
+  if negative in ('previous-email','competing-profile'):
+   cf.evaluate("document.querySelector('#ec-cart-email-input').value=cart.email='previous@example.invalid'")
+   expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+   if negative=='competing-profile':cf.evaluate("user={id:99,ownerId:126092259,email:cart.email}")
+  if negative in ('no-phone','competing-profile'):
+   cf.locator('.go').click()
+   expect(cf.locator('[role=status]')).to_contain_text('different account' if negative=='competing-profile' else 'saved address')
+   expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+   assert cf.evaluate('out')==[]
+   p.unroute(url);p.unroute(frame)
+   print('PASS',negative,'stopped in cart')
+   continue
   if negative=='stale':
    store.addresses[0].update(address_revision=1,no_unit_confirmed_at=None)
    cf.locator('.go').click()
@@ -182,7 +212,7 @@ with sync_playwright() as pw:
    cf=p.frames[1]
    cf.evaluate("a=>{window.cart=a;out=['email','address','delivery'];renderDelivery()}", same)
    cf.add_script_tag(content=setup)
-   for source in ['delivery-fields','delivery-review','checkout-intent']:
+   for source in ['cart-guard','delivery-fields','delivery-review','checkout-intent']:
     cf.add_script_tag(content=js(source))
    cf.wait_for_timeout(140)
    for source in ['checkout-frame','fusion-cart','fusion-checkout']:
@@ -195,13 +225,15 @@ with sync_playwright() as pw:
    expect(cf.locator('#apt')).to_have_attribute('aria-invalid','true')
    expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
   if negative=='edit':cf.locator('#apt').fill('Unit 9')
-  if not negative or negative in ('paired','repeat','replace','redraw','unit-reset','missing-email'):
+  if not negative or negative in ('paired','repeat','replace','redraw','unit-reset','missing-email','previous-email','profile-phone'):
    cf.wait_for_function("out.includes('shipping')",timeout=4800)
    if saved or line:assert writes()==before
    else:assert writes()==before+1 and store.addresses[0]['no_unit_confirmed_at']
    confirmations=[] if line else (['confirmed','reset','confirmed'] if negative=='unit-reset' else ['confirmed'])
    assert cf.evaluate('out')==['email','address','delivery']+confirmations+['shipping'],cf.evaluate('out')
+   expect(cf.locator('input[name=method]')).to_be_visible()
    expect(cf.locator('input[name=method]')).not_to_be_checked()
+   if negative=='previous-email':assert cf.evaluate('cart.email')==t.EMAIL
    expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
    cf.locator('.ec-cart-step__change button').click()
    cf.wait_for_timeout(700)
@@ -213,7 +245,10 @@ with sync_playwright() as pw:
     assert cf.evaluate('out')==['email','address','delivery','confirmed','reset','confirmed','reset']
     expect(cf.locator('#none')).not_to_be_checked()
    elif negative not in ['validation','late-logout']:assert 'confirmed' not in cf.evaluate('out')
-  expect(cf.locator('#apt')).to_be_visible()
+  if negative in ('cart','receipt','signout','terms','late-logout'):
+   expect(cf.locator('#apt')).to_be_hidden()
+   expect(cf.locator('[data-mh-checkout-gate]')).to_be_visible()
+  else:expect(cf.locator('#apt')).to_be_visible()
   expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
   assert not p.evaluate("localStorage.length||sessionStorage.length")
   print('PASS',width,negative or 'direct + edit', 'with unit' if line else 'without unit')

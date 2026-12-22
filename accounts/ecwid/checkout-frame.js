@@ -1,5 +1,6 @@
 // Optional handoff from the signed-in first-party dashboard. Never sign a guest
-// in, replace a cart email, submit checkout, or change the billing address.
+// in, submit checkout or change billing. Only a verified member cart handoff
+// can replace a remembered contact for a cart without an Ecwid account.
 ;(() => {
   'use strict';
   const site = 'https://www.magmahookah.com', owner = 126092259;
@@ -44,7 +45,7 @@
   }
   addEventListener('message',async event=>{
     if(event.origin!==location.origin||event.source!==window||!validFrame()||
-       event.data?.type!=='mh:match-delivery'||event.ports.length!==1)return;
+       !['mh:match-delivery','mh:match-checkout'].includes(event.data?.type)||event.ports.length!==1)return;
     const port=event.ports[0],api=window.Ecwid;
     let matched=false;
     try{
@@ -52,9 +53,13 @@
         port.postMessage('loading');port.close();return;
       }
       ensure(Number(api.getOwnerId())===owner && /^[0-9a-f-]{36}$/.test(event.data.nonce));
-      const step=document.querySelector('.ec-store__checkout-page .ec-cart-step--address.ec-cart-step--current');
+      const verifyRoute=event.data.type==='mh:match-checkout';
+      const step=document.querySelector(verifyRoute?'.ec-store__checkout-page':'.ec-store__checkout-page .ec-cart-step--address.ec-cart-step--current');
       ensure(step);
       const [c,cart]=await Promise.all([new Promise(ok=>api.Customer.get(ok)),new Promise(ok=>api.Cart.get(ok))]);
+      if(!cart?.cartId||!cart?.items?.length||c===undefined){
+        port.postMessage('loading');port.close();return;
+      }
       // Cart.get may omit the email entirely. It was verified on the native
       // email button. Require the original cart/profile proof and reject any
       // conflicting receipt, editable contact field, or changed customer.
@@ -71,7 +76,7 @@
       ensure(new Set(emails).size<=1);
       if(emails.length)ensure(await fingerprint(event.data.nonce,cart,c,emails[0])===event.data.receipt);
       matched=(await fingerprint(event.data.nonce,cart,c))===event.data.cart&&
-        step.isConnected&&step.matches('.ec-cart-step--address.ec-cart-step--current')&&api===window.Ecwid;
+        step.isConnected&&(verifyRoute||step.matches('.ec-cart-step--address.ec-cart-step--current'))&&api===window.Ecwid;
     }catch{}
     port.postMessage(matched);
     port.close();
@@ -131,6 +136,7 @@
         (!api.getOwnerId || Number(api.getOwnerId()) === owner) &&
         !document.querySelector('.ec-store__checkout-page'));
     }
+    let replaceRemembered=false,previous='',previousInput='',writing=false,cartSignature;
     async function inspect() {
       check();
       const [c, cart] = await Promise.all([
@@ -142,21 +148,32 @@
       // never signs in to Ecwid or grants access to native account data.
       const guest = allowGuest && c===null && Number(api.getOwnerId?.())===owner;
       const inputEmail=normalize(document.querySelector(selector)?.value);
-      const email = guest?(inputEmail||orderEmail):normalize(c?.email);
-      if(orderEmail&&((inputEmail&&inputEmail!==orderEmail)||email!==orderEmail))throw Error('identity');
+      const email = guest?(orderEmail||inputEmail):normalize(c?.email);
+      const contacts=[inputEmail,normalize(cart?.email),normalize(cart?.customerEmail)].filter(Boolean);
+      if(replaceRemembered&&!writing&&guest&&orderEmail&&signedId===undefined&&
+         contacts.length&&new Set(contacts).size===1&&contacts[0]!==orderEmail){
+        previous=contacts[0];previousInput=inputEmail;
+      }
+      if(previous&&!writing&&(!guest||previousInput!==inputEmail||contacts.some(v=>v!==previous)))throw Error('identity');
+      if(orderEmail&&((inputEmail&&inputEmail!==orderEmail&&inputEmail!==previous)||email!==orderEmail))throw Error('identity');
       const identity = guest?'guest':c?.id;
       if((!guest&&(c?.ownerId!==owner||!positive(identity)))||!/^\S+@\S+$/.test(email))throw Error('identity');
       if(cart?.items?.length===0)throw Error('empty');
       ensure(typeof cart?.cartId === 'string' && cart.cartId.trim() && Array.isArray(cart.items) &&
         cart.items.some(item => positive(item?.quantity) && positive(item.product?.id)));
       if (![cart.email, cart.customerEmail].every(v => v == null || (typeof v === 'string' &&
-        (!v.trim() || normalize(v) === email)))) throw Error('identity');
+        (!v.trim() || normalize(v) === email || (!!previous&&normalize(v)===previous))))) throw Error('identity');
       if (signedId !== undefined) ensure(identity === signedId && cart.cartId === cartId);
       signedId = identity; cartId = cart.cartId;
       const bytes = new TextEncoder().encode(id + '\n' + email);
       const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       if(!expected.every((x,i) => x === proof[i]))throw Error('identity');
-      if(orderEmail&&allowGuest)binding={nonce:id,cart:await fingerprint(id,cart,c),receipt:await fingerprint(id,cart,c,email)};
+      if(orderEmail&&allowGuest){
+        const fingerprintNow=await fingerprint(id,cart,c);
+        if(cartSignature&&cartSignature!==fingerprintNow)throw Error('identity');
+        cartSignature=fingerprintNow;
+        binding={nonce:id,cart:fingerprintNow,receipt:await fingerprint(id,cart,c,email)};
+      }
       check();
       return email;
     }
@@ -180,13 +197,33 @@
           proof = data.proof;
           allowGuest = data.guest===true && !!document.querySelector('.ec-store__cart-page');
           if(allowGuest&&data.orderEmail)orderEmail=normalize(data.orderEmail);
+          replaceRemembered=!!orderEmail&&data.replaceRemembered===true;
           ensure(proof instanceof Uint8Array && proof.length === 32);
           const email = await inspect();
           if (!document.querySelector('.ec-store__cart-page')) {
             ensure(document.querySelector('.ec-store__account-page') && api.openPage);
             api.openPage('cart');
           }
-          if(orderEmail&&!matchingInput(email)){
+          if(previous){
+            const fields=document.querySelectorAll(selector),input=fields[0];
+            ensure(fields.length===1&&input instanceof HTMLInputElement&&!input.disabled&&!input.readOnly&&
+              document.activeElement!==input&&api.Cart.setCustomerEmail);
+            await inspect();
+            check();
+            ensure(input===document.querySelector(selector)&&normalize(input.value)===previousInput&&document.activeElement!==input);
+            writing=true;
+            await new Promise((ok,fail)=>api.Cart.setCustomerEmail(orderEmail,ok,fail));
+            check();
+            const current=document.querySelectorAll(selector),field=current[0];
+            ensure(current.length===1&&field instanceof HTMLInputElement&&!field.disabled&&!field.readOnly&&document.activeElement!==field);
+            if(!normalize(field.value)||normalize(field.value)===previous){
+              field.value=orderEmail;
+              field.dispatchEvent(new Event('input',{bubbles:true}));
+              if(field.isConnected&&normalize(field.value)===email)field.dispatchEvent(new Event('change',{bubbles:true}));
+            }
+            previous='';
+            ensure(matchingInput(await inspect()));
+          }else if(orderEmail&&!matchingInput(email)){
             const input=document.querySelector(selector);
             ensure(input instanceof HTMLInputElement && !input.value.trim() && !input.disabled &&
               !input.readOnly && document.activeElement!==input && api.Cart.setCustomerEmail);
@@ -222,7 +259,12 @@
           }
           const person = shippingPerson(data.shipping);
           ensure(matchingInput(await inspect()));
-          api.Cart.setAddress(person, () => stop(true), () => stop(false,'address'));
+          api.Cart.setAddress(person, async () => {
+            try{
+              if(replaceRemembered)ensure(matchingInput(await inspect()));
+              stop(true);
+            }catch{stop(false,'identity');}
+          }, () => stop(false,'address'));
         } else stop();
       } catch(e) { stop(false, ['identity','empty'].includes(e?.message)?e.message:undefined); }
     };

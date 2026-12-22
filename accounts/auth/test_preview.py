@@ -99,6 +99,7 @@ with sync_playwright() as pw:
   expect(p.locator('.mh-preview-avatar img')).to_have_attribute('src',f.profile['photo_webp'])
   assert f.profile["photo_webp"].startswith("data:image/webp")
   t.action(p,"home")
+  expect(p.locator(".banner")).to_be_visible()
   t.action(p,"details")
   expect(p.locator(".photoBox img")).to_have_attribute("src",f.profile["photo_webp"])
   p.locator("[data-photo-clear]").click()
@@ -154,14 +155,14 @@ with sync_playwright() as pw:
   card.locator('select').select_option('1')
   frame.evaluate("user.email='another@example.test'")
   card.locator('.apply').click()
-  expect(card.get_by_role('status')).to_contain_text('same email')
+  expect(card.get_by_role('status')).to_contain_text('doesn’t match')
   frame.evaluate("user.email='local@example.invalid';cart.items=[]")
   card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('Add an item')
   assert frame.evaluate('applied.length')==1
   frame.evaluate("user=null;cart.items=[{quantity:1,product:{id:22}}];document.querySelector('input').value='other@example.test'")
   card.locator('.apply').click()
-  expect(card.get_by_role('status')).to_contain_text('same email')
+  expect(card.get_by_role('status')).to_contain_text('doesn’t match')
   assert frame.evaluate('applied.length')==1
   frame.evaluate("document.querySelector('input').value='local@example.invalid'")
   card.locator('.apply').click()
@@ -341,11 +342,11 @@ with sync_playwright() as pw:
  expect(cf.get_by_text('Change Email')).to_be_hidden()
  expect(cf.locator('[data-mh-updates]')).to_have_count(0)
  cf.evaluate("document.querySelector('.ec-cart-step__text').textContent='different@example.test'")
- expect(cf.locator('[data-mh-updates]')).to_be_visible()
- cf.locator('[data-mh-updates]').click()
- expect(cf.get_by_text('Change Email')).to_be_visible()
+ expect(cf.locator('[data-mh-checkout-gate]')).to_be_visible()
+ expect(cf.get_by_text('different@example.test')).to_be_hidden()
+ expect(cf.get_by_text('Change Email')).to_be_hidden()
  cart_tab.evaluate("history.replaceState(null,'','/online-store/cart')")
- print('PASS verified checkout email folded and different address editable')
+ print('PASS verified email hidden and changed receipt blocked')
  # A delivery fetch outage must not silently turn into an empty address book.
  def address_error(r):
   if r.request.method!='GET': return r.fallback()
@@ -365,11 +366,11 @@ with sync_playwright() as pw:
  document.body.innerHTML='<div class="ec-store__cart-page"><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><input id="ec-cart-email-input" type="email"></div></div></div>';
  Ecwid.OnSetProfile={add:fn=>{}};
  Ecwid.Cart={get:ok=>ok({cartId:"xyz",items:[{quantity:1,product:{id:9}}]}),setCustomerEmail:(email,ok)=>{out.push(email);ok()},setAddress:()=>out.push("unexpected")};}''')
- assert cart_tab.evaluate('fromCart()')=='ready'
- assert cf.evaluate('out')==[t.EMAIL]
+ assert cart_tab.evaluate('fromCart()')=='address'
+ assert cf.evaluate('out')==[]
  cf.evaluate("document.querySelector('input').value='different@example.test'")
- assert cart_tab.evaluate('fromCart()')=='identity'
- assert cf.evaluate('out')==[t.EMAIL]
+ assert cart_tab.evaluate('fromCart()')=='address'
+ assert cf.evaluate('out')==[]
  cf.evaluate("""()=>{window.actions=[];document.body.innerHTML='<div class="ec-store__account-page"><input type="password"></div>';
  Ecwid.openPage=page=>{actions.push(page);document.body.innerHTML='<div class="ec-store__cart-page">Restored</div>'}}""")
  cf.add_script_tag(content=Path('preview/fusion-cart.js').read_text())
@@ -377,7 +378,7 @@ with sync_playwright() as pw:
  assert cf.evaluate('actions')==['cart']
  print('PASS stale account frame recovery')
  f.addresses=saved_rows
- print('PASS automatic account email without a saved address and conflicting email protection')
+ print('PASS no saved address, no native personal information transmitted')
  other=f.context.new_page()
  other.goto(t.ACCOUNT)
  expect(other.locator('.mh-preview-hello')).to_have_text('Hi, Test')
@@ -467,13 +468,14 @@ with sync_playwright() as pw:
   p.locator('[data-tab=home]').click()
   expect(p.locator(".banner")).to_be_visible()
   if guest:
-   expect(p.locator('[role=status]')).to_contain_text('Signed in to the store')
+   iframe.wait_for_function("actions.length===1",polling=100)
+   expect(p.get_by_text('Signed in to the store.')).to_have_count(0)
    t.action(p,'logout')
    expect(hello).to_have_count(0)
    iframe.wait_for_function("actions.length===2",polling=100)
    assert iframe.evaluate("actions")==['in','out']
   else:
-   expect(p.locator('[role=status]')).to_contain_text('separate')
+   expect(p.get_by_text('The store session is separate',exact=False)).to_have_count(0)
    assert iframe.evaluate('actions')==[]
   f.close()
  print('PASS pilot login, logout, independent native account preserved')

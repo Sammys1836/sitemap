@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "MagmaHookah Account Preview",
-  "version": "1.18.1",
+  "version": "1.19.0",
   "minimum_chrome_version": "102",
   "incognito": "not_allowed",
   "permissions": [
     "storage"
   ],
-  "description": "Preview My Account, saved addresses and the editable MagmaHookah shopping cart.",
+  "description": "Preview MagmaHookah accounts, editable carts and member-only checkout.",
   "content_scripts": [
     {
       "matches": [

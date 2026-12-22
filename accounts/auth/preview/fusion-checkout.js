@@ -81,6 +81,7 @@
  const names=['Delivery Details','Shipping Method','Payment','Order Confirmation'];
  const icons=['<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>','<path d="M2 17V5h12v12H8m6-9h4l4 5v4h-2m-6 0h2M2 17h2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/>','<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h3"/>','<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 11l2 2 4-4"/>'];
  const rail=document.createElement('div');
+ rail.dataset.mhSteps='';
  const sh=rail.attachShadow({mode:'open'});
  sh.innerHTML=`<style>
  :host{display:block;box-sizing:border-box;width:100%;margin:0 auto 20px!important;font:500 14px/1.35 Sora,Arial,sans-serif}
@@ -126,10 +127,11 @@
   }else review.remove();
   if(!stage){rail.remove();return;}
   sh.querySelectorAll('li').forEach((item,i)=>{if(i+1===stage)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');});
+  if(root.matches('.ec-store__checkout-page')&&document.querySelector('[data-mh-checkout-gate]')&&!root.hasAttribute('data-mh-member')){rail.remove();return;}
   const anchor=root===receipt?root:root.querySelector('.ec-cart, .ec-confirmation')||root;
   if(rail.nextElementSibling!==anchor)anchor.before(rail);
  }
  function schedule(){if(!queued){queued=true;requestAnimationFrame(refresh);}}
- new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-mh-member']});
  refresh();
 })();

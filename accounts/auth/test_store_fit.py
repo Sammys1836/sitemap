@@ -17,7 +17,7 @@ with sync_playwright() as pw:
   p.set_default_timeout(3000)
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
-  url=cart['url'].replace('desktop','mobile' if w<=760 else 'desktop')
+  url=cart['mobile' if w<=844 else 'desktop']
   p.route('**/*',lambda r:r.abort())
   p.route(origin+'/',lambda r:r.fulfill(content_type='text/html',body=f"""<!doctype html><style>
   body{{margin:0;background:black;color:white}}#TPASection_mhdutxbi{{height:180px;overflow:hidden;margin:auto;max-width:1180px;position:relative}}
@@ -26,6 +26,8 @@ with sync_playwright() as pw:
   p.route(url,lambda r:r.fulfill(content_type='text/html',body=cart['mock']+'<style>.ec-store div[data-mh-box]{background:none!important;padding:0!important}</style>'))
   p.goto(origin)
   f=p.frames[1]
+  f.evaluate('window.advanced=0')
+  f.add_script_tag(content=Path('preview/cart-guard.js').read_text())
   f.add_script_tag(content=fit)
   f.add_script_tag(content=cart['script'])
   f.add_script_tag(content=checkout['theme'])
@@ -47,28 +49,28 @@ with sync_playwright() as pw:
    f.evaluate("show()")
    p.evaluate("""signed=>{
     if(signed)document.querySelector('iframe').insertAdjacentHTML('beforebegin','<div id="mh-cart-preview" style="height:210px">Ship To</div>');
-    document.querySelector('iframe').contentWindow.postMessage({type:'mh:order-contact',verified:signed},'https://wix.ecwid.com');
+    document.querySelector('iframe').contentWindow.postMessage({type:'mh:order-contact',verified:signed,cart:true},'https://wix.ecwid.com');
    }""",signed)
    expect(f.locator('[data-mh-review]')).to_be_visible()
-   verify('.go')
-   assert not f.locator('.ec-cart__email').is_visible()
-   assert f.locator('.guest').is_visible()!=signed
-   if not signed:
-    f.locator('.edit').click()
-    expect(f.locator('.ec-cart__email')).to_be_visible()
-    f.locator('#ec-cart-email-input').fill('')
-    verify('.go')
+   control='.go' if signed else '.create'
+   verify(control)
+   cart['private_contact'](f)
+   if not signed:cart['signed_out'](f)
    if signed:
     a=p.locator('#mh-cart-preview').bounding_box()
     assert a['y']+a['height']+10<=p.locator('iframe').bounding_box()['y']
    f.evaluate("document.querySelector('[role=alert]').textContent='Invalid promo code. '.repeat(40)")
-   verify('.go')
+   verify(control)
    f.evaluate("document.querySelector('[role=alert]').textContent=''")
-   verify('.go')
+   verify(control)
    p.evaluate("document.querySelector('#mh-cart-preview')?.remove()")
    f.evaluate("html=>document.body.innerHTML=html",checkout['css'])
-   for i in range(1,5):
-    f.evaluate("h=>{document.querySelector('.ec-store')?.remove();document.body.insertAdjacentHTML('beforeend',h)}",checkout['stage'](i))
+   for i in (range(1,5) if signed else range(1,4)):
+    f.evaluate("h=>{document.querySelector('.ec-store')?.remove();document.body.insertAdjacentHTML('beforeend',h)}",checkout['stage'](i).replace('class="ec-store ec-store__checkout-page"','class="ec-store ec-store__checkout-page" data-mh-access="approved"') if signed else checkout['stage'](i))
+    if not signed:
+     verify('[data-mh-checkout-gate] .create')
+     expect(f.locator('.ec-store__checkout-page .ec-cart')).to_be_hidden()
+     continue
     verify('.ec-form__row--continue button' if i<4 else '.ec-confirmation a')
    f.evaluate("document.body.innerHTML='<div class=ec-store></div>';show()")
   f.evaluate("document.body.innerHTML='<div>Catalog</div>'")

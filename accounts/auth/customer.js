@@ -9,6 +9,8 @@ import {esc,icon,btn,title,banner,frame,addressText} from './shared.js';
 const endpoint='https://idvyepvlxvipngpxkpox.supabase.co';
 const key='sb_publishable_1OLdLkPgtQvmSuC5SDTtUA_rxF0rlQJ'; // publishable browser key, protected by row-level policies
 const dest='https://www.magmahookah.com/online-store/account';
+const cartDest='https://www.magmahookah.com/online-store/cart';
+const cartReturnKey='mh-preview-cart-return';
 const destination=new URL(dest);
 const fields={
  username:['Username','username','text',30],first_name:['First Name','given-name'],last_name:['Last Name','family-name'],
@@ -96,7 +98,16 @@ export function mountCustomerArea(host,options={}){
  const client=options.client||accountClient(options);
  const auth=client.auth;
  let current=null,profile=null,addresses=[],saved=[],orders=null,tab='home',busy=false,revision=0,closed=false,idx=-1,google=false,offset=0;
- const authUI=inner=>{app.innerHTML='<div class="auth">'+inner+'</div>';};
+ let returnToCart=options.preview===true&&options.returnToCart===true;
+ // Keep the exact allowlisted Google callback. A one-use, tab-local expiry
+ // remembers only the cart intent, never an identity, token or return URL.
+ function rememberCart(){
+  if(returnToCart)try{sessionStorage.setItem(cartReturnKey,String(Date.now()+10*60*1000));}catch{}
+ }
+ const authUI=inner=>{
+  const backToCart=returnToCart?'<a style="display:inline-flex;align-items:center;color:#ff92ad;min-height:44px;text-decoration:none" href="'+cartDest+'">← Back To Cart</a>':'';
+  app.innerHTML='<div class="auth">'+backToCart+inner+'</div>';
+ };
  let custom='',recent=null,requestId=0;
  function refreshPicture(){
   if(!current)return;
@@ -176,11 +187,23 @@ export function mountCustomerArea(host,options={}){
   const changed=current&&current.email!==u.email;
   if(changed){recent=orders=null;offset=0;}
   current=u;
+  if(returnToCart&&(!u.email_confirmed_at||!u.email)){
+   authUI('<section class="panel">'+title('Confirm Your Email')+'<p>Verify your email before returning to checkout.</p>'+btn('logout','Sign Out','text signin-link')+'</section>');
+   return;
+  }
   const owned=result(await client.from('profiles').select('*').eq('id',u.id).maybeSingle());
   if(tag!==revision||closed)return;
   profile=owned;
   custom=owned?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?owned.photo_webp:'';
   if(!profile){authUI(profileSheet(true));refreshPicture();return;}
+  if(returnToCart){
+   // Checkout verifies the account and reads its own saved address. Never
+   // request native login, load order history or auto-submit an order here.
+   authUI('<p role="status">Returning to your shopping cart…</p>');
+   try{sessionStorage.removeItem(cartReturnKey);}catch{}
+   location.replace(cartDest);
+   return;
+  }
   const [a,w]=await Promise.all([
     client.from('addresses').select('*').eq('user_id',u.id).order('is_default',{ascending:false}).order('created_at'),
     client.from('wishlist').select('product_id,product_name,image_url').eq('user_id',u.id).order('created_at',{ascending:false})
@@ -196,7 +219,9 @@ export function mountCustomerArea(host,options={}){
    const valid=()=>!request.signal.aborted&&!closed&&current?.id===u.id&&current.email===u.email;
    const invoke=()=>client.functions.invoke('store-login',{body:{},signal:request.signal});
    storeTask=options.connectStore(invoke,{id:u.id,email:u.email},valid).catch(()=> 'unavailable').then(state=>{
-    if(!valid()||note.textContent)return;
+    // The pilot may link the store in the background. Magma is the only
+    // interactive account in this preview.
+    if(!valid()||note.textContent||options.preview)return;
     if(state==='review')note.textContent='Your existing store account needs verification before it can be linked.';
     if(state==='unavailable')note.textContent='You’re signed in to My Account. The store session is separate for now.';
     if(state==='connected')note.textContent='Signed in to the store.';
@@ -237,6 +262,7 @@ export function mountCustomerArea(host,options={}){
    if(task==='register'){
     const r=result(await auth.signUp({email:d.email,password:d.next,options:{emailRedirectTo:dest,data:{requested_username:d.username}}}));
     if(r.session)return await load();
+    rememberCart();
     authUI('<section class="panel">'+title('Check Your Inbox')+'<p>Confirm your email once to finish setting up your username. You can then sign in with your username and password.</p>'+btn('finish','Finish Setup','text signin-link')+back()+'</section>');return;
    }
    if(task==='finish'){
@@ -285,7 +311,7 @@ export function mountCustomerArea(host,options={}){
     if(make)result(await client.rpc('set_default_address',{p_id:row.id}));
     const onboarding=tab==='shipping';
     tab=onboarding?'home':'addresses';
-    if(onboarding)authUI('<p role="status">Address saved. Loading your dashboard…</p>');
+    if(onboarding)authUI('<p role="status">'+(returnToCart?'Address saved. Returning to your cart…':'Address saved. Loading your dashboard…')+'</p>');
     await load();note.textContent='Address saved.';return;
    }
    if(task==='email'){
@@ -305,13 +331,14 @@ export function mountCustomerArea(host,options={}){
  async function choose(a,i){
   if(a==='logout'){
    const email=current?.email,pending=storeTask;
+   if(options.preview)try{sessionStorage.removeItem(cartReturnKey);}catch{}
    clear();
    // A profile already sent to the frame must settle before native logout.
    const native=email&&options.signOutStore?Promise.resolve(pending).then(()=>options.signOutStore(email)).then(()=>true,()=>false):Promise.resolve(true);
    const {error}=await auth.signOut({scope:'local'});
    if(error&&options.forgetSession){
     await options.forgetSession();
-    signIn();note.textContent='Signed out of this browser. The server could not confirm sign-out. Check the store session separately.';return;
+    signIn();note.textContent='Signed out of this browser. The server could not confirm sign-out. Close any other open store tabs.';return;
    }
    if(error){note.textContent='Could not finish signing out. Try again.';authUI(btn('logout','Retry Sign Out'));return;}
    signIn();
@@ -319,7 +346,11 @@ export function mountCustomerArea(host,options={}){
    return;
   }
   if(a==='signin'){signIn();return;}
-  if(a==='google'&&google){result(await auth.signInWithOAuth({provider:'google',options:{redirectTo:dest,scopes:'openid email profile',queryParams:{prompt:'select_account'}}}));return;}
+  if(a==='google'&&google){
+   rememberCart();
+   result(await auth.signInWithOAuth({provider:'google',options:{redirectTo:dest,scopes:'openid email profile',queryParams:{prompt:'select_account'}}}));
+   return;
+  }
   if(a==='forgot'){authUI(sheet(a,'Reset Password',field('email')+send('Send Reset Email')+back()));return;}
   if(a==='finish'){authUI(sheet(a,'Finish Setup','<p class="desc">After confirming your email, sign in once to choose your username.</p>'+grid(['email','password'])+send('Continue')+back()));return;}
   if(a==='register'){authUI(sheet(a,'Create An Account',grid(['username','email','next','repeat'])+'<p class="sample">Choose a password with at least 12 characters. Confirm your email once to finish setup.</p>'+send('Create Account')+gButton()+back()));return;}
@@ -369,7 +400,7 @@ export function mountCustomerArea(host,options={}){
    const fresh=result(await client.from('addresses').select('*').eq('id',adr.id).eq('user_id',current.id).single());
    if(Object.keys(adr).some(k=>adr[k]!==fresh[k])){await load();note.textContent='Address changed. Review it and choose again.';return;}
    try{await options.useAddress(fresh,current.email);note.textContent='Review your shipping address at checkout.';}
-   catch{note.textContent='Check your cart and shipping address before continuing. Use the same store account and email.';}
+   catch{note.textContent=options.preview?'Open your cart and review the saved address under Ship To.':'Check your cart and shipping address before continuing. Use the same store account and email.';}
   }
  }
  async function run(task){
@@ -399,6 +430,11 @@ export function mountCustomerArea(host,options={}){
   if(options.preview&&params.has('mhTab')){params.delete('mhTab');history.replaceState(history.state,'',callback);}
   const fragment=new URLSearchParams(callback.hash.slice(1));
   const failed=params.has('error')||fragment.has('error');
+  if(options.preview)try{
+   const expires=Number(sessionStorage.getItem(cartReturnKey));
+   sessionStorage.removeItem(cartReturnKey);
+   if((params.get('code')||failed)&&expires>Date.now()&&expires<=Date.now()+10*60*1000)returnToCart=true;
+  }catch{}
   if(failed){
    for(const k of ['error','error_code','error_description','code','sb_flow_id'])params.delete(k);
    if(fragment.has('error'))callback.hash='';
@@ -410,6 +446,7 @@ export function mountCustomerArea(host,options={}){
     const {error,data}=await auth.exchangeCodeForSession(code,flow?{flowId:flow}:undefined);
     if(error){await provider;signIn();note.textContent='That link has expired or was opened in another browser. Open a fresh link in the browser where you started.';return;}
     if(recovering||data?.redirectType==='recovery'){
+     returnToCart=false;
      current=data.user;authUI(sheet('recovery','Set A Password',grid(['next','repeat'])+send('Save Password')));return;
     }
   }
@@ -419,7 +456,11 @@ export function mountCustomerArea(host,options={}){
     if(['wishlist','orders','addresses','details'].includes(options.initialTab))tab=options.initialTab;
     await load();
    }catch{clear();authUI(btn('logout','Start A New Session'));}return;}
-  if(!closed){signIn();if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';}
+  if(!closed){
+   if(options.preview&&options.initialAuth==='signup'&&!failed)await choose('register');
+   else signIn();
+   if(failed)note.textContent='Sign-in was not completed. Try again or use your username and password.';
+  }
  });
  return {navigate(key){
    if(key==='signin'){

@@ -36,6 +36,11 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
    const user=value=>value&&JSON.parse(value).user?.id;
    if(!old||!next||user(old)!==user(next)){
     reviews.clear();
+    checkouts.clear();
+    if(chrome.storage.session){
+     const keys=Object.keys(await chrome.storage.session.get(null)||{}).filter(k=>k.startsWith('mh-checkout:'));
+     if(keys.length)await chrome.storage.session.remove(keys);
+    }
     await notify(sender.tab.id);
    }
   }
@@ -48,9 +53,24 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
 // One shopper click, one tab, one address advance. Wix may replace the store
 // frame during navigation. A replacement first proves it has the same cart.
 // Nothing from this handoff survives a browser or extension worker restart.
-const reviews=new Map();
+const reviews=new Map(),checkouts=new Map();
+// Only a tab that actually continued from the verified cart can show delivery
+// or payment. Retain opaque cart/receipt fingerprints across worker sleeps.
+const checkoutKey=tab=>'mh-checkout:'+tab;
+async function forgetCheckout(tab){
+ checkouts.delete(tab);
+ await chrome.storage.session?.remove(checkoutKey(tab));
+}
+chrome.tabs.onRemoved?.addListener(tab=>{reviews.delete(tab);void forgetCheckout(tab);});
+async function member(){
+ await ready;
+ const session=JSON.parse((await store.get(sessionKey))[sessionKey]||'null');
+ if(!session?.user?.id||!session.user.email_confirmed_at||!session.user.email?.trim()||
+    (session.expires_at&&session.expires_at*1000<=Date.now()))return null;
+ return session.user;
+}
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.id!==chrome.runtime.id||!['mh-delivery-click','mh-delivery-arm','mh-delivery-probe','mh-delivery-take','mh-delivery-final','mh-delivery-cancel'].includes(msg?.kind)||!sender.tab||
+ if(sender.id!==chrome.runtime.id||!['mh-delivery-click','mh-delivery-arm','mh-delivery-probe','mh-delivery-take','mh-delivery-final','mh-delivery-cancel','mh-checkout-proof'].includes(msg?.kind)||!sender.tab||
     sender.tab.incognito||!(sender.frameId>0)||sender.origin!=='https://wix.ecwid.com')return;
  const u=new URL(sender.url),q=u.searchParams;
  if(!/^\/wix\/app\/(store|mobile)(\/|$)/.test(u.pathname)||
@@ -58,10 +78,22 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  const tab=sender.tab.id,frame=sender.frameId;
  async function handle(){
   const old=reviews.get(tab);
+  if(msg.kind==='mh-checkout-proof'){
+   const key=checkoutKey(tab);
+   const access=checkouts.get(tab)||(await chrome.storage.session?.get(key))?.[key];
+   if(!access||access.until<=Date.now())return null;
+   const user=await member();
+   if(!user||user.id!==access.uid)return null;
+   const {nonce,cart,receipt}=access;
+   return {nonce,cart,receipt};
+  }
   if(msg.kind==='mh-delivery-click'){
+   await forgetCheckout(tab);
    reviews.delete(tab);
    const result=await chrome.tabs.sendMessage(tab,{kind:'mh-delivery-prepare'},{frameId:0});
-   if(!result?.review||result.status!=='ready')return result||'unavailable';
+   if(!result?.review||result.status!=='ready')return result==='ready'?'unavailable':result||'unavailable';
+   const owner=await member();
+   if(!owner||result.review.uid!==owner.id||owner.email.trim().toLowerCase()!==result.review.email)return 'guest';
    const review={...result.review,expires:Date.now()+25000,armed:false,sourceFrame:frame};
    reviews.set(tab,review);
    setTimeout(()=>{if(reviews.get(tab)===review)reviews.delete(tab);},25000);
@@ -69,7 +101,15 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   }
   if(!old||old.expires<=Date.now())return null;
   if(msg.kind==='mh-delivery-arm'){
-   if(frame===old.sourceFrame&&msg.nonce===old.nonce)old.armed=true;
+   if(frame===old.sourceFrame&&msg.nonce===old.nonce){
+    const user=await member();
+    if(!user||user.id!==old.uid||user.email.trim().toLowerCase()!==old.email||reviews.get(tab)!==old)return null;
+    old.armed=true;
+    const {nonce,cart,receipt,uid}=old;
+    const access={nonce,cart,receipt,uid,until:Date.now()+2*60*60*1000};
+    checkouts.set(tab,access);
+    await chrome.storage.session?.set({[checkoutKey(tab)]:access});
+   }
    return null;
   }
   if(msg.kind==='mh-delivery-cancel'){
@@ -80,10 +120,8 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   const {cart,nonce,receipt,expires}=old;
   if(msg.kind==='mh-delivery-probe')return {cart,nonce,receipt,expires};
   if(msg.nonce!==nonce)return null;
-  await ready;
-  const session=JSON.parse((await store.get(sessionKey))[sessionKey]||'null');
-  if(reviews.get(tab)!==old||session?.user?.id!==old.uid||session.user.email?.trim().toLowerCase()!==old.email||
-     !session.user.email_confirmed_at||expires<=Date.now())return null;
+  const user=await member();
+  if(!user||reviews.get(tab)!==old||user.id!==old.uid||user.email.trim().toLowerCase()!==old.email||expires<=Date.now())return null;
   if(msg.kind==='mh-delivery-final'){
    if(old.reviewFrame!==frame)return null;
    reviews.delete(tab);

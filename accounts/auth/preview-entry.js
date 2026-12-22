@@ -5,7 +5,6 @@ import {accountClient,readAccount} from './customer.js';
 import {connectStore} from './store-session.js';
 import font from './preview/Sora.woff2';
 import {mountCustomerArea,valid,action} from './site.js';
-import {makeCheckout} from './checkout.js';
 const here=()=>window===top&&location.origin==='https://www.magmahookah.com'&&location.pathname.replace(/\/$/,'')==='/online-store/account';
 const dest='/online-store/account';
 async function message(op,key,value){
@@ -97,6 +96,14 @@ const bindMenu=accountMenu(async key=>{
  }
  location.assign(dest+(key==='home'?'':'?mhTab='+key));
 });
+addEventListener('message',e=>{
+ const frame=document.querySelector('#'+slotId+' > iframe');
+ if(e.origin!=='https://wix.ecwid.com'||!valid(frame)||e.source!==frame.contentWindow||
+    e.data?.type!=='mh:account-route'||!['home','orders','wishlist','addresses','details'].includes(e.data.tab))return;
+ const key=e.data.tab;
+ if(here()&&unit){view(false);unit.navigate(key);}
+ else location.assign(dest+(key==='home'?'':'?mhTab='+key));
+});
 function syncGreeting(){
  const header=!stopped&&document.querySelector('#SITE_HEADER[data-mh-phone]');
  const name=greeting?'My Account':'Sign In Or Create Account';
@@ -133,8 +140,14 @@ function onGreeting(first,url=''){
 }
 shell.id='mh-private-preview';
 const root=shell.attachShadow({mode:'open'});
-root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}button[hidden],section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · ${globalThis.chrome?.runtime?.getManifest?.().version||'1.18.1'}</span><button type="button" hidden>Back To My Account</button></header><section></section>`;
+root.innerHTML=`<style>:host{display:block;position:relative;max-width:100%;background:#080709;color:white;font:500 13px Sora,Arial,sans-serif;padding:10px 0 16px;scroll-margin-top:150px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dbbcc4;margin-bottom:14px}button{font:inherit;cursor:pointer;color:white;background:#29141c;border:1px solid #964058;border-radius:10px;padding:9px 13px}button[hidden],section[hidden]{display:none}@media(max-width:835px){:host{padding:0 0 8px}header{font-size:11px;margin-bottom:4px;color:#b6a9b1}button{min-height:44px;background:none;border:none;color:#ff859e;padding:0 4px}}</style><header><span>Private Preview · ${globalThis.chrome?.runtime?.getManifest?.().version||'1.19.0'}</span><button type="button" hidden>Back To My Account</button></header><section></section>`;
 const button=root.querySelector('button');
+if(new URL(location.href).searchParams.get('mhFrom')==='cart'){
+ const back=document.createElement('a');
+ back.textContent='← Back To Cart';back.href='/online-store/cart';
+ back.style.cssText='display:inline-flex;align-items:center;min-height:44px;color:#ff91ab;text-decoration:none;font-weight:600';
+ button.before(back);
+}
 let area=root.querySelector('section');
 const face=new FontFace('Sora','url('+font+')',{weight:'400 800'});
 let slot,unit,timer,stopped=false,revision=0;
@@ -174,8 +187,16 @@ function view(store){
  shell.scrollIntoView({block:'start'});
 }
 button.onclick=()=>view(false);
+let redirecting=false;
 function start(){
- if(stopped)return;
+ if(stopped||redirecting)return;
+ const native=location.pathname.match(/^\/online-store\/(?:account\/(settings|login|signin|sign-in|orders|addresses|register|signup|favorites|wishlist)|(~?favorites|wishlist|signin|sign-in|login|register))\/?$/i)||
+  (/^\/online-store(?:\/|$)/.test(location.pathname)&&location.hash.match(/^#!?\/?~?(?:account(?:\/(login|signin|sign-in|settings|orders|addresses|favorites|register|signup))?|(favorites|wishlist))\/?(?:\?.*)?$/i));
+ if(native){
+  const route=(native[1]||native[2]||'').toLowerCase();
+  const paths={settings:'?mhTab=details',orders:'?mhTab=orders',addresses:'?mhTab=addresses',favorites:'?mhTab=wishlist',wishlist:'?mhTab=wishlist',register:'?mhAuth=signup',signup:'?mhAuth=signup'};
+  redirecting=true;location.replace(dest+(paths[route]||''));return;
+ }
  if(unit&&(!here()||!shell.isConnected||!slot.isConnected))detach();
  syncGreeting();
  shipping.sync();
@@ -190,6 +211,8 @@ function start(){
  slot.prepend(shell);
  unit=mountCustomerArea(area,{preview:true,client,onGreeting,
   initialTab:new URL(location.href).searchParams.get('mhTab'),
+  returnToCart:new URL(location.href).searchParams.get('mhReturn')==='cart',
+  initialAuth:new URL(location.href).searchParams.get('mhAuth'),
   pendingLogout:sessionStore?()=>message('takeLogout','mh-preview-v1'):undefined,
   forgetSession:sessionStore?()=>sessionStore.removeItem("mh-preview-v1"):undefined,
   async connectStore(invoke,identity,validUser){
@@ -207,7 +230,12 @@ function start(){
    });
    if(here())view(true);
   },
-  async useAddress(address,email){const f=frame();await makeCheckout(f).useAddress(address,email);view(true);},
+  async useAddress(address){
+   if(!here()||!address?.id)throw Error('Return to My Account.');
+   // Keep the delivery details out of navigation URLs. Verify the row on the cart page.
+   sessionStorage.setItem('mh-cart-selection',JSON.stringify({id:address.id,until:Date.now()+60000}));
+   location.assign('/online-store/cart');
+  },
  });
  if(!unit)return stop();
  slot.setAttribute(marker,'account');

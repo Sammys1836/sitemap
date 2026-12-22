@@ -3,7 +3,7 @@ import {makeCheckout} from './checkout.js';
 import {readAccount} from './customer.js';
 import {valid} from './site.js';
 
-const account='/online-store/account?mhTab=addresses';
+const account='/online-store/account?mhTab=addresses&mhFrom=cart';
 const cartFrame=()=>/^\/online-store\/cart\/?$/.test(location.pathname)
   && document.querySelector('#TPASection_mhdutxbi > iframe');
 const checkoutFrame=()=>/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pathname)
@@ -68,6 +68,11 @@ export function cartPreview(client){
   if(state.checkout)return;
   const read=()=>client.from('addresses').select('*').eq('user_id',user.id)
    .order('is_default',{ascending:false}).order('created_at');
+  const phoneFor=async a=>{
+   if(a.phone?.trim())return a.phone.trim();
+   const {data}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
+   return data?.phone?.trim()||'';
+  };
   const line=a=>[a.recipient,a.line1,a.line2,a.city,a.state,a.zip,a.country].filter(Boolean).join(', ');
   // Confirm the active account and the exact selected address immediately
   // before sharing it. Never repeat a possibly successful store write.
@@ -75,12 +80,17 @@ export function cartPreview(client){
    try{
     const {data:{user:now}}=await readAccount(client.auth,current);
     if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
+    if(!chosen)return 'address';
     let fresh=null;
     if(chosen){
      const {data,error}=await read();
      if(!current()||error||!data)return 'unavailable';
      fresh=data.find(a=>a.id===chosen.id);
      if(!fresh||['recipient','line1','line2','city','state','zip','country','phone','address_revision'].some(k=>fresh[k]!==chosen[k]))return 'changed';
+     const phone=await phoneFor(fresh);
+     if(!current()||!phone||!fresh.recipient?.trim()||!fresh.line1?.trim()||!fresh.city?.trim()||!fresh.zip?.trim())return 'address';
+     if(phone!==(chosen.phone?.trim()||profilePhone))return 'changed';
+     fresh={...fresh,phone};
      if(review&&!fresh.line2?.trim()&&!hasUnitConfirmation(fresh)){
       if(!checkedNow||!Number.isInteger(fresh.address_revision))return 'changed';
       // Upgrade a legacy address only after the shopper explicitly confirms.
@@ -95,17 +105,16 @@ export function cartPreview(client){
      }
      if(hasUnitConfirmation(fresh))chosen.no_unit_confirmed_at=fresh.no_unit_confirmed_at;
     }
-    const binding=await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
+    const binding=await makeCheckout(frame).useAddress(fresh,user.email,current,true,true,review);
     // Only Continue To Checkout can authorize a one-time delivery review.
     // Return exactly the normalized fields sent over the private address port.
     if(current()&&review&&binding?.person?.phone&&binding.cart){
      return {status:'ready',review:{...binding,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:hasUnitConfirmation(fresh)}};
     }
-    return current()?'ready':'unavailable';
+    return !review&&current()?'ready':'unavailable';
    }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}
   }
-  const emailOnly=()=>transfer(null);
-  state.prepare=emailOnly;
+  state.prepare=async()=>'address';
   let result=await read();
   if(current()&&result.error&&(!result.status||result.status>=500)){
    await new Promise(resolve=>setTimeout(resolve,400));
@@ -114,6 +123,8 @@ export function cartPreview(client){
   }
   if(!current())return;
   const rows=result.error?null:result.data;
+  const profilePhone=rows?.some(a=>!a.phone?.trim())?await phoneFor({}).catch(()=>''):'';
+  if(!current())return;
   const root=host.attachShadow({mode:'closed'});
   root.innerHTML=markup;
   const el=s=>root.querySelector(s),menu=el('select'),apply=el('.apply'),note=el('[role=status]');
@@ -121,12 +132,17 @@ export function cartPreview(client){
   if(!rows?.length){
    if(rows)el('a').textContent='Add Address';
    edit.replaceWith(el('a'));options.remove();
-   note.textContent=rows?'Save an address in My Account or enter it at checkout.':
-    'Saved addresses couldn’t load. Refresh your cart to try again or review your delivery details at checkout.';
+   note.textContent=rows?'Add a shipping address to My Account to continue.':
+    'Saved addresses couldn’t load. Refresh your cart to try again.';
   }else{
    rows.forEach((a,i)=>menu.add(new Option(a.label+' · '+a.city+(a.is_default?' · Default':''),String(i))));
-   menu.add(new Option('Enter At Checkout','manual'));
    menu.selectedIndex=Math.max(0,rows.findIndex(a=>a.is_default));
+   try{
+    const selection=JSON.parse(sessionStorage.getItem('mh-cart-selection')||'null');
+    sessionStorage.removeItem('mh-cart-selection');
+    const selected=selection?.until>Date.now()?rows.findIndex(a=>a.id===selection.id):-1;
+    if(selected>=0)menu.selectedIndex=selected;
+   }catch{}
    let confirmed=false;
    const toggle=open=>{
     options.hidden=!open;
@@ -142,10 +158,10 @@ export function cartPreview(client){
     address.replaceChildren();
     tag.hidden=address.hidden=!a;
     apply.disabled=!a;
-    note.textContent=a?'':'Review or enter your delivery information at checkout.';
+    note.textContent=a&&!a.phone?.trim()&&!profilePhone?'Add a phone number under Manage Addresses to continue.':'';
     if(!a)return;
     tag.textContent=a.label+(a.is_default?' · Default':'');
-    const parts=[a.recipient,[a.line1,a.line2].filter(Boolean).join(', '),a.city+', '+a.state+' '+a.zip+(a.country==='US'?'':' · '+a.country),a.phone];
+    const parts=[a.recipient,[a.line1,a.line2].filter(Boolean).join(', '),a.city+', '+a.state+' '+a.zip+(a.country==='US'?'':' · '+a.country),a.phone||profilePhone];
     parts.forEach((part,i)=>{
      if(!part)return;
      const item=document.createElement(i?'span':'b');
@@ -156,17 +172,17 @@ export function cartPreview(client){
    unit.onchange=e=>{confirmed=e.isTrusted&&unit.checked;note.textContent='';};
    display();
    const messages={
-    unitSave:'Couldn’t save your confirmation. Try again or choose Enter At Checkout.',
+    unitSave:'Couldn’t save your confirmation. Please try again.',
     changed:'Your address changed. Refresh to review it.',
     empty:'Add an item before choosing a shipping address.',
-    identity:'Check that the cart uses the same email as My Account.',
-    address:'The store could not apply this address. Check it or select Enter At Checkout.',
+    identity:'This cart doesn’t match your account. Review My Account before continuing.',
+    address:'The store could not apply this address. Review it under Manage Addresses.',
     unavailable:'Couldn’t connect to the cart. Please try again.'
    };
    async function prepareSelection(manual){
     if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
     const chosen=rows[menu.selectedIndex];
-    if(!chosen)return manual?'unavailable':emailOnly();
+    if(!chosen)return 'address';
     if(!manual&&!chosen.line2?.trim()&&!hasUnitConfirmation(chosen)&&(!confirmed||!unit.checked)){
      note.textContent='Confirm there’s no unit number, or choose Edit to use another address.';
      unit.focus();host.scrollIntoView({block:'center',behavior:'smooth'});
@@ -217,7 +233,7 @@ export function cartPreview(client){
   if(!frame||!valid(frame))return 'unavailable';
   const {data:{session},error}=await client.auth.getSession();
   if(error||cartFrame()!==frame)return 'unavailable';
-  if(!session)return active?.verified?'unavailable':'guest';
+  if(!session){clear();sync();return 'guest';}
   if(active&&!active.verified&&!active.pending)clear();
   sync();
   const state=active;

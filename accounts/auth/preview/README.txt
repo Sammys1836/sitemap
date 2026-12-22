@@ -11,7 +11,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.18.1. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.19.0. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -25,13 +25,15 @@ Your account photo and wishlist are saved to your profile. Choose your photo aga
 Check The Mobile Layout
 In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a phone and refresh the page so Wix serves its mobile layout. Check portrait and landscape. The desktop extension does not install on an iPhone.
 
-Shopping Cart Preview · 1.18.1
+Shopping Cart Preview · 1.19.0
 Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 
-1. Save a default shipping address in My Account. Add an item and open https://www.magmahookah.com/online-store/cart.
-2. Review the Ship To card. Edit lets you select another address, manage saved addresses or choose Enter At Checkout for a one-time change.
-3. My Account remembers an explicit no-unit confirmation for each saved address. For an older address with no recorded confirmation, check the box once and continue to save it. A change to the location requires a new confirmation if the unit field is still blank. Age checks and optional promotions remain separate.
-4. Select Continue To Checkout. When your account, order email, cart and complete delivery details match, the preview continues to Shipping Method. Choose the rate yourself. Edit reopens Delivery Details for this order.
-5. Guests and shoppers who choose manual entry see the full form. A changed cart, incomplete address, validation error or expired review can also leave it open. Complete any missing details and continue. A delivery review is valid once in the same tab for up to 25 seconds, even if the store reloads its checkout frame.
-6. Stop before paying. This shortcut never chooses a shipping rate, pays or places an order. Bankful controls its payment window.
-7. Sign out and refresh the cart. The greeting and saved address should disappear. A guest may still see a remembered receipt email and Edit Email. Only a browser running the preview sees these changes.
+1. Open https://www.magmahookah.com/online-store/cart with a test item. While signed out, quantity, removal, promo code and shopping controls remain available. The cart offers Sign In To Checkout and Create Account. The store’s previous contact and delivery details stay hidden.
+2. Both links open MagmaHookah accounts. Finish signing in or setting up the account to return to the cart. A verification link opened in a separate tab can finish on My Account. Reopen your cart there.
+3. Review Ship To. Use Edit to select another saved address or Manage Addresses to make changes. Add an address in My Account if you do not have one. An older address without a recorded no-unit confirmation needs a single confirmation. Each new location with an empty unit field needs its own confirmation.
+4. Press Continue To Checkout. The preview checks the account, cart, email and delivery details. An unchanged, complete, confirmed address advances to Shipping Method. Choose a rate yourself. Edit can reopen delivery details. Validation errors, missing fields and unexpected store controls may require review.
+5. If the store has another active customer, checkout stops before transferring the address. If you opened a direct checkout link without reviewing the current cart, return to the cart first.
+6. Stop before paying. Age verification, required agreements, optional promotions, delivery rates and payment remain separate. The preview never chooses a rate, pays or places an order.
+7. Sign out. Confirm that no saved contact or delivery details show on the cart or active checkout. An open checkout in another tab should require sign-in again.
+
+This preview changes the experience only in the Chrome profile running it. Ecwid continues to process the order and may retain information in its own cart. This extension does not change production store access rules. Before launch, enforce membership on the store side and validate the payment handoff with an approved test order.

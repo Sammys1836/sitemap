@@ -9,6 +9,9 @@ exec(Path('test_checkout_theme.py').read_text().split('with sync_playwright()')[
 site=fixture['site']
 fit=Path('preview/store-fit.js').read_text()
 theme=fixture['theme']
+guard=Path('preview/cart-guard.js').read_text()
+cart=Path('preview/fusion-cart.js').read_text()
+account=site.rstrip('/')+'/online-store/account?mhReturn=cart'
 # Representative rules from the storefront. The parent theme resets shadow
 # host spacing and previously applied one-line styles to payment and rates.
 reset="""<style id="mh56-estimate">
@@ -32,13 +35,38 @@ def realistic(i):
         # Some confirmation screens have a sibling action after .ec-cart__order.
         return html.replace('class="ec-confirmation"','class="receipt"')
     html=html.replace('<div class="ec-cart__sidebar">','<div class="ec-cart__sidebar"><div class="ec-page-title"><h1>Shopping Cart</h1></div>')
-    html=html.replace('<div class="ec-cart__body">','<div class="ec-cart__body"><div class="ec-page-title"><h1>Checkout</h1></div>')
+    html=html.replace('<div class="ec-cart__body">','''<div class="ec-cart__body"><div class="ec-page-title"><h1>Checkout</h1></div>
+        <div class="ec-cart-step--email ec-cart-step--done"><div class="ec-cart-step__text">old-shopper@example.invalid</div>
+        <button type="button">Change Email</button><a class="ec-sign-in" href="/signin">Store Login</a></div>''')
     if i==1:
         html=html.replace('<table class="ec-cart-summary"><tr>','<table class="ec-cart-summary ec-cart__summary"><tr class="ec-cart-summary__row--items">').replace('<tr><td>Promo Discount','<tr class="ec-cart-summary__row--shipping" hidden></tr><tr><td>Promo Discount')
         return html.replace('value="Suite 12"></label>','''value=""></label><div data-magma-v15-unit style="padding:12px;grid-column:1/-1"><b>Apt / Suite / Unit Confirmation</b><label><input type="checkbox">I confirm this address does not have an Apt/Suite/Unit number.</label></div>''')
     if i==2:
         return html.replace('<label class="ec-radiogroup__item">','<div data-magma-ship-theme-row><label class="ec-radiogroup__item">').replace('</label>','</label></div>').replace('<b>Priority</b>','<b data-magma-v15-rate-name>USPS Priority Mail Express International</b>')
     return html.replace('<label class="ec-radiogroup__item">','<div data-magma-pay-theme-option><label class="ec-radiogroup__item">').replace('</label>','</label></div>').replace('Credit Or Debit Card','Credit Or Debit Card Via Bankful')
+
+def contact(p,verified=False,pending=False):
+    p.evaluate("""flags=>document.querySelector('iframe').contentWindow.postMessage(
+       {type:'mh:order-contact',cart:false,checkout:true,...flags},'https://wix.ecwid.com')""",
+       dict(verified=verified,pending=pending))
+
+def locked(p,f):
+    gate=f.locator('[data-mh-checkout-gate]')
+    expect(gate).to_be_visible()
+    expect(f.locator('.ec-store__checkout-page .ec-cart')).to_be_hidden()
+    for label in ['Guest Checkout','old-shopper@example.invalid','Change Email','Store Login']:
+        expect(f.get_by_text(label)).to_be_hidden()
+    for css,href in [('.signin',account),('.create',account+'&mhAuth=signup')]:
+        link=gate.locator('a'+css)
+        expect(link).to_be_visible()
+        expect(link).to_have_attribute('href',href)
+        expect(link).to_have_attribute('target','_top')
+        link.click(trial=True)
+        assert link.bounding_box()['height']>=44
+    assert f.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    p.wait_for_timeout(120)
+    pos=gate.bounding_box()
+    assert pos['y']+pos['height'] <= p.locator('footer').bounding_box()['y']+1, (pos,p.locator('footer').bounding_box())
 
 def render(w,h):
     p=b.new_page(viewport={'width':w,'height':h},has_touch=w<1024)
@@ -58,11 +86,35 @@ def render(w,h):
     iframe.evaluate('(f,src)=>f.src=src',src)
     f=p.frames[1]
     f.wait_for_url(src)
+    f.add_script_tag(content=guard)
     f.add_script_tag(content=fit)
+    f.add_script_tag(content=cart)
     f.add_script_tag(content=theme)
+    # Direct navigation to an old checkout must never disclose the previous
+    # shopper's contact details, even while the Magma session is being checked.
+    contact(p,pending=True)
+    f.evaluate('html=>document.body.innerHTML=html',realistic(1))
+    expect(f.locator('.ec-store__checkout-page .ec-cart')).to_be_hidden()
+    contact(p)
+    locked(p,f)
+    if w in (320,390,1277):
+        p.locator('#TPASection_mhdutxbi').screenshot(path=f'/tmp/fusion-gate-{w}.png',animations='disabled')
+    contact(p,verified=True)
+    # A session alone must not reveal an old checkout from a different cart.
+    gate=f.locator('[data-mh-checkout-gate]')
+    expect(gate.locator('.signin')).to_be_hidden()
+    expect(gate.locator('.back')).to_be_visible()
+    expect(gate.locator('.back')).to_have_attribute('href',site.rstrip('/')+'/online-store/cart')
+    expect(f.locator('.ec-store__checkout-page .ec-cart')).to_be_hidden()
     for i in range(1,5):
-        f.evaluate('html=>document.body.innerHTML=html',realistic(i))
+        # Simulate the separate cart approval from the isolated extension worker.
+        # test_direct_delivery.py exercises the handoff rather than injecting it.
+        f.evaluate('html=>document.body.innerHTML=html',realistic(i).replace(
+            'class="ec-store ec-store__checkout-page"','class="ec-store ec-store__checkout-page" data-mh-access="approved"'))
         expect(f.locator(f'[data-mh-stage="{i}"]')).to_be_visible()
+        expect(f.locator('[data-mh-checkout-gate]')).to_be_hidden()
+        for label in ['Guest Checkout','old-shopper@example.invalid','Change Email','Store Login']:
+            expect(f.get_by_text(label)).to_be_hidden()
         f.evaluate('document.fonts.ready')
         p.wait_for_timeout(180)
         def check(condition,name):
@@ -108,6 +160,10 @@ def render(w,h):
         if i==3:
             f.locator('[data-magma-pay-theme-option]').evaluate('el=>el.toggleAttribute("data-magma-v15-payment-single",true)')
             check(f.locator('[data-magma-pay-theme-option]').bounding_box()['height']<=1,'native single option')
+            # Sign-out in another tab should lock even advanced checkout pages.
+            contact(p)
+            locked(p,f)
+            contact(p,verified=True)
     # Replacing the iframe document at the same URL must still elicit a
     # measurement request, even without an unsolicited initial response.
     p.route(src,lambda r:r.fulfill(content_type='text/html',body='''<body><script>

@@ -62,7 +62,7 @@
   // Measure the in-flow content, never the iframe viewport or a 100% wrapper.
   // Some receipt layouts put totals and the return link after the order block.
   const boxes=[...document.querySelectorAll(
-   '[data-mh-review],[data-mh-box=action],[data-mh-stage].ec-confirmation,'+
+   '[data-mh-checkout-gate],[data-mh-cart-recovery],[data-mh-review],[data-mh-box=action],[data-mh-stage].ec-confirmation,'+
    '[data-mh-stage] :is(.ec-cart__body,.ec-cart__sidebar,.ec-cart-step--current,.ec-confirmation,.ec-cart__order,.ec-cart__body-inner,.ec-cart__sidebar-inner),'+
    '[data-mh-stage="4"] :is(section:has(>.ec-confirmation__title),.ec-cart-summary,.ec-confirmation__actions,.ec-confirmation__button),'+
    '[data-mh-stage="4"] :is(.ec-cart__order,.ec-cart-summary) ~ :is(a,button)'
@@ -82,6 +82,6 @@
  addEventListener('resize',schedule);
  addEventListener('pageshow',schedule);
  addEventListener('pagehide',()=>parent.postMessage({type,height:0},site));
- new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-mh-stage','data-mh-review']});
+ new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-mh-stage','data-mh-review','data-mh-member','data-mh-signed-in']});
  schedule();
 })();
