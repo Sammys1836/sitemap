@@ -141,27 +141,30 @@ with sync_playwright() as pw:
   assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
   card.screenshot(path='/tmp/ship-cart-'+str(width)+'.png')
   assert frame.evaluate('applied.length')==0
+  expect(card.locator('select')).to_be_hidden()
+  card.get_by_role('button',name='Edit',exact=True).click()
   card.locator('select').select_option('0')
   card.evaluate('el=>el.remove()')
   expect(card.locator('select')).to_have_value('0')
-  card.locator('button').click()
+  card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('Address applied')
   assert frame.evaluate('applied[0].street')=='10 Main St\nSuite 2'
   assert frame.evaluate('cart.items[0].quantity')==2
+  card.get_by_role('button',name='Edit',exact=True).click()
   card.locator('select').select_option('1')
   frame.evaluate("user.email='another@example.test'")
-  card.locator('button').click()
+  card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('same email')
   frame.evaluate("user.email='local@example.invalid';cart.items=[]")
-  card.locator('button').click()
+  card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('Add an item')
   assert frame.evaluate('applied.length')==1
   frame.evaluate("user=null;cart.items=[{quantity:1,product:{id:22}}];document.querySelector('input').value='other@example.test'")
-  card.locator('button').click()
+  card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('same email')
   assert frame.evaluate('applied.length')==1
   frame.evaluate("document.querySelector('input').value='local@example.invalid'")
-  card.locator('button').click()
+  card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('Address applied')
   assert frame.evaluate('applied.length')==2
   p.evaluate("history.pushState(null,'','/online-store/checkout')")
@@ -187,7 +190,7 @@ with sync_playwright() as pw:
  chrome.tabs={query:async()=>[{id:7},{id:8}],sendMessage:async(id,data)=>data.kind==='mh-delivery-prepare'?new Promise(ok=>listeners.forEach(fn=>fn(data,{id:'test'},ok))):channel.postMessage(data)};
  chrome.runtime={id:'test',onMessage:{addListener(fn){listeners.push(fn)}},
  sendMessage:msg=>new Promise(resolve=>listeners[0](msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},resolve))};
- window.fromCart=()=>new Promise(resolve=>listeners[1]({kind:'mh-delivery-click'},{id:'test',origin:'https://wix.ecwid.com',url:'https://wix.ecwid.com/wix/app/store/?viewMode=site&compId=TPASection_mhdutxbi',tab:{id:7},frameId:1},resolve));
+ window.fromCart=(msg={kind:'mh-delivery-click'})=>new Promise(resolve=>listeners[1](msg,{id:'test',origin:'https://wix.ecwid.com',url:'https://wix.ecwid.com/wix/app/store/?viewMode=site&compId=TPASection_mhdutxbi',tab:{id:7},frameId:1},resolve));
  """+worker+"})();"
  f=t.MockStore(b,1280)
  p=f.page
@@ -269,6 +272,9 @@ with sync_playwright() as pw:
    return route.fulfill(status=503,json={'message':'temporary failure'},headers=t.CORS)
   return route.fallback()
  cart_tab.route('**/auth/v1/user',offline)
+ cart_tab.add_init_script('''const nativeAttach=Element.prototype.attachShadow;
+ Element.prototype.attachShadow=function(init){return nativeAttach.call(this,this.id==='mh-cart-preview'?{mode:'open'}:init)}''')
+ f.addresses[0]['phone']='2125550100'
  cart_tab.goto(cart_url)
  expect(cart_tab.locator('#mh-cart-preview')).to_be_visible()
  expect(cart_tab.locator('.mh-preview-hello')).to_have_text('Hi, Test')
@@ -286,9 +292,9 @@ with sync_playwright() as pw:
  Ecwid.Cart={get:ok=>ok(cart),setCustomerEmail:(email,ok)=>{out.push(email);ok()},setAddress:(a,ok)=>{out.push(a.street);ok()}};
  document.querySelector('button').onclick=()=>{out.push('delivery');document.querySelector('.ec-store__cart-page').className='ec-store__checkout-page'};
  }""")
- cart_tab.evaluate("""()=>addEventListener('message', async e=>{if(e.data==='fixture-click')e.ports[0].postMessage(await fromCart())})""")
- cf.evaluate("chrome.runtime.sendMessage=()=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);parent.postMessage('fixture-click','https://www.magmahookah.com',[c.port2])});true")
- for name in ['cart-guard','checkout-intent','fusion-cart']:
+ cart_tab.evaluate("""()=>addEventListener('message', async e=>{if(e.data?.fixture)e.ports[0].postMessage(await fromCart(e.data.fixture))})""")
+ cf.evaluate("chrome.runtime.sendMessage=msg=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);parent.postMessage({fixture:msg},'https://www.magmahookah.com',[c.port2])});true")
+ for name in ['cart-guard','delivery-fields','delivery-review','checkout-intent','fusion-cart','fusion-checkout']:
   cf.add_script_tag(content=Path('preview/'+name+'.js').read_text())
  expect(cf.locator('.ec-cart__email')).to_be_hidden()
  cf.evaluate("""()=>{const email=document.querySelector('.ec-cart__email');
@@ -299,6 +305,11 @@ with sync_playwright() as pw:
  expect(cf.get_by_text('Email Address')).to_be_hidden()
  expect(cf.locator('input[type=checkbox]')).to_be_checked()
  print('PASS mixed contact and loyalty controls')
+ cf.locator('.go').click()
+ expect(cf.locator('[role=status]')).to_contain_text('unit details')
+ assert cf.evaluate('out')==[]
+ cart_tab.locator('#mh-cart-preview input[type=checkbox]').check()
+ print('PASS explicit unit confirmation required before handoff')
  # Ecwid can accept the email and then reject the shipping address.
  # The address failure must not ask for the same order email or opt anyone in.
  cf.locator('input[type=checkbox]').uncheck()
@@ -340,8 +351,6 @@ with sync_playwright() as pw:
   if r.request.method!='GET': return r.fallback()
   return r.fulfill(status=403,json={'message':'address read unavailable'},headers=t.CORS)
  cart_tab.route('**/rest/v1/addresses*',address_error)
- cart_tab.add_init_script('''const nativeAttach=Element.prototype.attachShadow;
- Element.prototype.attachShadow=function(init){return nativeAttach.call(this,this.id==='mh-cart-preview'?{mode:'open'}:init)}''')
  cart_tab.reload()
  expect(cart_tab.locator('#mh-cart-preview [role=status]')).to_contain_text('Saved addresses couldn’t load')
  expect(cart_tab.locator('#mh-cart-preview select')).to_have_count(0)

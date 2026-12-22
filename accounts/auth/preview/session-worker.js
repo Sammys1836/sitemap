@@ -34,7 +34,10 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   else throw Error('Unsupported operation');
   if(k===sessionKey&&old!==next){
    const user=value=>value&&JSON.parse(value).user?.id;
-   if(!old||!next||user(old)!==user(next))await notify(sender.tab.id);
+   if(!old||!next||user(old)!==user(next)){
+    reviews.clear();
+    await notify(sender.tab.id);
+   }
   }
   return null;
  }
@@ -42,14 +45,47 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  return true;
 });
 
-// Same-tab checkout intent only. Neither the frame nor worker receives a profile.
+// One use, in memory only. A worker restart, a different tab or iframe, or a
+// missing confirmation simply leaves the normal delivery form available.
+const reviews=new Map();
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.id!==chrome.runtime.id||msg?.kind!=='mh-delivery-click'||!sender.tab||
+ if(sender.id!==chrome.runtime.id||!['mh-delivery-click','mh-delivery-arm','mh-delivery-take','mh-delivery-final','mh-delivery-cancel'].includes(msg?.kind)||!sender.tab||
     sender.tab.incognito||!(sender.frameId>0)||sender.origin!=='https://wix.ecwid.com')return;
  const u=new URL(sender.url);
  if(!/^\/wix\/app\/(store|mobile)(\/|$)/.test(u.pathname)||
     u.searchParams.get('compId')!=='TPASection_mhdutxbi'||u.searchParams.get('viewMode')!=='site')return;
- chrome.tabs.sendMessage(sender.tab.id,{kind:'mh-delivery-prepare'},{frameId:0})
-  .then(v=>reply(v||'unavailable'),()=>reply('unavailable'));
+ const tab=sender.tab.id,slot=tab+':'+sender.frameId;
+ async function handle(){
+  const old=reviews.get(slot);
+  if(msg.kind==='mh-delivery-click'){
+   reviews.delete(slot);
+   const result=await chrome.tabs.sendMessage(tab,{kind:'mh-delivery-prepare'},{frameId:0});
+   if(!result?.review||result.status!=='ready')return result||'unavailable';
+   const review={...result.review,expires:Date.now()+25000,armed:false};
+   reviews.set(slot,review);
+   setTimeout(()=>{if(reviews.get(slot)===review)reviews.delete(slot);},25000);
+   return {status:'ready',nonce:review.nonce};
+  }
+  if(!old||old.expires<=Date.now())return null;
+  if(msg.kind==='mh-delivery-arm'){
+   if(msg.nonce===old.nonce&&!old.armed)old.armed=true;
+   return null;
+  }
+  reviews.delete(slot);
+  const final=msg.kind==='mh-delivery-final';
+  if(!old.armed||!!old.consumed!==final||(!final&&msg.kind!=='mh-delivery-take')||
+     (final&&msg.nonce!==old.nonce))return null;
+  await ready;
+  const session=JSON.parse((await store.get(sessionKey))[sessionKey]||'null');
+  if(session?.user?.id!==old.uid||session.user.email?.trim().toLowerCase()!==old.email||
+     !session.user.email_confirmed_at||old.expires<=Date.now())return null;
+  if(final)return true;
+  const {person,cart,nonce,noUnit,expires}=old;
+  // Retain only the account binding for a last check after form validation.
+  delete old.person;delete old.cart;old.consumed=true;
+  if(!reviews.has(slot))reviews.set(slot,old);
+  return {person,cart,nonce,noUnit,expires};
+ }
+ handle().then(reply,()=>reply('unavailable'));
  return true;
 });

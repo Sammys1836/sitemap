@@ -246,6 +246,7 @@
    needsEmail=true;updateContact();
    return report('The store email differs from My Account. Check the order email or switch store accounts.');
   }
+  if(outcome==='unit')return report('Please confirm the unit details under Ship To.');
   if(outcome==='changed')return report('Your saved address changed. Refresh and review it.');
   if(!['guest','ready'].includes(outcome)){
    // Delivery and transport failures say nothing about the contact email.

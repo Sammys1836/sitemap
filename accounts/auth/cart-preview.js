@@ -10,21 +10,36 @@ const checkoutFrame=()=>/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pat
 const markup=`<style>
 :host{display:block;max-width:100%;padding:12px 0;color:#faf8fb;font:500 14px/1.5 Sora,Arial,sans-serif}
 *{box-sizing:border-box}
-section{margin:auto;max-width:1120px;background:radial-gradient(ellipse at top right,#491323,transparent 62%),linear-gradient(135deg,#231e24,#100f13);padding:20px;border:1px solid #48323b;border-radius:20px}
-header,.controls{display:flex;gap:12px;align-items:center;justify-content:space-between}
+[hidden],p:empty{display:none!important}
+section{margin:auto;max-width:1120px;background:radial-gradient(ellipse at top right,#491323,transparent 62%),linear-gradient(135deg,#231e24,#100f13);padding:16px 22px 20px;border:1px solid #48323b;border-radius:20px}
+header,.controls,.actions,.title{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.title{justify-content:flex-start;flex-wrap:wrap;gap:6px 12px;min-width:0}
 strong{font-size:18px;line-height:1.25;border-left:3px solid #ff2859;padding-left:10px}
-a{color:#ff89a4;font-size:13px;text-decoration:none;padding:12px 0}
-p{margin:8px 0 0;color:#d3cad0;overflow-wrap:anywhere;font-size:13px}
+.tag{font-size:12px;border-radius:22px;padding:3px 10px;background:#ff325313;color:#ffb6c6;border:1px solid #c53b5c66;overflow-wrap:anywhere}
+a,.edit{color:#ff91ab;font-size:14px;font-weight:600;text-decoration:none;padding:10px 0;min-height:44px}
+.edit{display:flex;align-items:center;gap:7px;background:none;border:0;padding:10px 5px}
+.edit:hover,a:hover{color:#ffe0e7}
+p{margin:6px 0 0;color:#dcd2d8;overflow-wrap:anywhere;font-size:14px}
+.address{display:flex;gap:4px 14px;flex-wrap:wrap;align-items:baseline;min-width:0}
+.address b{color:white;font-size:15px}
+.address span{max-width:100%}
+label{margin-top:14px;padding:12px 0 0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;color:#e7dfe3;border-top:1px solid #ffffff20;font-size:13px}
+input{width:18px;height:18px;margin:1px 0;flex-shrink:0;accent-color:#fd1c53}
+[role=status]{color:#ffb1c3;margin-top:10px;font-size:13px}
 select,button{font:inherit;min-width:0;min-height:46px;color:white;border:1px solid #5c4951;border-radius:11px;padding:10px 14px}
 select{flex:1;background:#100f14;font-size:16px;text-overflow:ellipsis;color-scheme:dark}
 button{cursor:pointer;font-weight:600;background:linear-gradient(160deg,#a11637,#400e1c);border-color:#ff416a}
 button:disabled{opacity:.65;cursor:default}
 :focus-visible{outline:2px solid #ff7591;outline-offset:3px}
-@media(max-width:620px){section{padding:14px}strong{font-size:16px}.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}header{margin-bottom:6px}}
-</style><section aria-label="Saved Shipping Address"><header><strong>Ship To</strong><a href="${account}">Manage Addresses</a></header>
-<div class="controls"><select aria-label="Saved Shipping Address"></select><button type="button">Use This Address</button></div>
-<p class="address"></p><p role="status"></p></section>`;
-
+@media(max-width:620px){section{padding:10px 15px 16px;border-radius:16px}strong{font-size:16px}.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.address{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}.address b{margin-bottom:3px}.tag{font-size:11px}.title{gap:4px 8px}}
+</style><section aria-label="Saved Shipping Address">
+<header><div class="title"><strong>Ship To</strong><span class="tag" hidden></span></div>
+<button class="edit" type="button" aria-expanded="false" aria-controls="options"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5"/></svg><span>Edit</span></button></header>
+<div id="options" hidden><div class="controls"><select aria-label="Saved Shipping Address"></select><button type="button" class="apply">Use This Address</button></div>
+<div class="actions"><a href="${account}">Manage Addresses</a></div></div>
+<p class="address" hidden></p>
+<label hidden><input type="checkbox">I confirm this address does not have an Apt/Suite/Unit number.</label>
+<p role="status"></p></section>`;
 export function cartPreview(client){
  let active;
  // Only layout state crosses this channel. Verified data uses the private cart port.
@@ -55,7 +70,7 @@ export function cartPreview(client){
   const line=a=>[a.recipient,a.line1,a.line2,a.city,a.state,a.zip,a.country].filter(Boolean).join(', ');
   // Confirm the active account and the exact selected address immediately
   // before sharing it. Never repeat a possibly successful store write.
-  async function transfer(chosen){
+  async function transfer(chosen,review=false){
    try{
     const {data:{user:now}}=await readAccount(client.auth,current);
     if(!current()||now?.id!==user.id||now.email!==user.email||!now.email_confirmed_at)return 'unavailable';
@@ -66,7 +81,12 @@ export function cartPreview(client){
      fresh=data.find(a=>a.id===chosen.id);
      if(!fresh||['recipient','line1','line2','city','state','zip','country','phone'].some(k=>fresh[k]!==chosen[k]))return 'changed';
     }
-    await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
+    const binding=await makeCheckout(frame).useAddress(fresh,user.email,current,true,true);
+    // Only Continue To Checkout can authorize a one-time delivery review.
+    // Return exactly the normalized fields sent over the private address port.
+    if(current()&&review&&binding?.person?.phone&&binding.cart){
+     return {status:'ready',review:{...binding,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:!fresh.line2?.trim()}};
+    }
     return current()?'ready':'unavailable';
    }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}
   }
@@ -82,29 +102,44 @@ export function cartPreview(client){
   const rows=result.error?null:result.data;
   const root=host.attachShadow({mode:'closed'});
   root.innerHTML=markup;
-  const el=s=>root.querySelector(s),menu=el('select'),apply=el('button'),note=el('[role=status]');
-  if(!rows){
-   el('.controls').remove();
-   note.textContent='Saved addresses couldn’t load. Refresh your cart to try again or review your delivery details at checkout.';
-  }else if(!rows.length){
-   el('a').textContent='Add Address';
-   el('.controls').remove();
-   note.textContent='Save an address in My Account or enter it at checkout.';
+  const el=s=>root.querySelector(s),menu=el('select'),apply=el('.apply'),note=el('[role=status]');
+  const edit=el('.edit'),options=el('#options'),unit=el('input'),address=el('.address'),tag=el('.tag');
+  if(!rows?.length){
+   if(rows)el('a').textContent='Add Address';
+   edit.replaceWith(el('a'));options.remove();
+   note.textContent=rows?'Save an address in My Account or enter it at checkout.':
+    'Saved addresses couldn’t load. Refresh your cart to try again or review your delivery details at checkout.';
   }else{
    rows.forEach((a,i)=>menu.add(new Option(a.label+' · '+a.city+(a.is_default?' · Default':''),String(i))));
    menu.add(new Option('Enter At Checkout','manual'));
    menu.selectedIndex=Math.max(0,rows.findIndex(a=>a.is_default));
+   let confirmed=false;
+   const toggle=open=>{
+    options.hidden=!open;
+    edit.setAttribute('aria-expanded',String(open));
+    edit.querySelector('span').textContent=open?'Done':'Edit';
+    if(open)menu.focus();
+   };
+   edit.onclick=()=>toggle(options.hidden);
    function display(){
-    if(!rows[menu.selectedIndex]){
-     el('.address').textContent='';
-     note.textContent='Review or enter your delivery information at checkout.';
-     apply.disabled=true;return;
-    }
-    el('.address').textContent=line(rows[menu.selectedIndex]);
-    note.textContent='Your saved details will be used at checkout.';
-    apply.disabled=false;
+    const a=rows[menu.selectedIndex];
+    confirmed=unit.checked=false;
+    el('label').hidden=!a||!!a.line2?.trim();
+    address.replaceChildren();
+    tag.hidden=address.hidden=!a;
+    apply.disabled=!a;
+    note.textContent=a?'':'Review or enter your delivery information at checkout.';
+    if(!a)return;
+    tag.textContent=a.label+(a.is_default?' · Default':'');
+    const parts=[a.recipient,[a.line1,a.line2].filter(Boolean).join(', '),a.city+', '+a.state+' '+a.zip+(a.country==='US'?'':' · '+a.country),a.phone];
+    parts.forEach((part,i)=>{
+     if(!part)return;
+     const item=document.createElement(i?'span':'b');
+     item.textContent=part;address.append(item);
+    });
    }
    menu.onchange=display;
+   unit.onchange=e=>{confirmed=e.isTrusted&&unit.checked;note.textContent='';};
    display();
    const messages={
     changed:'Your address changed. Refresh to review it.',
@@ -117,17 +152,24 @@ export function cartPreview(client){
     if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
     const chosen=rows[menu.selectedIndex];
     if(!chosen)return manual?'unavailable':emailOnly();
+    if(!manual&&!chosen.line2?.trim()&&(!confirmed||!unit.checked)){
+     note.textContent='Confirm there’s no unit number, or choose Edit to use another address.';
+     unit.focus();host.scrollIntoView({block:'center',behavior:'smooth'});
+     return 'unit';
+    }
     if(manual&&!confirm('Use this shipping address for your current cart?\n\n'+line(chosen)))return 'cancelled';
-    menu.disabled=apply.disabled=true;
+    unit.disabled=edit.disabled=menu.disabled=apply.disabled=true;
     note.textContent='Preparing your delivery details…';
     try{
-     const result=await transfer(chosen);
+     const response=await transfer(chosen,!manual);
+     const result=response?.status||response;
      if(!current())return 'unavailable';
      note.textContent=result==='ready'?
-      (manual?'Address applied. Review your delivery details at checkout.':'Delivery details ready.'):
+      (manual?'Address applied.':''):
       messages[result];
-     return result;
-    }finally{menu.disabled=apply.disabled=false;}
+     if(result==='ready')toggle(false);
+     return response;
+    }finally{unit.disabled=edit.disabled=menu.disabled=apply.disabled=false;}
    }
    state.prepare=()=>prepareSelection(false);
    apply.onclick=event=>{if(event.isTrusted&&!apply.disabled)void prepareSelection(true);};

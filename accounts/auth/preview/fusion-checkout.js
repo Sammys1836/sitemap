@@ -65,6 +65,13 @@
  style.textContent+=`
  html:has(#mh56-estimate) .ec-store__checkout-page[data-mh-stage="1"] .ec-cart table.ec-cart__summary:has(.ec-cart-summary__row--items):has(.ec-cart-summary__row--shipping)::after{
   content:"Shipping and tax are calculated after you confirm your address."!important}
+ .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--current > [data-mh-reviewing]{
+  max-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;
+  margin:0!important;padding:0!important;border-width:0!important}
+ [data-mh-stage="2"] .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change :is(a,button),
+ [data-mh-stage="2"] .ec-cart-step--address.ec-cart-step--done :is(a,button).ec-cart-step__change{
+  min-height:44px!important;min-width:44px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:auto!important;margin:0!important;color:#ff91ab!important;font-weight:600!important}
  [data-mh-stage="1"] [data-mh-address-review]{display:block!important;margin:0 0 16px!important;color:#d7cdd5!important;font:400 14px/1.55 Sora,Arial,sans-serif!important;overflow-wrap:anywhere}
  `;
  const review=document.createElement('p');
@@ -88,15 +95,29 @@
  @media(max-width:357px){li{font-size:10px}}
  @media print{ :host{display:none} }
  </style><ol aria-label="Checkout Progress">${names.map((name,i)=>'<li aria-label="'+name+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[i]+'</svg><span>'+name+'</span></li>').join('')}</ol>`;
- let current,queued=false;
+ let current,queued=false,editText;
+ function editAddress(root){
+  const link=root?.querySelector('.ec-cart-step--address.ec-cart-step--done .ec-cart-step__change :is(a,button),.ec-cart-step--address.ec-cart-step--done :is(a,button).ec-cart-step__change');
+  if(editText&&link?.contains(editText.node)&&editText.node.data==='Edit')return;
+  if(editText?.node.data==='Edit')editText.node.data=editText.original;
+  editText=null;
+  if(!link||!/^change address$/i.test(link.textContent.trim()))return;
+  const walker=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+   const node=walker.currentNode;
+   if(!/^change address$/i.test(node.data.trim()))continue;
+   editText={node,original:node.data};node.data='Edit';break;
+  }
+ }
  function refresh(){
   queued=false;
   const receipt=document.querySelector('.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation:not(.ec-store__account-page *,.ec-store__orders-page *,.ec-store__cart-page *)');
   const root=receipt?.closest('.ec-store')||receipt||document.querySelector('.ec-store__checkout-page');
   if(current!==root){current?.removeAttribute('data-mh-stage');rail.remove();current=root;}
-  if(!root){review.remove();return;}
+  if(!root){editAddress(null);review.remove();return;}
   const step=root.querySelector('.ec-cart-step--current');
   const stage=receipt?4:step?.matches('.ec-cart-step--address')?1:step?.matches('.ec-cart-step--delivery')?2:step?.matches('.ec-cart-step--payment')?3:step?.matches('.ec-cart-step--confirmation')?4:0;
+  editAddress(stage===2?root:null);
   if(root.dataset.mhStage!==String(stage))root.dataset.mhStage=stage;
   const wrap=stage===1&&step.querySelector('.ec-cart-step__wrap');
   const title=wrap&&wrap.querySelector('.ec-cart-step__title,[data-magma-v15-stage-heading],h2,h3');

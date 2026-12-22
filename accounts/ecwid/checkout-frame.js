@@ -32,6 +32,39 @@
     return { name: a.recipient, street: [a.line1, a.line2].filter(Boolean).join('\n'),
       city: a.city, stateOrProvinceCode: a.state, postalCode: a.zip, countryCode: a.country, phone: a.phone };
   }
+  // Bind a shortcut to this exact cart, profile and receipt address. Only the
+  // opaque comparison goes back to the extension, never a store customer ID.
+  async function fingerprint(nonce,cart,c,email) {
+    ensure(cart?.cartId && cart.items?.length && email && c!==undefined);
+    const items=cart.items.map(i=>[i.product?.id,i.product?.variation,i.quantity,i.options]);
+    const value=JSON.stringify([nonce,cart.cartId,items,c?.id||null,email]);
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(hash)).join('.');
+  }
+  addEventListener('message',async event=>{
+    if(event.origin!==location.origin||event.source!==window||!validFrame()||
+       event.data?.type!=='mh:match-delivery'||event.ports.length!==1)return;
+    const port=event.ports[0],api=window.Ecwid;
+    let matched=false;
+    try{
+      ensure(Number(api?.getOwnerId?.())===owner && /^[0-9a-f-]{36}$/.test(event.data.nonce));
+      const step=document.querySelector('.ec-store__checkout-page .ec-cart-step--address.ec-cart-step--current');
+      ensure(step);
+      const [c,cart]=await Promise.all([new Promise(ok=>api.Customer.get(ok)),new Promise(ok=>api.Cart.get(ok))]);
+      const receipts=document.querySelectorAll('.ec-store__checkout-page .ec-cart-step--email.ec-cart-step--done:not(.ec-cart-step--current)');
+      ensure(receipts.length<=1);
+      const block=receipts[0];
+      const addresses=(block?.querySelector('.ec-cart-step__text')||block)?.textContent.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[];
+      ensure(!block||addresses.length===1);
+      const email=normalize(addresses[0]||cart?.email||cart?.customerEmail);
+      ensure(c===null||c?.ownerId===owner&&positive(c.id)&&normalize(c.email)===email);
+      ensure([cart?.email,cart?.customerEmail].every(v=>!v||normalize(v)===email));
+      matched=(await fingerprint(event.data.nonce,cart,c,email))===event.data.cart&&
+        step.isConnected&&step.matches('.ec-cart-step--address.ec-cart-step--current')&&api===window.Ecwid;
+    }catch{}
+    port.postMessage(matched);
+    port.close();
+  });
   // Reorders start on the current product page. Never infer historical variants.
   addEventListener('message', event => {
     const api=window.Ecwid;
@@ -56,12 +89,13 @@
       port.postMessage({ type: 'declined' }); port.close(); return;
     }
     const deadline = Date.now() + 14000;
+    let binding;
     let phase = 'new', signedId, cartId, proof, allowGuest=false, orderEmail;
     const stop = (ok = false, reason) => {
       if (active?.stop !== stop) return;
       active = null;
       clearTimeout(timer);
-      port.postMessage({ type: ok ? 'applied' : 'declined', reason });
+      port.postMessage({ type: ok ? 'applied' : 'declined', reason, ...(ok&&binding?{binding}:{}) });
       port.close();
     };
     // Ecwid may replay the current profile during registration. Compare it
@@ -111,6 +145,7 @@
       const bytes = new TextEncoder().encode(id + '\n' + email);
       const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       if(!expected.every((x,i) => x === proof[i]))throw Error('identity');
+      if(orderEmail&&allowGuest)binding={nonce:id,cart:await fingerprint(id,cart,c,email)};
       check();
       return email;
     }

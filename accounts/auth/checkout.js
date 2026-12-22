@@ -49,10 +49,10 @@ export function makeCheckout(frame) {
         const id = crypto.randomUUID();
         const proof = await comparison(id, email);
         const target = frame.contentWindow;
-        await new Promise((resolve, reject) => {
+        return await new Promise((resolve, reject) => {
           let port, ended = false, sent = false;
           const current = () => stillSignedIn() && currentFrame(frame) && target === frame.contentWindow;
-          const finish = (success, reason) => {
+          const finish = (success, reason, binding) => {
             if (ended) return;
             ended = true;
             clearTimeout(timer);
@@ -63,7 +63,13 @@ export function makeCheckout(frame) {
               if (!success) port.postMessage({ type: 'cancel' });
               port.close();
             }
-            if (success) resolve();
+            if (success) {
+              if (shipping && fillBlank && confirmedGuest && binding?.nonce===id && typeof binding.cart==='string') {
+                const {recipient,line1,line2,city,state,zip,country,phone}=shipping;
+                resolve({nonce:id,cart:binding.cart,person:{name:recipient,street:[line1,line2].filter(Boolean).join('\n'),
+                  city,stateOrProvinceCode:state,postalCode:zip,countryCode:country,phone}});
+              } else resolve();
+            }
             else reject(new Error(['identity','empty','address'].includes(reason) ? reason : sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
           };
           const cancel = () => finish(false);
@@ -79,7 +85,7 @@ export function makeCheckout(frame) {
               if (!sent && data?.type === 'ready') {
                 sent = true;
                 port.postMessage({ type: 'apply', shipping });
-              } else finish(sent && data?.type === 'applied', data?.reason);
+              } else finish(sent && data?.type === 'applied', data?.reason, data?.binding);
             };
             port.postMessage({ type: 'verify', proof, ...(fillBlank&&confirmedGuest&&/^\/online-store\/cart\/?$/.test(location.pathname)?{orderEmail:email.trim()}:{}), guest:confirmedGuest && /^\/online-store\/cart\/?$/.test(location.pathname) });
           }

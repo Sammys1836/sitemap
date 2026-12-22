@@ -11,7 +11,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.17.5. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.18.0. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -25,11 +25,13 @@ Your account photo and wishlist are saved to your profile. Choose your photo aga
 Check The Mobile Layout
 In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a phone and refresh the page so Wix serves its mobile layout. Check portrait and landscape. The desktop extension does not install on an iPhone.
 
-Shopping Cart Preview · 1.17.5
-Replace the contents of the existing unpacked folder, including preview.js, fusion-cart.js and store-fit.js. Reload the extension, then refresh any open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
-1. Save a default address in My Account. Add a product to your cart.
-2. Open https://www.magmahookah.com/online-store/cart. Review Ship To or select another address. Enter At Checkout keeps the store's existing delivery details for manual review.
-3. Review any required confirmations. Guest Checkout shows Edit Email for a remembered address. Sign In opens the MagmaHookah account page. Guests without an email enter one for order updates. A verified sign-in supplies it automatically, even without a saved address. The promotions checkbox is optional and remains under your control. Resolve any conflicting cart or store identity before proceeding.
-4. Click Continue To Checkout once. The preview transfers the selected address if applicable. Required checks still apply. Continue To Checkout does not submit an order, select shipping or change consent.
-5. Review Delivery Details and Shipping Method. Only correct missing or inaccurate details. If the unit number is blank, enter it or confirm there is no unit. A matching verified handoff hides the completed email step. A page reload may show a compact Order Updates row. Expand it to review or correct the email. Stop before paying. Check that returning to the cart shows Fusion. The theme also covers the store Payment and Order Confirmation screens. Bankful controls its separate payment window.
-6. Sign out, reload the cart, and check that the greeting and saved shipping address are gone. A remembered order email is separate from being signed in. These changes only affect browsers running this extension.
+Shopping Cart Preview · 1.18.0
+Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
+
+1. Save a default shipping address in My Account. Add an item and open https://www.magmahookah.com/online-store/cart.
+2. Review the Ship To card. Edit lets you select another address, manage saved addresses or choose Enter At Checkout for a one-time change.
+3. If your address has no apartment, suite or unit number, confirm that once in the cart. If it does have a unit, add it before continuing. Age checks and optional promotions remain separate.
+4. Select Continue To Checkout. When your account, order email, cart and complete delivery details match, the preview continues to Shipping Method. Choose the rate yourself. Edit reopens Delivery Details for this order.
+5. Guests and shoppers who choose manual entry see the full form. A changed cart, incomplete address, validation error or expired review can also leave it open. Complete any missing details and continue. A delivery review is valid once in the same store frame for up to 25 seconds.
+6. Stop before paying. This shortcut never chooses a shipping rate, pays or places an order. Bankful controls its payment window.
+7. Sign out and refresh the cart. The greeting and saved address should disappear. A guest may still see a remembered receipt email and Edit Email. Only a browser running the preview sees these changes.

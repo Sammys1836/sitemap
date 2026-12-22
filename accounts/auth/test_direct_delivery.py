@@ -1,0 +1,153 @@
+"""Offline checkout journey with the packaged preview, mock store and extension runtime."""
+import json, os, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+import test_client as t
+
+def js(name): return Path('preview/'+name+'.js').read_text()
+origin=t.ORIGIN
+url=origin+'/online-store/cart'
+wrapper="""<!doctype html><meta name="viewport" content="width=device-width"><style>
+body{background:black;color:white;margin:0}iframe{width:100%;height:680px;border:0}</style>
+<header id="SITE_HEADER" data-mh26="full"><nav class="mh29-tools"><a title="Account" href="/online-store/account"><span>Account</span></a></nav></header>
+<div id="TPASection_mhdutxbi"><iframe src="FRAME"></iframe></div><footer id="SITE_FOOTER"></footer>"""
+frameurl='https://wix.ecwid.com/wix/app/store/cart?deviceType=DEVICE&viewMode=site&compId=TPASection_mhdutxbi'
+bridge="""(()=>{
+ const listeners=[],db={'mh-preview-v1':SESSION},chrome=window.chrome??={};
+ chrome.storage={local:{setAccessLevel:async()=>{},get:async k=>({[k]:db[k]}),set:async v=>Object.assign(db,v),remove:async k=>delete db[k]}};
+ chrome.tabs={query:async()=>[],sendMessage:async(id,msg)=>new Promise(ok=>listeners.forEach(fn=>fn(msg,{id:'test'},ok)))};
+ chrome.runtime={id:'test',onMessage:{addListener(fn){listeners.push(fn)}},
+ sendMessage:msg=>new Promise(ok=>listeners[0](msg,{origin:location.origin,frameId:0,id:'test',tab:{id:7}},ok))};
+ addEventListener('message',e=>{
+  if(!e.data?.fixture)return;
+  if(e.data.fixture.kind===window.logoutAt)delete db['mh-preview-v1'];
+  listeners[1](e.data.fixture,{id:'test',origin:e.origin,url:document.querySelector('iframe').src,tab:{id:7},frameId:1},
+    v=>e.ports[0].postMessage(v));
+ });
+ const attach=Element.prototype.attachShadow;
+ Element.prototype.attachShadow=function(init){return attach.call(this,this.id==='mh-cart-preview'?{mode:'open'}:init)};
+ """+js('session-worker')+"})();"
+cart=r"""<!doctype html><style>body{color:white;background:black;margin:0}input{max-width:90%}label{display:block}button{min-height:44px}</style>
+<div class="ec-store ec-store__cart-page"><div class="ec-cart">
+<div class="ec-cart__products">Fixture Item</div><div class="ec-cart__summary">$25</div>
+<div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email">
+<input type="email" id="ec-cart-email-input"><label><input type=checkbox id="promo">Promotions</label></div>
+<div class="ec-cart__button--checkout"><button class="form-control__button">Checkout</button></div></div></div></div>
+<script>
+window.out=[];window.user=null;window.cart={cartId:'123',items:[{quantity:1,product:{id:22}}]};
+window.Ecwid={getOwnerId:()=>126092259,Customer:{get:f=>f(user)},OnSetProfile:{add:fn=>{}},OnCartChanged:{add:fn=>{}},
+ Cart:{get:fn=>fn(cart),setCustomerEmail:(email,ok)=>{out.push('email');cart.email=email;ok()},
+ setAddress:(a,ok)=>{out.push('address');cart.shippingPerson=a;ok()}}};
+window.renderDelivery=()=>{
+ document.body.innerHTML=`<main class="ec-store ec-store__checkout-page">
+ <div class="ec-cart-step--email ec-cart-step--done"><div class="ec-cart-step__text">local@example.invalid</div></div>
+ <section class="ec-cart-step ec-cart-step--address ec-cart-step--current"><div class="ec-cart-step__wrap"><h2>Shipping &amp; Delivery</h2>
+ <label>Country<select autocomplete="shipping country"><option value="US">United States</option></select></label>
+ <label>First And Last Name<input required autocomplete="shipping name" value="Test Shopper"></label>
+ <label>Phone<input required type="tel" value="(212) 555-0100"></label>
+ <input autocomplete="shipping address-line1" required value="1 First St">
+ <input autocomplete="shipping address-line2" id="apt" aria-label="Apartment, Suite, Unit #">
+ <section data-magma-v15-unit><label><input type="checkbox" id="none">I confirm this address does not have an Apt/Suite/Unit number.</label></section>
+ <input required placeholder="City" value="New York">
+ <input required placeholder="ZIP Or ZIP+4" value="10001">
+ <select autocomplete="shipping address-level1"><option value="NY">New York</option></select>
+ <div class="ec-form__row--continue"><button class="form-control__button">Continue</button></div>
+ </div></section></main>`;
+ const line=cart.shippingPerson?.street.split('\n')[1];
+ if(line){document.querySelector('#apt').value=line;document.querySelector('[data-magma-v15-unit]').hidden=true}
+ document.querySelector('#none').onchange=()=>out.push('confirmed');
+ document.querySelector('button').onclick=()=>{
+  out.push('shipping');
+  document.body.innerHTML=`<div class="ec-store ec-store__checkout-page">
+   <div class="ec-cart-step--address ec-cart-step--done"><div class="ec-cart-step__block"><div class="ec-cart-step__text">Test Shopper, 1 First St, New York</div><div class="ec-cart-step__change"><button>Change Address</button></div></div></div>
+   <div class="ec-cart-step--delivery ec-cart-step--current"><div class="ec-cart-step__wrap"><h2>Shipping Method</h2>
+    <input type=radio name="method">Standard<button onclick="out.push('payment')">Continue</button></div></div></div>`;
+  document.querySelector('.ec-cart-step__change button').onclick=renderDelivery;
+ };
+};
+document.querySelector('button').onclick=()=>{
+ out.push('delivery');
+ if(document.querySelector('#promo').checked)out.push('promo');
+ renderDelivery();
+ if(window.afterDelivery)afterDelivery();
+};
+</script>"""
+setup="""window.chrome??={};chrome.runtime={sendMessage:msg=>new Promise(ok=>{const c=new MessageChannel();
+ c.port1.onmessage=e=>ok(e.data);parent.postMessage({fixture:msg},'https://www.magmahookah.com',[c.port2])})};"""
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
+ store=t.MockStore(b,1280)
+ p=store.page
+ p.on("pageerror",lambda e:print("Page error",e))
+ store.addresses[0]['phone']='2125550100'
+ session={**t.session(),'user':t.USER,'expires_at':int(time.time())+3600}
+ for width,line,negative in [(390,'',''),(1280,'Unit 2',''),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','manual'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone')]:
+  store.addresses[0]['line2']=line
+  store.addresses[0]['phone']='' if negative=='no-phone' else '2125550100'
+  device='mobile' if width<=844 else 'desktop'
+  frame=frameurl.replace('DEVICE',device)
+  p.set_viewport_size(dict(width=width,height=900))
+  p.route(url,lambda r:r.fulfill(content_type='text/html',body=wrapper.replace('FRAME',frame)))
+  p.route(frame,lambda r:r.fulfill(content_type='text/html',body=cart))
+  p.goto(url)
+  p.add_script_tag(content=bridge.replace('SESSION',json.dumps(None if negative=='guest' else json.dumps(session))))
+  p.add_script_tag(content=js('preview'))
+  cf=p.frames[1]
+  cf.add_script_tag(content=setup)
+  for source in ['delivery-fields','delivery-review','checkout-intent','checkout-frame','fusion-cart','fusion-checkout']:
+   cf.add_script_tag(content=js(source))
+  card=p.locator('#mh-cart-preview')
+  if negative=='guest':
+   cf.locator('#ec-cart-email-input').fill(t.EMAIL)
+   expect(card).to_have_count(0)
+  else:
+   expect(card.locator('.address')).to_contain_text('1 First St')
+   assert card.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+   if negative=='manual':
+    card.locator('.edit').click()
+    card.locator('select').select_option('manual')
+   elif not line:card.locator('input').check()
+   else:expect(card.locator('input')).to_be_hidden()
+  if negative=='terms':
+   cf.evaluate('''document.querySelector('.ec-cart__email').insertAdjacentHTML('afterend','<label><input type="checkbox" id="terms" required>Required</label>')''')
+   cf.locator('.go').click()
+   expect(cf.locator('input#terms')).not_to_be_checked()
+   expect(cf.locator('[role=status]')).to_contain_text('required fields')
+   cf.evaluate('renderDelivery()')
+  if negative=='validation':cf.evaluate("window.afterDelivery=()=>document.querySelector('.ec-form__row--continue button').onclick=()=>document.querySelector('#apt').setAttribute('aria-invalid','true');true")
+  if negative=='cart':cf.evaluate("window.afterDelivery=()=>cart.cartId='different';true")
+  if negative=='changed':cf.evaluate("window.afterDelivery=()=>document.querySelector('#apt').value='Unit 4';true")
+  if negative=='receipt':cf.evaluate("window.afterDelivery=()=>document.querySelector('.ec-cart-step__text').textContent='other@example.invalid';true")
+  if negative=='late-logout':
+   p.evaluate("window.logoutAt='mh-delivery-final'")
+  if negative=='signout':
+   p.evaluate("window.logoutAt='mh-delivery-arm'")
+  if negative!='terms':
+   cf.locator('.go').click()
+   cf.wait_for_function("out.includes('delivery')")
+  if negative=='interrupt':
+   cf.wait_for_selector('[data-mh-reviewing]',state='attached')
+   cf.locator('.ec-cart-step--address > div:first-child').click(position=dict(x=12,y=18))
+  if negative=='validation':
+   expect(cf.locator('#apt')).to_have_attribute('aria-invalid','true')
+   expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
+  if negative=='edit':cf.locator('#apt').fill('Unit 9')
+  if not negative:
+   cf.wait_for_timeout(1000)
+   assert cf.evaluate('out')==['email','address','delivery']+([] if line else ['confirmed'])+['shipping'],cf.evaluate('out')
+   expect(cf.locator('input[name=method]')).not_to_be_checked()
+   expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
+   cf.locator('.ec-cart-step__change button').click()
+   cf.wait_for_timeout(700)
+   assert cf.evaluate("out.filter(x=>x==='shipping').length") == 1
+  else:
+   cf.wait_for_timeout(800)
+   assert not cf.evaluate("out.some(x=>['shipping','promo','payment'].includes(x))"),cf.evaluate('out')
+   if negative not in ['validation','late-logout']:assert 'confirmed' not in cf.evaluate('out')
+  expect(cf.locator('#apt')).to_be_visible()
+  expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
+  assert not p.evaluate("localStorage.length||sessionStorage.length")
+  print('PASS',width,negative or 'direct + edit', 'with unit' if line else 'without unit')
+  p.unroute(url)
+  p.unroute(frame)
+ b.close()
