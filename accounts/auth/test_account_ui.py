@@ -33,6 +33,11 @@ with sync_playwright() as pw:
     for width in widths:
         page.set_viewport_size({'width': width, 'height': 720})
         t.fits(page)
+        label = page.locator('.lava h1')
+        greeting = page.locator('.lava h2 span:visible')
+        assert label.evaluate("el=>getComputedStyle(el,'::before').content") == 'none'
+        assert abs(label.bounding_box()['x'] - greeting.bounding_box()['x']) < 1
+        assert gap(label, greeting) >= 0
         if width >= 836:
             bottom = 'element=>element.getBoundingClientRect().bottom'
             side = page.locator('.sidebar').evaluate(bottom)
