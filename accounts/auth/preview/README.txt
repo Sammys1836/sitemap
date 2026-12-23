@@ -12,7 +12,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.22.7. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.22.8. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -31,7 +31,7 @@ In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a 
 Private Checkout Checks
 The Magma server checks your active login, saved address and cart when you continue. It checks again as the preview moves between checkout steps. An Ecwid login alone cannot pass the Magma check. Keep the preview in one checkout tab. Starting another checkout replaces the previous approval in the same login session. After 30 minutes, return to the cart and continue again. You can stay signed in.
 
-Shopping Cart Preview · 1.22.7
+Shopping Cart Preview · 1.22.8
 Start a fresh checkout from Cart after upgrading. Selecting Use This Address sets both shipping and initial billing. At Payment, the preview checks the initial billing details and can activate Use shipping address once. Use Other Address to edit billing after the check. If verification fails, stay out of payment and return to the cart.
  
 US and Canadian shipping addresses require a 10-digit phone number with area code. A leading country code of 1 is accepted. Correct older entries in My Account → Addresses. The preview checks for a conflicting billing name when the store supplies it. Verify the name again on Bankful. Stop before entering payment details.

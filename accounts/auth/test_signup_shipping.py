@@ -10,6 +10,7 @@ from test_return_cart import Store,SIGNUP,CART
 fixtures={}
 exec(Path('test_direct_delivery.py').read_text().split('with sync_playwright()')[0],fixtures)
 t.BUNDLE=fixtures['js']('preview')
+fixtures['cart']=fixtures['cart'].replace('Test Shopper','Michael Davis')
 def run(b,width,google,failure=''):
  m=Store(b,width,google=True)
  m.link_failure=width==390
@@ -61,6 +62,9 @@ def run(b,width,google,failure=''):
  t.submit(p,'address')
  expect(p).to_have_url(CART)
  assert m.profile['first_name']=='Test' and m.addresses[0]['recipient']=='Test Shopper'
+ # Start checkout with the result of a profile rename from the pilot trigger.
+ m.profile.update(first_name='Michael',last_name='Davis')
+ m.addresses[0]['recipient']='Michael Davis'
  # Reuse the browser fixture session, including after refreshing the cart.
  for i in range(2):
   if i:p.reload()
@@ -72,14 +76,14 @@ def run(b,width,google,failure=''):
   for source in ['delivery-fields','delivery-review','checkout-intent','checkout-frame','fusion-cart','fusion-checkout']:
    cf.add_script_tag(content=fixtures['js'](source))
   expect(p.locator('iframe')).to_be_visible()
-  expect(p.locator('#mh-cart-preview .address')).to_contain_text('Test Shopper')
+  expect(p.locator('#mh-cart-preview .address')).to_contain_text('Michael Davis')
   expect(cf.locator('.go')).to_be_enabled()
   expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
   expect(cf.locator('#promo')).to_be_hidden()
   expect(cf.locator('.signin')).to_be_hidden()
  assert len(m.calls('/functions/v1/preview-link'))>=3
  cf.evaluate("""mode=>{
-  cart.billingPerson={name:'Previous Shopper',street:'Other St',phone:'000'};
+  cart.billingPerson={name:'Test Shopper',street:'Other St',phone:'000'};
   if(mode==='error')Ecwid.Cart.setBillingAddress=(a,ok,fail)=>fail();
   if(mode==='missing')delete Ecwid.Cart.setBillingAddress;
  }""",failure)
@@ -94,7 +98,7 @@ def run(b,width,google,failure=''):
  assert cf.evaluate('out')==['email','address','delivery']+([] if google else ['confirmed'])+['shipping']
  expect(cf.locator("input[name=method]")).to_be_visible()
  assert cf.evaluate('cart.billingPerson')==cf.evaluate('cart.shippingPerson')
- assert cf.evaluate('cart.billingPerson.name')=='Test Shopper'
+ assert cf.evaluate('cart.billingPerson.name')=='Michael Davis'
  assert m.ticket and m.checks>=3
  expect(cf.locator('input[name=method]')).not_to_be_checked()
  expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
@@ -125,7 +129,7 @@ def run(b,width,google,failure=''):
  name=cf.locator('[autocomplete="billing name"]')
  step=cf.locator('.ec-cart-step--payment')
  expect(step).to_have_attribute('data-mh-billing-check','')
- expect(name).to_have_value('Test Shopper')
+ expect(name).to_have_value('Michael Davis')
  expect(step).not_to_have_attribute('data-mh-billing-check','')
  expect(unit).to_have_value('3201' if google else '')
  expect(street).to_have_value('1 First St')
@@ -133,8 +137,8 @@ def run(b,width,google,failure=''):
  cf.evaluate("cart.billingPerson.name='Test Other'")
  expect(cf.get_by_text('The billing name does not match',exact=False)).to_be_visible()
  cf.get_by_text('Go To Payment').click()
- cf.evaluate("cart.billingPerson.name='Test Shopper';showPay()")
- expect(name).to_have_value('Test Shopper')
+ cf.evaluate("cart.billingPerson.name='Michael Davis';showPay()")
+ expect(name).to_have_value('Michael Davis')
  expect(step).not_to_have_attribute('data-mh-billing-check','')
  expect(unit).to_have_value('3201' if google else '')
  unit.fill('901')
@@ -143,7 +147,7 @@ def run(b,width,google,failure=''):
  assert cf.evaluate('copies')==2
  cf.evaluate("""()=>{window.compact=()=>{showPay();document.querySelector('section').innerHTML=
   `<div><h4>Billing Address Is The Same As Shipping</h4>
-  <strong>Test Shopper</strong><div>${cart.shippingPerson.street}, New York, New York 10001, United States</div>
+  <strong>Michael Davis</strong><div>${cart.shippingPerson.street}, New York, New York 10001, United States</div>
   <button type="button">Use Other Address</button></div><textarea></textarea>`};compact()}""")
  expect(cf.get_by_text('Use Other Address')).to_be_visible()
  expect(step).not_to_have_attribute('data-mh-billing-check','')

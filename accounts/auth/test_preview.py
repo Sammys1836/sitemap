@@ -105,6 +105,11 @@ with sync_playwright() as pw:
   p.locator("[data-photo-clear]").click()
   expect(p.locator(".photoBox img")).to_have_attribute("src","https://lh3.googleusercontent.com/sample")
   t.action(p,"home")
+  p.add_style_tag(content="#mh-private-preview:focus-within{outline:3px solid blue!important;box-shadow:0 0 0 3px white!important}")
+  expect(p.locator(".banner h2")).to_be_focused()
+  for selector in ("#mh-private-preview",".banner h2"):
+   expect(p.locator(selector)).to_have_css("outline-style","none")
+   expect(p.locator(selector)).to_have_css("box-shadow","none")
   expect(p.locator('.mh-preview-avatar img')).to_have_attribute('src','https://lh3.googleusercontent.com/sample')
   t.action(p,"tryShipping")
   expect(p.locator("input[name=label]")).to_have_value("Home")
