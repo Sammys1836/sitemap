@@ -12,7 +12,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.22.1. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.22.2. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -31,13 +31,13 @@ In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a 
 Private Checkout Checks
 The Magma server checks your active login, saved address and cart when you continue. It checks again as the preview moves between checkout steps. An Ecwid login alone cannot pass the Magma check. Keep the preview in one checkout tab. Starting another checkout replaces the previous approval in the same login session. After 30 minutes, return to the cart and continue again. You can stay signed in.
 
-Shopping Cart Preview · 1.22.1
+Shopping Cart Preview · 1.22.2
 Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 
 1. Open https://www.magmahookah.com/online-store/cart with a test item. While signed out, quantity, removal, promo code and shopping controls remain available. The cart offers Sign In To Checkout and Create Account. The store’s previous contact and delivery details stay hidden.
 2. Both links open MagmaHookah accounts. Finish signing in or setting up the account to return to the cart. A verification link opened in a separate tab can finish on My Account. Reopen your cart there.
 3. Review Ship To. Use Edit to select another saved address or Manage Addresses to make changes. Add an address in My Account if you do not have one. An older address without a recorded no-unit confirmation needs a single confirmation. Each new location with an empty unit field needs its own confirmation.
-4. Press Continue To Checkout. The preview checks the account, cart, email and delivery details. An unchanged, complete, confirmed address advances to Shipping Method. A unit combined with the street is separated only when it matches your saved address. Choose a rate yourself. Edit can reopen delivery details. Validation errors, missing fields and unexpected store controls may require review.
+4. Press Continue To Checkout. Each fresh checkout starts billing with the selected shipping details. Review the name, phone and billing address at Payment and edit them there if necessary. If billing fails to update, the preview stops at the cart. The preview checks the account, cart, email and delivery details. An unchanged, complete, confirmed address advances to Shipping Method. A unit combined with the street is separated only when it matches your saved address. Choose a rate yourself. Edit can reopen delivery details. Validation errors, missing fields and unexpected store controls may require review.
 5. If the store has another active customer, checkout stops before transferring the address. If you opened a direct checkout link without reviewing the current cart, return to the cart first.
 6. Stop before paying. Age verification, required agreements, delivery rates and payment remain separate. The preview never chooses a rate, pays or places an order.
 7. Sign out. Confirm that no saved contact or delivery details show on the cart or active checkout. An open checkout in another tab should require sign-in again.
@@ -50,7 +50,7 @@ Complete the profile after confirming your email or returning from Google. A pri
 An exact, unique match is recorded privately after checking the customer ID and email a second time. A missing customer stays pending until a later visit finds a record. A conflict requires review. Saving this match does not create an Ecwid customer, grant access to historical orders or start an Ecwid login. An existing verified link keeps working.
 
 Launch Status · Hold
-This package is for private testing. It adds an early loading screen for the account and checkout routes. On refresh the browser can retry a missing verification receiver. It never retries an order or payment. Order history still requires a verified customer link. The separate sign-on pilot remains restricted to its approved account.
+This package is for private testing. It adds an early loading screen for the account and checkout routes. On refresh the browser can retry a missing verification receiver. It never retries an order or payment. Order history still requires a verified customer link. The separate sign-on pilot remains restricted to approved testers.
 
 Before Launch
 • Test two brand-new customers, one by email and one by Google, on desktop and an actual phone. Include verification, saved address with a unit, confirmed no unit, switching accounts, refresh and return from payment.

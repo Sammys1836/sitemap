@@ -70,7 +70,7 @@ export function makeCheckout(frame) {
                   city,stateOrProvinceCode:state,postalCode:zip,countryCode:country,phone}});
               } else resolve();
             }
-            else reject(new Error(['identity','empty','address'].includes(reason) ? reason : sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
+            else reject(new Error(['identity','empty','address','billing'].includes(reason) ? reason : sent ? 'Review your shipping address in the cart before trying again.' : unavailable));
           };
           const cancel = () => finish(false);
           function receive(event) {

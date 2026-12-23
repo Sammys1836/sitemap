@@ -41,7 +41,7 @@ button:disabled{opacity:.65;cursor:default}
 <button class="edit" type="button" aria-expanded="false" aria-controls="options"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5"/></svg><span>Edit</span></button></header>
 <div id="options" hidden><div class="controls"><select aria-label="Saved Shipping Address"></select><button type="button" class="apply">Use This Address</button></div>
 <div class="actions"><a href="${account}">Manage Addresses</a></div></div>
-<p class="address" hidden></p>
+<p class="address" hidden></p><small hidden class="billingNote">Checkout starts with this billing address. You can change it at Payment.</small>
 <label hidden><input type="checkbox">I confirm this address does not have an Apt/Suite/Unit number. Save this confirmation for future orders.</label>
 <p role="status"></p></section>`;
 export function cartPreview(client){
@@ -126,7 +126,7 @@ export function cartPreview(client){
      return {status:'ready',review:{...binding,ticket,uid:user.id,email:user.email.trim().toLowerCase(),noUnit:hasUnitConfirmation(fresh)}};
     }
     return !review&&current()?'ready':'unavailable';
-   }catch(e){return ['identity','address','empty'].includes(e.message)?e.message:'unavailable';}
+   }catch(e){return ['identity','address','billing','empty'].includes(e.message)?e.message:'unavailable';}
   }
   state.prepare=async()=>'address';
   let [result,choice]=await Promise.all([read(),preference()]);
@@ -171,7 +171,7 @@ export function cartPreview(client){
     confirmed=unit.checked=false;
     el('label').hidden=!a||!!a.line2?.trim()||hasUnitConfirmation(a);
     address.replaceChildren();
-    tag.hidden=address.hidden=!a;
+    el('.billingNote').hidden=tag.hidden=address.hidden=!a;
     apply.disabled=!a;
     note.textContent=a&&!a.phone?.trim()&&!profilePhone?'Add a phone number under Manage Addresses to continue.':'';
     if(!a)return;
@@ -187,6 +187,7 @@ export function cartPreview(client){
    unit.onchange=e=>{confirmed=e.isTrusted&&unit.checked;note.textContent='';};
    display();
    const messages={
+    billing:'Couldn’t set your billing address. Refresh your cart and try again.',
     unitSave:'Couldn’t save your confirmation. Please try again.',
     changed:'Your address changed. Refresh to review it.',
     empty:'Add an item before choosing a shipping address.',

@@ -290,7 +290,7 @@ with sync_playwright() as pw:
  document.body.innerHTML='<div class="ec-store__cart-page"><div class="ec-cart"><div class="ec-cart__products">Example Item</div><div class="ec-cart__summary">$25</div><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><input type="email" id="ec-cart-email-input"></div><div class="ec-cart__button--checkout"><button class="form-control__button">Checkout</button></div></div></div></div>';
  window.out=[];window.user=null;window.cart={cartId:'example',items:[{quantity:1,product:{id:12}}]};
  window.Ecwid.OnCartChanged={add:fn=>{}};Ecwid.OnSetProfile={add:fn=>{}};
- Ecwid.Cart={get:ok=>ok(cart),setCustomerEmail:(email,ok)=>{out.push(email);ok()},setAddress:(a,ok)=>{out.push(a.street);ok()}};
+ Ecwid.Cart={get:ok=>ok(cart),setCustomerEmail:(email,ok)=>{out.push(email);ok()},setBillingAddress:(a,ok)=>{cart.billingPerson=a;ok()},setAddress:(a,ok)=>{out.push(a.street);ok()}};
  document.querySelector('button').onclick=()=>{out.push('delivery');document.querySelector('.ec-store__cart-page').className='ec-store__checkout-page'};
  }""")
  cart_tab.evaluate("""()=>addEventListener('message', async e=>{if(e.data?.fixture)e.ports[0].postMessage(await fromCart(e.data.fixture))})""")

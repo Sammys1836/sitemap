@@ -1,6 +1,6 @@
 // Optional handoff from the signed-in first-party dashboard. Never sign a guest
-// in, submit checkout or change billing. Only a verified member cart handoff
-// can replace a remembered contact for a cart without an Ecwid account.
+// in or submit checkout. Only Continue To Checkout starts billing from the
+// verified member’s selected shipping address. Manual address edits stay separate.
 ;(() => {
   'use strict';
   const site = 'https://www.magmahookah.com', owner = 126092259;
@@ -259,9 +259,21 @@
           }
           const person = shippingPerson(data.shipping);
           ensure(matchingInput(await inspect()));
-          api.Cart.setAddress(person, async () => {
+          if(replaceRemembered && typeof api.Cart.setBillingAddress!=='function')return stop(false,'billing');
+          api.Cart.setAddress({...person}, async () => {
             try{
-              if(replaceRemembered)ensure(matchingInput(await inspect()));
+              if(replaceRemembered){
+                ensure(matchingInput(await inspect()));
+                try{
+                  api.Cart.setBillingAddress({...person},async()=>{
+                    try{
+                      ensure(matchingInput(await inspect()));
+                      stop(true);
+                    }catch{stop(false,'identity');}
+                  },()=>stop(false,'billing'));
+                }catch{stop(false,'billing');}
+                return;
+              }
               stop(true);
             }catch{stop(false,'identity');}
           }, () => stop(false,'address'));

@@ -45,6 +45,7 @@ cart=r"""<!doctype html><style>body{color:white;background:black;margin:0}input{
 window.out=[];window.user=null;window.cart={cartId:'123',items:[{quantity:1,product:{id:22}}]};
 window.Ecwid={getOwnerId:()=>126092259,Customer:{get:f=>f(user)},OnSetProfile:{add:fn=>{}},OnCartChanged:{add:fn=>{}},
  Cart:{get:fn=>fn(cart),setCustomerEmail:(email,ok)=>{out.push('email');cart.email=email;ok()},
+ setBillingAddress:(a,ok)=>{cart.billingPerson=a;ok()},
  setAddress:(a,ok)=>{out.push('address');cart.shippingPerson=a;ok()}}};
 window.renderDelivery=()=>{
  document.body.innerHTML=`<main class="ec-store ec-store__checkout-page">

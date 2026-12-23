@@ -10,7 +10,7 @@ from test_return_cart import Store,SIGNUP,CART
 fixtures={}
 exec(Path('test_direct_delivery.py').read_text().split('with sync_playwright()')[0],fixtures)
 t.BUNDLE=fixtures['js']('preview')
-def run(b,width,google):
+def run(b,width,google,failure=''):
  m=Store(b,width,google=True)
  m.link_failure=width==390
  m.profile=None
@@ -69,10 +69,23 @@ def run(b,width,google):
   expect(cf.locator('#promo')).to_be_hidden()
   expect(cf.locator('.signin')).to_be_hidden()
  assert len(m.calls('/functions/v1/preview-link'))>=3
+ cf.evaluate("""mode=>{
+  cart.billingPerson={name:'Previous Shopper',street:'Other St',phone:'000'};
+  if(mode==='error')Ecwid.Cart.setBillingAddress=(a,ok,fail)=>fail();
+  if(mode==='missing')delete Ecwid.Cart.setBillingAddress;
+ }""",failure)
  cf.locator('.go').click()
+ if failure:
+  expect(cf.locator('[role=status]')).to_contain_text('billing address')
+  assert not cf.evaluate("out.includes('delivery')")
+  m.close()
+  print('PASS blocked billing',failure,width)
+  return
  cf.wait_for_function("out.includes('shipping')")
  assert cf.evaluate('out')==['email','address','delivery']+([] if google else ['confirmed'])+['shipping']
  expect(cf.locator("input[name=method]")).to_be_visible()
+ assert cf.evaluate('cart.billingPerson')==cf.evaluate('cart.shippingPerson')
+ assert cf.evaluate('cart.billingPerson.name')=='Test Shopper'
  assert m.ticket and m.checks>=3
  expect(cf.locator('input[name=method]')).not_to_be_checked()
  expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
@@ -85,4 +98,6 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
  for width in (390,1280):
   for provider in (False,True):run(b,width,provider)
+ run(b,390,True,'missing')
+ run(b,1280,False,'error')
  b.close()

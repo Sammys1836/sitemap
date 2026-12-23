@@ -304,6 +304,7 @@
   if(!current())return report('Your cart changed. Review it before continuing.');
   if(outcome==='guest'){pending=false;verified=false;updateContact();return report('');}
   if(outcome==='identity')return report('This cart belongs to a different account. Return to My Account and check your sign-in.');
+  if(outcome==='billing')return report('Couldn’t set your billing address. Refresh your cart and try again.');
   if(outcome==='unitSave')return report('Couldn’t save your unit confirmation. Please try again.');
   if(outcome==='unit')return report('Please confirm the unit details under Ship To.');
   if(outcome==='changed')return report('Your saved address changed. Refresh and review it.');
