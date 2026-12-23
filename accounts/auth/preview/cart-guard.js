@@ -6,6 +6,7 @@
     !['desktop','mobile'].includes(q.get('deviceType')))return;
  const css=document.createElement('style');
  css.textContent=`
+ .ec-cart-step--payment.ec-cart-step--current[data-mh-billing-check]{opacity:0!important;pointer-events:none!important;max-height:1px!important;overflow:hidden!important}
  @layer mhCartPending {
  html:not(:has(#mh-fusion-stages)) :is(.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation){visibility:hidden!important}
  .ec-store__cart-page:not(.ec-store__checkout-page):not(:has([data-mh-review])) :is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__summary,.ec-cart__products,.ec-cart-step--email){visibility:hidden!important}

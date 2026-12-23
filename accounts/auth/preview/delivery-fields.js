@@ -78,7 +78,7 @@
   zip:'zip',zipcode:'zip',postalcode:'zip',ziporpostalcode:'zip',zippostalcode:'zip',ziporzip4:'zip',
   country:'country',countrycode:'country',countryname:'country'
  };
- function identify(el,face){
+ function identify(el,face,billing=false){
   const hints=new Set();
   function hint(raw){
    const label=normalize(raw).replace(/\s*\(OPTIONAL\)\s*$/,'');
@@ -89,7 +89,7 @@
   }
   for(const node of [el,face].filter(Boolean)){
    const ac=normalize(node.getAttribute('autocomplete')).toLowerCase().split(' ');
-   if(ac.includes('billing'))return null;
+   if(ac.includes(billing?'shipping':'billing'))return null;
    hint(ac.at(-1));hint(node.name);hint(node.id);hint(node.placeholder);hint(node.getAttribute('aria-label'));
    for(const id of (node.getAttribute('aria-labelledby')||'').split(/\s+/)){
     if(id)hint(document.getElementById(id)?.textContent);
@@ -149,6 +149,20 @@
    if(token==='ADDRESS-LINE2'||labels.some(v=>/^(?:APARTMENT|APT|SUITE|UNIT)\b/.test(v)))fields[1].push(el);
   }
   if(fields.every(a=>a.length===1)&&fields[0][0]!==fields[1][0]&&!fields[1][0].value.trim())return fields.flat();
+ };
+ window.__mhBillingContact=step=>{
+  const fields=Object.create(null);
+  for(const el of step.querySelectorAll('input[type=text],input[type=tel],input:not([type])')){
+   if(!el.getClientRects().length||el.closest('.ec-payment-details,[hidden],[aria-hidden=true]')||el.disabled)continue;
+   const key=identify(el,null,true);
+   if(!['name','line1','line2','phone','city','zip'].includes(key))continue;
+   if(fields[key])return null;
+   fields[key]=el;
+  }
+  if(!['name','phone','line1','line2','city','zip'].every(k=>fields[k]))return null;
+  const read=k=>normalize(fields[k].value);
+  return [read('name'),read('phone').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,''),
+   normalize(read('line1')+' '+read('line2')),read('city'),read('zip').replace(/[ -]/g,'')];
  };
  window.__mhDeliveryFields=(step,person,inspectJoined=false)=>{
   if(!(step instanceof HTMLElement)||step.ownerDocument!==document||!person||

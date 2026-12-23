@@ -89,6 +89,106 @@
    return;
   }
  }
+ // Billing may be restored from an earlier checkout even after setBillingAddress
+ // succeeded. Compare with this ticket, not another copy of the store's cache.
+ const billingNotice=document.createElement('div');
+ billingNotice.setAttribute('role','status');
+ billingNotice.style.cssText='padding:18px;color:#fff;background:#20171c;border-radius:14px;line-height:1.5';
+ const payment=step=>step?.matches('.ec-cart-step--payment.ec-cart-step--current:not(.ec-cart-step--done)');
+ function freeze(step){
+  step.setAttribute('data-mh-billing-check','');
+  billingNotice.textContent='Checking billing details…';
+  step.before(billingNotice);
+ }
+ function billingFailed(step){
+  if(step!==active()||!payment(step))return;
+  billingNotice.textContent='We couldn’t confirm your billing details. Return to your cart and review Ship To before continuing. ';
+  const back=document.createElement('a');
+  back.href='https://www.magmahookah.com/online-store/cart';
+  back.target='_top';back.textContent='Back To Cart';back.style.color='#ff91ab';
+  billingNotice.append(back);
+ }
+ const blocked=()=>active()?.hasAttribute('data-mh-billing-check');
+ for(const type of ['click','keydown','submit','beforeinput','focusin']){
+  document.addEventListener(type,e=>{
+   if(!blocked()||!active().contains(e.target))return;
+   if(type==='click'&&e.target===copyControl&&!e.isTrusted)return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(type==='focusin')e.target.blur();
+  },true);
+ }
+ let copyControl;
+ function shippingControl(step){
+  const choices=[...step.querySelectorAll('a,button,[role=button],span,div')].filter(el=>
+   !el.children.length&&el.getClientRects().length&&/^use shipping address$/i.test(el.textContent.trim())&&
+   !el.closest('.ec-form__row--continue,.ec-cart__button--checkout,[data-magma-pay-theme-submit],[disabled],[aria-disabled=true],label,[role=checkbox]'));
+  if(choices.length!==1)return;
+  const control=choices[0].closest('a,button,[role=button]')||choices[0];
+  if(!step.contains(control)||control.matches('button:not([type=button])')||
+     (control.matches('a')&&!['','#'].includes(control.getAttribute('href')||'')))return;
+  return control;
+ }
+ function compactBilling(step){
+  const text=step.innerText.replace(/\s+/g,' ').trim();
+  const summary=text.match(/\bbilling address is (?:the )?same as shipping\s+(.+?)\s+use other address\b/i);
+  return summary?.[1].toUpperCase().replace(/[\s,.-]/g,'')||'';
+ }
+ async function summaryMatches(text,{nonce,summaryMatch:m}){
+  if(!m||text.length<m.length+m.zip)return false;
+  const prefix=text.slice(0,m.length);
+  // Allow the displayed state code or full province between city and ZIP.
+  for(let i=m.length+1;i<=Math.min(m.length+36,text.length-m.zip);i++){
+   const zip=text.slice(i,i+m.zip);
+   if(!/^[0-9A-Z]+$/.test(zip)||!/[0-9]/.test(zip))continue;
+   const bytes=new TextEncoder().encode(JSON.stringify([nonce,prefix,zip]));
+   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+   if(digest.every((v,j)=>v===m.digest[j]))return true;
+  }
+  return false;
+ }
+ async function prepareBilling(step,proof,version){
+  const current=()=>routeVersion===version&&step===active()&&payment(step)&&
+   step.closest('[data-mh-access=approved][data-mh-member]');
+  if(!proof.billingMatch)return billingFailed(step);
+  let copied=false,stable=0;
+  const deadline=Date.now()+5300;
+  while(routeVersion===version&&Date.now()<deadline){
+   await delay(120);
+   if(!current())continue;
+   const summary=compactBilling(step);
+   if(summary){
+    if(!await summaryMatches(summary,proof)){stable=0;continue;}
+    if(++stable<3)continue;
+    if(!await sameCart(proof,'mh:match-checkout')||!current())break;
+    if(compactBilling(step)!==summary){stable=0;continue;}
+    step.removeAttribute('data-mh-billing-check');
+    billingNotice.remove();
+    return;
+   }
+   const contact=window.__mhBillingContact(step);
+   if(!contact){stable=0;continue;}
+   const input=new TextEncoder().encode(JSON.stringify([proof.nonce,...contact]));
+   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',input));
+   if(!current())return;
+   if(hash.every((v,i)=>v===proof.billingMatch[i])){
+    if(++stable<3)continue;
+    if(!await sameCart(proof,'mh:match-checkout')||!current())break;
+    if(JSON.stringify(window.__mhBillingContact(step))!==JSON.stringify(contact)){stable=0;continue;}
+    step.removeAttribute('data-mh-billing-check');
+    billingNotice.remove();
+    return;
+   }
+   stable=0;
+   const control=shippingControl(step);
+   if(copied||!control)continue;
+   if(!await sameCart(proof,'mh:match-checkout')||!current())break;
+   if(control!==shippingControl(step))continue;
+   copied=true;
+   copyControl=control;
+   try{control.click();}finally{copyControl=null;}
+  }
+  if(routeVersion===version)billingFailed(step);
+ }
  async function authorizeRoute(root,version){
   const current=()=>root.isConnected&&version===routeVersion;
   const until=Date.now()+4200;
@@ -101,7 +201,11 @@
     if(!current())return;
     if(matched===true){
      root.dataset.mhAccess='approved';
-     void splitBilling(active(),proof,version).catch(()=>{});
+     const step=active();
+     if(payment(step)&&blocked()){
+      void splitBilling(step,proof,version).catch(()=>{});
+      void prepareBilling(step,proof,version).catch(()=>{if(current())billingFailed(step);});
+     }
      return;
     }
     if(matched===false)break;
@@ -115,6 +219,11 @@
   const contact=root?.querySelector('.ec-cart-step--email')?.textContent;
   if(root===routeRoot&&routeStep===step&&routeContact===contact)return;
   // Never put the receipt or delivery values into attributes.
+  if(routeStep!==step){
+   routeStep?.removeAttribute('data-mh-billing-check');
+   billingNotice.remove();
+   if(payment(step))freeze(step);
+  }
   routeRoot= root;routeStep=step;routeContact=contact;
   const version=++routeVersion;
   if(!root)return;

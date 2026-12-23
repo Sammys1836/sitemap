@@ -105,7 +105,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
    const latest=checkouts.get(tab)||(await chrome.storage.session?.get(key))?.[key];
    if(!fresh||access.uid!==fresh.id||access.ticket!==latest?.ticket||access.until<=Date.now())return null;
    const {nonce,cart,receipt}=access;
-   return {nonce,cart,receipt,streetMatch:access.streetMatch};
+   return {nonce,cart,receipt,billingMatch:access.billingMatch,summaryMatch:access.summaryMatch,streetMatch:access.streetMatch};
   }
   if(msg.kind==='mh-delivery-click'){
    await forgetCheckout(tab);
@@ -134,6 +134,20 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
      const normalized=lines.map(v=>v.trim().replace(/\s+/g,' '));
      const encoded=new TextEncoder().encode(JSON.stringify([nonce,...normalized.map(v=>v.toUpperCase())]));
      access.streetMatch={length:normalized[0].length,digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoded)))};
+     if(reviews.get(tab)!==old)return null;
+    }
+    if(old.person){
+     const canon=v=>v.trim().replace(/\s+/g,' ').toUpperCase();
+     const a=old.person;
+     const number=a.phone.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
+     const contact=[nonce,canon(a.name),number,canon(a.street),canon(a.city),canon(a.postalCode).replace(/[ -]/g,'')];
+     const bytes=new TextEncoder().encode(JSON.stringify(contact));
+     // Ecwid's same-as-shipping summary omits phone and expands state names.
+     const compact=v=>canon(v).replace(/[\s,.-]/g,'');
+     const prefix=compact(a.name+a.street+a.city),zip=compact(a.postalCode);
+     const summary=new TextEncoder().encode(JSON.stringify([nonce,prefix,zip]));
+     access.summaryMatch={length:prefix.length,zip:zip.length,digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',summary)))};
+     access.billingMatch=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
      if(reviews.get(tab)!==old)return null;
     }
     checkouts.set(tab,access);

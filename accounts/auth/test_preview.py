@@ -136,7 +136,7 @@ with sync_playwright() as pw:
   frame=p.frames[1]
   frame.evaluate('''()=>{document.body.innerHTML='<div class="ec-store__cart-page"><div class="ec-cart-step--email ec-cart-step--current"><div class="ec-cart__email"><input id="ec-cart-email-input" value="local@example.invalid"></div></div></div>';
     window.applied=[];window.cart={cartId:'xyz',items:[{quantity:2,product:{id:22}}]};
-    Ecwid.OnSetProfile={add:fn=>{}};Ecwid.Cart={get:ok=>ok(cart),setAddress:(addr,ok)=>{applied.push(addr);ok()}}}''')
+    Ecwid.OnSetProfile={add:fn=>{}};Ecwid.Cart={get:ok=>ok(cart),setBillingAddress:(addr,ok)=>{cart.billingPerson=addr;ok()},setAddress:(addr,ok)=>{applied.push(addr);ok()}}}''')
   card=p.locator('#mh-cart-preview')
   expect(card.locator('select')).to_have_value('1')
   assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
@@ -150,6 +150,7 @@ with sync_playwright() as pw:
   card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('Address applied')
   assert frame.evaluate('applied[0].street')=='10 Main St\nSuite 2'
+  assert frame.evaluate('cart.billingPerson')==frame.evaluate('applied[0]')
   assert frame.evaluate('cart.items[0].quantity')==2
   card.get_by_role('button',name='Edit',exact=True).click()
   card.locator('select').select_option('1')
@@ -168,6 +169,7 @@ with sync_playwright() as pw:
   card.locator('.apply').click()
   expect(card.get_by_role('status')).to_contain_text('Address applied')
   assert frame.evaluate('applied.length')==2
+  assert frame.evaluate('cart.billingPerson')==frame.evaluate('applied[1]')
   p.evaluate("history.pushState(null,'','/online-store/checkout')")
   expect(card).to_have_count(0)
   expect(p.locator('#mh-private-preview')).to_have_count(0)

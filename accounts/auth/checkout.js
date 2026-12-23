@@ -40,7 +40,7 @@ function shippingOnly(a) {
 
 export function makeCheckout(frame) {
   return {
-    async useAddress(address, email, stillSignedIn=()=>true, confirmedGuest=false, fillBlank=false, replaceRemembered=false) {
+    async useAddress(address, email, stillSignedIn=()=>true, confirmedGuest=false, fillBlank=false, replaceRemembered=false, applyBilling=false) {
       if (pending.has(frame) || !currentFrame(frame) || typeof email !== 'string' ||
           !/^[^\s@]+@[^\s@]+$/.test(email.trim())) throw new Error(unavailable);
       const shipping = address===null && confirmedGuest && fillBlank ? null : shippingOnly(address);
@@ -87,7 +87,7 @@ export function makeCheckout(frame) {
                 port.postMessage({ type: 'apply', shipping });
               } else finish(sent && data?.type === 'applied', data?.reason, data?.binding);
             };
-            port.postMessage({ type: 'verify', proof, ...(fillBlank&&confirmedGuest&&/^\/online-store\/cart\/?$/.test(location.pathname)?{orderEmail:email.trim()}:{}), replaceRemembered:replaceRemembered===true&&!!shipping&&fillBlank, guest:confirmedGuest && /^\/online-store\/cart\/?$/.test(location.pathname) });
+            port.postMessage({ type: 'verify', proof, ...(fillBlank&&confirmedGuest&&/^\/online-store\/cart\/?$/.test(location.pathname)?{orderEmail:email.trim()}:{}), applyBilling:applyBilling===true&&!!shipping&&fillBlank, replaceRemembered:replaceRemembered===true&&!!shipping&&fillBlank, guest:confirmedGuest && /^\/online-store\/cart\/?$/.test(location.pathname) });
           }
           const timer = setTimeout(cancel, 15000);
           if (!current()) return cancel();

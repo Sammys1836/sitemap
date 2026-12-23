@@ -100,31 +100,61 @@ def run(b,width,google,failure=''):
  expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
  cf.locator('input[name=method]').check()
  cf.locator('.ec-cart-step--delivery button').click()
- if google:
-  cf.evaluate("""()=>{window.showPay=()=>{document.body.innerHTML=`<div class="ec-store ec-store__checkout-page">
+ cf.evaluate("""()=>{window.copies=0; window.showPay=()=>{document.body.innerHTML=`<div class="ec-store ec-store__checkout-page">
    <section class="ec-cart-step ec-cart-step--payment ec-cart-step--current">
-    <label>First And Last Name<input autocomplete="billing name" value="Test Shopper"></label>
-    <input placeholder="Street Address, P.O. Box" value="1 First St 3201">
+    <label>First And Last Name<input autocomplete="billing name" value="Old Shopper"></label>
+    <label>Phone<input type="tel" value="2125550123"></label>
+    <input placeholder="Street Address, P.O. Box" value="99 Other St 1234">
     <input placeholder="Apartment, building, suite, floor, etc">
+    <input placeholder="City" value="New York"><input placeholder="ZIP Or ZIP+4" value="10001">
+    <button type="button" id="copy">Use shipping address</button>
     <div class="ec-form__row--continue"><button onclick="out.push('payment')">Go To Payment</button></div>
-   </section></div>`};showPay()}""")
-  street=cf.locator('[placeholder^=Street]')
-  unit=cf.locator('[placeholder^=Apartment]')
-  expect(unit).to_have_value('3201')
-  expect(street).to_have_value('1 First St')
-  cf.evaluate("cart.billingPerson.name='Test Other'")
-  expect(cf.get_by_text('The billing name does not match',exact=False)).to_be_visible()
-  cf.get_by_text('Go To Payment').click()
-  cf.evaluate("cart.billingPerson.name='Test Shopper';showPay()")
-  expect(unit).to_have_value('3201')
-  unit.fill('901')
-  cf.wait_for_timeout(400)
-  expect(unit).to_have_value('901')
-  cf.evaluate("showPay(); document.querySelector('[placeholder^=Street]').value='99 Other St 3201'")
-  cf.wait_for_timeout(650)
-  expect(unit).to_have_value('')
-  expect(street).to_have_value('99 Other St 3201')
-  print('PASS payment, stale billing name, return and edits',width)
+   </section></div>`;
+   document.querySelector('#copy').onclick=()=>{
+    copies++;
+    if(window.ignoreCopy)return;
+    cart.billingPerson={...cart.shippingPerson};
+    const a=cart.billingPerson;
+    document.querySelector('[autocomplete="billing name"]').value=a.name;
+    document.querySelector('[type=tel]').value=a.phone;
+    document.querySelector('[placeholder^=Street]').value=a.street.replace(/\\s+/g,' ');
+   }
+  };showPay()}""")
+ street=cf.locator('[placeholder^=Street]')
+ unit=cf.locator('[placeholder^=Apartment]')
+ name=cf.locator('[autocomplete="billing name"]')
+ step=cf.locator('.ec-cart-step--payment')
+ expect(step).to_have_attribute('data-mh-billing-check','')
+ expect(name).to_have_value('Test Shopper')
+ expect(step).not_to_have_attribute('data-mh-billing-check','')
+ expect(unit).to_have_value('3201' if google else '')
+ expect(street).to_have_value('1 First St')
+ assert cf.evaluate('copies')==1
+ cf.evaluate("cart.billingPerson.name='Test Other'")
+ expect(cf.get_by_text('The billing name does not match',exact=False)).to_be_visible()
+ cf.get_by_text('Go To Payment').click()
+ cf.evaluate("cart.billingPerson.name='Test Shopper';showPay()")
+ expect(name).to_have_value('Test Shopper')
+ expect(step).not_to_have_attribute('data-mh-billing-check','')
+ expect(unit).to_have_value('3201' if google else '')
+ unit.fill('901')
+ cf.wait_for_timeout(450)
+ expect(unit).to_have_value('901')
+ assert cf.evaluate('copies')==2
+ cf.evaluate("""()=>{window.compact=()=>{showPay();document.querySelector('section').innerHTML=
+  `<div><h4>Billing Address Is The Same As Shipping</h4>
+  <strong>Test Shopper</strong><div>${cart.shippingPerson.street}, New York, New York 10001, United States</div>
+  <button type="button">Use Other Address</button></div><textarea></textarea>`};compact()}""")
+ expect(cf.get_by_text('Use Other Address')).to_be_visible()
+ expect(step).not_to_have_attribute('data-mh-billing-check','')
+ assert cf.evaluate('copies')==2
+ print('PASS compact billing after Back',width)
+ if not google:
+  cf.evaluate("window.ignoreCopy=true;showPay()")
+  expect(cf.get_by_text('We couldn’t confirm your billing',exact=False)).to_be_visible(timeout=8500)
+  cf.evaluate("document.querySelector('.ec-form__row--continue button').click()")
+  assert cf.evaluate('copies')==3
+ print('PASS payment, stale billing name, return and edits',width)
  assert cf.evaluate("out.filter(x=>x==='payment').length")==1
  m.close()
  print('PASS simulated registration, address, cart reload, shipping, payment handoff',width,'Google' if google else 'email')

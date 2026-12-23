@@ -145,7 +145,7 @@ export function cartPreview(client){
      }
      if(hasUnitConfirmation(fresh))chosen.no_unit_confirmed_at=fresh.no_unit_confirmed_at;
     }
-    const binding=await makeCheckout(frame).useAddress(fresh,user.email,current,true,true,review);
+    const binding=await makeCheckout(frame).useAddress(fresh,user.email,current,true,true,review,true);
     // Only Continue To Checkout can authorize a one-time delivery review.
     // Return exactly the normalized fields sent over the private address port.
     if(current()&&review&&binding?.person?.phone&&binding.cart){
@@ -241,7 +241,7 @@ export function cartPreview(client){
      unit.focus();host.scrollIntoView({block:'center',behavior:'smooth'});
      return 'unit';
     }
-    if(manual&&!confirm('Use this shipping address for your current cart?\n\n'+line(formatted(chosen))))return 'cancelled';
+    if(manual&&!confirm('Use this address for shipping and billing? You can edit billing at Payment.\n\n'+line(formatted(chosen))))return 'cancelled';
     unit.disabled=edit.disabled=menu.disabled=apply.disabled=true;
     note.textContent='Preparing your delivery details…';
     try{

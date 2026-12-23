@@ -1,5 +1,5 @@
 // Optional handoff from the signed-in first-party dashboard. Never sign a guest
-// in or submit checkout. Only Continue To Checkout starts billing from the
+// in or submit checkout. An explicit cart address selection can also start billing from the
 // verified member’s selected shipping address. Manual address edits stay separate.
 ;(() => {
   'use strict';
@@ -136,7 +136,7 @@
         (!api.getOwnerId || Number(api.getOwnerId()) === owner) &&
         !document.querySelector('.ec-store__checkout-page'));
     }
-    let replaceRemembered=false,previous='',previousInput='',writing=false,cartSignature;
+    let applyBilling=false,replaceRemembered=false,previous='',previousInput='',writing=false,cartSignature;
     async function inspect() {
       check();
       const [c, cart] = await Promise.all([
@@ -198,6 +198,7 @@
           allowGuest = data.guest===true && !!document.querySelector('.ec-store__cart-page');
           if(allowGuest&&data.orderEmail)orderEmail=normalize(data.orderEmail);
           replaceRemembered=!!orderEmail&&data.replaceRemembered===true;
+          applyBilling=replaceRemembered||!!orderEmail&&data.applyBilling===true;
           ensure(proof instanceof Uint8Array && proof.length === 32);
           const email = await inspect();
           if (!document.querySelector('.ec-store__cart-page')) {
@@ -259,10 +260,10 @@
           }
           const person = shippingPerson(data.shipping);
           ensure(matchingInput(await inspect()));
-          if(replaceRemembered && typeof api.Cart.setBillingAddress!=='function')return stop(false,'billing');
+          if(applyBilling && typeof api.Cart.setBillingAddress!=='function')return stop(false,'billing');
           api.Cart.setAddress({...person}, async () => {
             try{
-              if(replaceRemembered){
+              if(applyBilling){
                 ensure(matchingInput(await inspect()));
                 try{
                   api.Cart.setBillingAddress({...person},async()=>{
