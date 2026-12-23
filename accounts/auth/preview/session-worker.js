@@ -105,7 +105,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
    const latest=checkouts.get(tab)||(await chrome.storage.session?.get(key))?.[key];
    if(!fresh||access.uid!==fresh.id||access.ticket!==latest?.ticket||access.until<=Date.now())return null;
    const {nonce,cart,receipt}=access;
-   return {nonce,cart,receipt};
+   return {nonce,cart,receipt,streetMatch:access.streetMatch};
   }
   if(msg.kind==='mh-delivery-click'){
    await forgetCheckout(tab);
@@ -128,6 +128,14 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
     old.armed=true;
     const {nonce,cart,receipt,uid,ticket}=old;
     const access={nonce,cart,receipt,uid,ticket,until:Date.now()+30*60*1000};
+    // Keep only a comparison for a flattened billing street across reloads.
+    const lines=old.person?.street?.split(/\r?\n/);
+    if(lines?.length===2&&lines.every(v=>v.trim())){
+     const normalized=lines.map(v=>v.trim().replace(/\s+/g,' '));
+     const encoded=new TextEncoder().encode(JSON.stringify([nonce,...normalized.map(v=>v.toUpperCase())]));
+     access.streetMatch={length:normalized[0].length,digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoded)))};
+     if(reviews.get(tab)!==old)return null;
+    }
     checkouts.set(tab,access);
     await chrome.storage.session?.set({[checkoutKey(tab)]:access});
    }

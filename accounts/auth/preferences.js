@@ -1,3 +1,8 @@
+export function incompletePhone(country,phone){
+ if(!['US','CA'].includes(country?.trim().toUpperCase()))return false;
+ const value=phone?.trim()||'';
+ return !/^\+?[\d ().-]+$/.test(value)||!(value.startsWith('+')?/^1\d{10}$/:/^1?\d{10}$/).test(value.replace(/\D/g,''));
+}
 export const star='<span class="req" aria-hidden="true"> *</span>';
 export const hasUnitConfirmation=a=>!!a&&!a.line2?.trim()&&typeof a.no_unit_confirmed_at==='string'&&Number.isFinite(Date.parse(a.no_unit_confirmed_at));
 const locationFields=['line1','line2','city','state','zip','country'];

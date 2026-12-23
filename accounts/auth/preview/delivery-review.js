@@ -39,6 +39,56 @@
   if(next&&!verifiedParent&&!routeRoot)auditRoute(active());
   verifiedParent=next;
  });
+ // Ecwid can update the cart API after rendering the new receipt email.
+ // Retry only the read-only comparison during initial navigation. Never
+ // reuse a mismatched result, retry a denial, or repeat a checkout click.
+ async function initialMatch(proof,type,current){
+  const deadline=Date.now()+1200;
+  do{
+   const result=await sameCart(proof,type);
+   if(result!==false||!current()||Date.now()>=deadline)return result;
+   await delay(150);
+  }while(current());
+  return false;
+ }
+ const touched=new WeakSet();
+ for(const type of ['pointerdown','keydown','input','change','click']){
+  document.addEventListener(type,e=>{
+   const step=e.target.closest?.('.ec-cart-step--payment.ec-cart-step--current');
+   if(e.isTrusted&&step)touched.add(step);
+  },true);
+ }
+ async function splitBilling(step,proof,version){
+  const match=proof.streetMatch;
+  if(!match||!step?.matches('.ec-cart-step--payment.ec-cart-step--current'))return;
+  const current=()=>routeVersion===version&&step===active()&&!touched.has(step)&&
+   step.closest('[data-mh-access=approved][data-mh-member]');
+  for(let i=0;i<25&&routeVersion===version&&!touched.has(step);i++){
+   await delay(120);
+   if(!current())continue;
+   const pair=window.__mhBillingLines(step);
+   if(!pair)continue;
+   const [street,unit]=pair;
+   const original=street.value;
+   const value=original.trim().replace(/\s+/g,' ');
+   if(value[match.length]!==' ')continue;
+   const lines=[value.slice(0,match.length),value.slice(match.length+1)];
+   if(!lines[1]||(unit.maxLength>=0&&lines[1].length>unit.maxLength))return;
+   const bytes=new TextEncoder().encode(JSON.stringify([proof.nonce,...lines.map(v=>v.toUpperCase())]));
+   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+   if(!digest.every((v,j)=>v===match.digest[j]))return;
+   if(!current()||!await sameCart(proof,'mh:match-checkout')||!current())return;
+   const stable=window.__mhBillingLines(step);
+   if(!stable||stable[0]!==street||stable[1]!==unit||street.value!==original||pair.includes(document.activeElement))return;
+   const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+   pair.forEach((el,j)=>setter.call(el,lines[j]));
+   for(const type of ['input','change'])for(const [j,el] of pair.entries()){
+    if(!current()||!step.contains(el)||el.value!==lines[j])return;
+    el.dispatchEvent(new Event(type,{bubbles:true}));
+   }
+   return;
+  }
+ }
  async function authorizeRoute(root,version){
   const current=()=>root.isConnected&&version===routeVersion;
   const until=Date.now()+4200;
@@ -47,10 +97,11 @@
    if(!current())return;
    if(proof?.denied)return void (root.dataset.mhAccess='blocked');
    if(proof?.nonce){
-    const matched=await sameCart(proof,'mh:match-checkout');
+    const matched=await initialMatch(proof,'mh:match-checkout',current);
     if(!current())return;
     if(matched===true){
      root.dataset.mhAccess='approved';
+     void splitBilling(active(),proof,version).catch(()=>{});
      return;
     }
     if(matched===false)break;
@@ -136,7 +187,7 @@
   const limit=Math.min(Date.now()+7500,proof.expires);
   let matched;
   do{
-   matched=await sameCart(proof);
+   matched=await initialMatch(proof,'mh:match-delivery',current);
    if(matched!==null)break;
    await delay(90);
   }while(current()&&Date.now()<limit);

@@ -91,7 +91,7 @@ with sync_playwright() as pw:
  p.on("pageerror",lambda e:print("Page error",e))
  store.addresses[0]['phone']='2125550100'
  session={**t.session(),'user':t.USER,'expires_at':int(time.time())+3600}
- for width,line,negative in [(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(390,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','previous-email'),(390,'','competing-profile'),(1280,'','no-address'),(390,'','profile-phone'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone'),
+ for width,line,negative in [(1280,'1212','short-phone'),(390,'Unit 2','conflict'),(390,'Unit 2','settling'),(1280,'Unit 2','settling'),(390,'',''),(1280,'','repeat'),(390,'','replace'),(1280,'','redraw'),(390,'','unit-reset'),(390,'','persistent-reset'),(390,'','paired'),(1280,'','missing-email'),(1280,'Unit 2',''),(390,'','stale'),(1280,'','pair-conflict'),(320,'','cart'),(844,'Unit 3','changed'),(390,'','edit'),(1280,'','previous-email'),(390,'','competing-profile'),(1280,'','no-address'),(390,'','profile-phone'),(390,'','guest'),(390,'','receipt'),(390,'','signout'),(320,'','interrupt'),(844,'','validation'),(1280,'','terms'),(390,'','late-logout'),(1280,'','no-phone'),
   (1280,'','ecwid-only'),(390,'','start-null'),(1280,'Unit 9','start-error'),
   (390,'','check-denied'),(1280,'Unit 7','check-error'),(1280,'','final-denied'),(390,'','revoked'),
   (1280,'','refresh'),(390,'','changed-during-final'),
@@ -113,6 +113,7 @@ with sync_playwright() as pw:
    store.addresses[0].update(recipient='test shopper',city='north example beach',state='FL',zip='33101')
   store.addresses[0]['phone']='' if negative in ('profile-phone','no-phone') else '2125550100'
   store.profile['phone']='' if negative=='no-phone' else '2125550100'
+  if negative=='short-phone':store.addresses[0]['phone']='212555010'
   if negative=='no-address':addresses=store.addresses;store.addresses=[]
   device='mobile' if width<=844 else 'desktop'
   frame=frameurl.replace('DEVICE',device)
@@ -155,6 +156,14 @@ with sync_playwright() as pw:
    if not line and not saved:card.locator('input').check()
    else:expect(card.locator('input')).to_be_hidden()
    if negative=='profile-phone':expect(card.locator('.address')).to_contain_text('2125550100')
+  if negative=='short-phone':
+   cf.locator('.go').click()
+   expect(card.get_by_text('Manage Addresses',exact=True)).to_be_visible()
+   expect(card.locator('[role=status]')).to_contain_text('10-digit')
+   assert cf.evaluate('out')==[]
+   p.unroute(url);p.unroute(frame)
+   print('PASS incomplete phone stopped before checkout')
+   continue
   if negative in ('previous-email','competing-profile'):
    cf.evaluate("document.querySelector('#ec-cart-email-input').value=cart.email='previous@example.invalid'")
    expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
@@ -232,6 +241,14 @@ with sync_playwright() as pw:
      });
     }
    }}""",[line,negative=='joined-wrong'])
+  if negative=='conflict':
+   cf.evaluate("window.afterDelivery=()=>{cart.email='previous@example.invalid'};true")
+  if negative=='settling':
+   cf.evaluate("""()=>{window.afterDelivery=()=>{
+    const email=cart.email;
+    cart.email='previous@example.invalid';
+    setTimeout(()=>{cart.email=email},650);
+   }}""")
   if negative=='receipt':cf.evaluate("window.afterDelivery=()=>document.querySelector('.ec-cart-step__text').textContent='other@example.invalid';true")
   if negative=='late-logout':
    p.evaluate("window.logoutAt='mh-delivery-final'")
@@ -311,7 +328,7 @@ with sync_playwright() as pw:
    expect(cf.locator('#apt')).to_have_attribute('aria-invalid','true')
    expect(cf.locator('[data-mh-reviewing]')).to_have_count(0)
   if negative in ('edit','joined-edit'):cf.locator('#apt').fill('Unit 9')
-  if not negative or negative in ('opt-in','opt-out','loyalty-error','paired','repeat','replace','redraw','unit-reset','missing-email','previous-email','profile-phone','joined','joined-refresh','refresh'):
+  if not negative or negative in ('settling','opt-in','opt-out','loyalty-error','paired','repeat','replace','redraw','unit-reset','missing-email','previous-email','profile-phone','joined','joined-refresh','refresh'):
    cf.wait_for_function("out.includes('shipping')",timeout=4800)
    if negative in ('joined','joined-refresh'):
     assert cf.evaluate('bound')==[[kind,'1 First St',line,False] for kind in ['input','input','change','change']]
@@ -345,7 +362,10 @@ with sync_playwright() as pw:
     assert cf.evaluate('out')==['email','address','delivery','confirmed']
     assert cf.evaluate('cart.items[0].quantity')==2
    elif negative not in ['validation','late-logout']:assert 'confirmed' not in cf.evaluate('out')
-  if negative in ('cart','receipt','signout','terms','late-logout','changed-during-final'):
+  if negative=='conflict':
+   expect(cf.locator('.ec-store__checkout-page')).to_have_attribute('data-mh-access','blocked')
+   assert cf.evaluate('out')==['email','address','delivery']
+  if negative in ('conflict','cart','receipt','signout','terms','late-logout','changed-during-final'):
    expect(cf.locator('#apt')).to_be_hidden()
    expect(cf.locator('[data-mh-checkout-gate]')).to_be_visible()
   else:expect(cf.locator('#apt')).to_be_visible()

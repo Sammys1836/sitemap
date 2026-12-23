@@ -343,6 +343,7 @@
   });
   if(!current())return report('Your cart changed. Review it before continuing.');
   if(outcome==='guest'){pending=false;verified=false;updateContact();return report('');}
+  if(outcome==='phone')return report('Update the phone number under Ship To → Manage Addresses.');
   if(outcome==='identity')return report('This cart belongs to a different account. Return to My Account and check your sign-in.');
   if(outcome==='billing')return report('Couldn’t set your billing address. Refresh your cart and try again.');
   if(outcome==='unitSave')return report('Couldn’t save your unit confirmation. Please try again.');
@@ -477,6 +478,53 @@
   }
   paint();
  }
+ // Compare only the visible billing name with Ecwid's current billing record.
+ // A shopper can still enter a different billing name from the shipping name.
+ let billingCheck,checkingName=false;
+ const nameNotice=document.createElement('p');
+ nameNotice.setAttribute('role','status');
+ nameNotice.style.cssText='color:#ffadbe;padding:12px 0';
+ nameNotice.textContent='The billing name does not match the cart. Review your billing name before payment.';
+ const cleanName=v=>String(v||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+ function billingField(){
+  const step=document.querySelector('.ec-store__checkout-page[data-mh-member] .ec-cart-step--payment.ec-cart-step--current');
+  if(!step)return null;
+  const fields=[...step.querySelectorAll('input[type=text],input:not([type])')].filter(el=>
+   el.getClientRects().length&&!el.disabled&&(
+    el.autocomplete==='billing name'||el.closest('.ec-form__cell--name,.form-control--type-name')||
+    [el.placeholder,el.getAttribute('aria-label'),el.closest('label')?.textContent,el.closest('.ec-form__cell')?.querySelector('.ec-form__label,.ec-header-h6')?.textContent].some(v=>/^(first and last name|full name)\s*\*?$/i.test(v?.trim()||''))));
+  return fields.length===1?fields[0]:null;
+ }
+ function compareName(){
+  const field=billingField();
+  if(!field||!safe()){billingCheck=null;nameNotice.remove();return;}
+  const name=cleanName(field.value);
+  if(checkingName||!name||billingCheck?.field===field&&billingCheck.name===name&&Date.now()-billingCheck.time<1500)return;
+  checkingName=true;
+  const source=api;
+  const deadline=setTimeout(()=>{checkingName=false;},1300);
+  try{source.Cart.get(cart=>{
+   clearTimeout(deadline);checkingName=false;
+   if(api!==source||field!==billingField()||name!==cleanName(field.value))return;
+   const person=cart?.billingPerson;
+   const saved=cleanName(person?.name);
+   const separate=person?.firstName&&person?.lastName?cleanName(person.firstName+' '+person.lastName):'';
+   const conflict=!!((saved&&saved!==name)||(separate&&separate!==name));
+   billingCheck={field,name,time:Date.now(),conflict};
+   if(conflict&&!nameNotice.isConnected)field.closest('.ec-cart-step--payment').prepend(nameNotice);
+   if(!conflict)nameNotice.remove();
+  });}catch{clearTimeout(deadline);checkingName=false;}
+ }
+ function guardName(e){
+  if(!billingCheck?.conflict||billingField()!==billingCheck.field)return;
+  const step=billingCheck.field.closest('.ec-cart-step--payment');
+  if(!step.contains(e.target)||e.type==='click'&&!e.target.closest('.ec-form__row--continue button,button[data-magma-pay-theme-submit],button[type=submit]'))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  nameNotice.scrollIntoView({block:'center'});
+  billingCheck.time=0;compareName();
+ }
+ document.addEventListener('click',guardName,true);
+ document.addEventListener('submit',guardName,true);
  function sync(){
   const next=window.Ecwid;
   if(next!==api&&next?.Cart?.get&&next.OnCartChanged?.add&&Number(next.getOwnerId?.())===owner){
@@ -485,7 +533,7 @@
    const tag=++seq;
    next.Cart.get(c=>{if(tag===seq)receive(c,false)});
   }
-  paint();
+  paint();compareName();
  }
  document.addEventListener('click',e=>{
   if(page()||!last||!safe()||document.querySelector('.ec-store__checkout-page'))return;

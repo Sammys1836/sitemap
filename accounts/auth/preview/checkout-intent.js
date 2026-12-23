@@ -26,7 +26,7 @@
     },0);
     return;
    }
-   if(['guest','unit','unitSave','identity','empty','address','billing','changed','unavailable'].includes(response))result=response;
+   if(['guest','phone','unit','unitSave','identity','empty','address','billing','changed','unavailable'].includes(response))result=response;
   }catch{}
   setTimeout(()=>button.dispatchEvent(new CustomEvent('mh-delivery-result',{detail:result})),0);
  },true);

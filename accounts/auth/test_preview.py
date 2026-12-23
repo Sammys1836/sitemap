@@ -36,9 +36,9 @@ with sync_playwright() as pw:
  t.action(p,"google")
  expect(p.locator("p")).to_contain_text("Mock provider")
  p.goto(t.ACCOUNT+"?code=google-new")
- t.fill(p,username="tester",display_name="Test",first_name="Test",last_name="Shopper",phone="5550100")
+ t.fill(p,username="tester",display_name="Test",first_name="Test",last_name="Shopper",phone="2125550100")
  t.submit(p,"profile")
- expect(p.locator("input[name=phone]")).to_have_value("5550100")
+ expect(p.locator("input[name=phone]")).to_have_value("2125550100")
  expect(p.locator("input[name=recipient]")).to_have_value("Test Shopper")
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
  t.fill(p,line1="1 Sample St",city="Miami",state="Florida",zip="33101")
@@ -130,7 +130,7 @@ with sync_playwright() as pw:
   t.action(p,"wishlist")
   expect(p.locator('[data-act=nativeOrders],[data-act=nativeWishlist]')).to_have_count(0)
   expect(p.get_by_role('button',name='Open Ecwid')).to_have_count(0)
-  f.addresses=[dict(id='a',label='Office',recipient='Test Shopper',line1='10 Main St',line2='Suite 2',city='Boston',state='MA',zip='02108',country='US',phone='5550123',is_default=False)]
+  f.addresses=[dict(id='a',label='Office',recipient='Test Shopper',line1='10 Main St',line2='Suite 2',city='Boston',state='MA',zip='02108',country='US',phone='2125550123',is_default=False)]
   f.addresses.append(dict(f.addresses[0],id='b',label='Home',line1='42 Park Ave',line2='',is_default=True))
   p.evaluate('''() => {const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){return attach.call(this,{mode:'open'})};history.pushState(null,'','/online-store/cart')}''')
   frame=p.frames[1]

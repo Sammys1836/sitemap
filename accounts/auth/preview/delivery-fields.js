@@ -136,6 +136,20 @@
   }
   return false;
  }
+ // Locate just the billing street controls. Never touch card fields or
+ // interpret a trailing number without a match to the two saved lines.
+ window.__mhBillingLines=step=>{
+  const fields=[[],[]];
+  for(const el of step.querySelectorAll('input[type=text],input:not([type])')){
+   if(!visible(el)||disabled(el)||el.readOnly||el.closest('[aria-invalid=true],[aria-busy=true]'))continue;
+   const token=normalize(el.autocomplete).split(' ').at(-1);
+   const labels=[el.placeholder,el.getAttribute('aria-label'),...[...el.labels||[]].map(l=>l.textContent),
+    ...[...el.closest('.form-control')?.querySelectorAll('.form-control__placeholder,.form-control__label,.form-control__placeholder-inner')||[]].map(l=>l.textContent)].map(normalize);
+   if(token==='ADDRESS-LINE1'||labels.some(v=>/^STREET ADDRESS(?:,|$)/.test(v)))fields[0].push(el);
+   if(token==='ADDRESS-LINE2'||labels.some(v=>/^(?:APARTMENT|APT|SUITE|UNIT)\b/.test(v)))fields[1].push(el);
+  }
+  if(fields.every(a=>a.length===1)&&fields[0][0]!==fields[1][0]&&!fields[1][0].value.trim())return fields.flat();
+ };
  window.__mhDeliveryFields=(step,person,inspectJoined=false)=>{
   if(!(step instanceof HTMLElement)||step.ownerDocument!==document||!person||
      !step.matches('.ec-store__checkout-page .ec-cart-step--address.ec-cart-step--current')||
@@ -184,7 +198,7 @@
   if(!fields.line1||!fields.line2||value('city')!==normalize(person.city))return null;
   const zip=postal(normalize(person.postalCode),country);
   const number=phone(normalize(person.phone),country);
-  if(!zip||postal(value('zip'),country)!==zip||!number||phone(value('phone'),country)!==number)return null;
+  if(!zip||postal(value('zip'),country)!==zip)return null;
   const countries=[country];
   if(country==='US')countries.push('UNITED STATES','UNITED STATES OF AMERICA');
   else if(country==='CA')countries.push('CANADA');
@@ -201,6 +215,7 @@
       !el.readOnly&&el.getAttribute('aria-readonly')!=='true'&&(el.maxLength<0||lines[i].length<=el.maxLength))){
    return {joined:[fields.line1,fields.line2]};
   }
+  if(!number||phone(value('phone'),country)!==number)return null;
   if(value('line1')!==normalize(lines[0])||value('line2')!==normalize(lines[1])||
      Boolean(unit)!==(lines.length===1))return null;
   return {button,unit};

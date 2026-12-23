@@ -1,7 +1,7 @@
 import {bindLoyalty} from './loyalty.js';
 import {dashboard,wishlist,historyPanel} from './dashboard.js';
 import fusion from './fusion.css';
-import {star,unitCheck,hasUnitConfirmation,sameLocation,properField,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
+import {incompletePhone,star,unitCheck,hasUnitConfirmation,sameLocation,properField,bindForms,bindPhotos,googlePicture,photoControls,paint} from './preferences.js';
 import preferences from './preferences.css';
 // First-party account UI. Never attach to the Ecwid checkout or other frames.
 import { createClient, navigatorLock } from '@supabase/supabase-js';
@@ -317,6 +317,10 @@ export function mountCustomerArea(host,options={}){
     const make=d.makeDefault;delete d.makeDefault;d.country=d.country.toUpperCase();
     if(['US','CA'].includes(d.country)){
      if(!/^[A-Za-z]{2}$/.test(d.state))return err('Use the two-letter state or province code, such as FL.');
+     if(incompletePhone(d.country,d.phone)){
+      form.elements.phone.focus();
+      return err('Enter a 10-digit phone number, including the area code.');
+     }
      d.state=d.state.toUpperCase();
     }
     const prior=addresses[idx];

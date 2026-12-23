@@ -1,5 +1,5 @@
 import {matchPreview} from './preview-match.js';
-import {hasUnitConfirmation} from './preferences.js';
+import {incompletePhone,hasUnitConfirmation} from './preferences.js';
 import {beginCheckout} from './checkout-access.js';
 import {makeCheckout} from './checkout.js';
 import {loyalty} from './loyalty.js';
@@ -203,6 +203,8 @@ export function cartPreview(client){
     apply.disabled=!a;
     note.textContent=a&&!a.phone?.trim()&&!profilePhone?'Add a phone number under Manage Addresses to continue.':'';
     if(!a)return;
+    if((a.phone?.trim()||profilePhone)&&incompletePhone(a.country,a.phone?.trim()||profilePhone))
+     note.textContent='Update the 10-digit phone number in Edit → Manage Addresses before checkout.';
     tag.textContent=a.label+(a.is_default?' · Default':'');
     const parts=[a.recipient,[a.line1,a.line2].filter(Boolean).join(', '),a.city+', '+a.state+' '+a.zip+(a.country==='US'?'':' · '+a.country),a.phone||profilePhone];
     parts.forEach((part,i)=>{
@@ -227,6 +229,13 @@ export function cartPreview(client){
     if(!current()||menu.disabled||!host.isConnected)return 'unavailable';
     const chosen=rows[menu.selectedIndex];
     if(!chosen)return 'address';
+    const contact=chosen.phone?.trim()||profilePhone;
+    if(contact&&incompletePhone(chosen.country,contact)){
+     toggle(true);
+     note.textContent='Enter a 10-digit phone number for this address in Manage Addresses.';
+     host.scrollIntoView({block:'center',behavior:'smooth'});
+     return 'phone';
+    }
     if(!manual&&!chosen.line2?.trim()&&!hasUnitConfirmation(chosen)&&(!confirmed||!unit.checked)){
      note.textContent='Confirm there’s no unit number, or choose Edit to use another address.';
      unit.focus();host.scrollIntoView({block:'center',behavior:'smooth'});

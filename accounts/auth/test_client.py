@@ -58,11 +58,11 @@ class MockStore:
         self.reset_checkout()
         self.errors = []
         self.profile = dict(id=UID, username="tester", first_name="Test", last_name="Shopper",
-                            display_name="Test Person", instagram="tester", phone="5550100")
+                            display_name="Test Person", instagram="tester", phone="2125550100")
         self.addresses = [dict(id="11111111-1111-4111-8111-111111111111", user_id=UID,
                                label="Home", recipient="Test Shopper", line1="1 First St", line2="",
                                city="New York", state="NY", zip="10001", country="US",
-                               phone="5550100", is_default=True, address_revision=0, no_unit_confirmed_at=None)]
+                               phone="2125550100", is_default=True, address_revision=0, no_unit_confirmed_at=None)]
         self.saved = [dict(product_id=42)]
         self.context.route("**/*", self.mock)
         self.context.on("page", lambda p: p.on("pageerror", lambda err: self.errors.append(str(err))))
@@ -355,7 +355,7 @@ def exercise_signup(browser):
     fill(p, first_name="Test", last_name="Shopper", display_name="Test")
     submit(p,"profile")
     assert mock.profile is None
-    fill(p, phone="5550100")
+    fill(p, phone="2125550100")
     submit(p, "profile")
     expect(p.locator("input[name=recipient]")).to_have_value("Test Shopper")
     action(p,"skipShipping")

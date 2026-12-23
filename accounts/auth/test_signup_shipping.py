@@ -49,6 +49,10 @@ def run(b,width,google,failure=''):
  frame=fixtures['frameurl'].replace('DEVICE','mobile' if width<760 else 'desktop')
  p.route(CART,lambda r:r.fulfill(content_type='text/html',body=fixtures['wrapper'].replace('FRAME',frame)))
  p.route(frame,lambda r:r.fulfill(content_type='text/html',body=fixtures['cart']))
+ t.fill(p,phone='212555010')
+ t.submit(p,'address')
+ expect(p.get_by_text('Enter a 10-digit phone number',exact=False)).to_be_visible()
+ t.fill(p,phone='2125550100')
  t.submit(p,'address')
  expect(p).to_have_url(CART)
  assert m.profile['first_name']=='Test' and m.addresses[0]['recipient']=='Test Shopper'
@@ -91,6 +95,31 @@ def run(b,width,google,failure=''):
  expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
  cf.locator('input[name=method]').check()
  cf.locator('.ec-cart-step--delivery button').click()
+ if google:
+  cf.evaluate("""()=>{window.showPay=()=>{document.body.innerHTML=`<div class="ec-store ec-store__checkout-page">
+   <section class="ec-cart-step ec-cart-step--payment ec-cart-step--current">
+    <label>First And Last Name<input autocomplete="billing name" value="Test Shopper"></label>
+    <input placeholder="Street Address, P.O. Box" value="1 First St 3201">
+    <input placeholder="Apartment, building, suite, floor, etc">
+    <div class="ec-form__row--continue"><button onclick="out.push('payment')">Go To Payment</button></div>
+   </section></div>`};showPay()}""")
+  street=cf.locator('[placeholder^=Street]')
+  unit=cf.locator('[placeholder^=Apartment]')
+  expect(unit).to_have_value('3201')
+  expect(street).to_have_value('1 First St')
+  cf.evaluate("cart.billingPerson.name='Test Other'")
+  expect(cf.get_by_text('The billing name does not match',exact=False)).to_be_visible()
+  cf.get_by_text('Go To Payment').click()
+  cf.evaluate("cart.billingPerson.name='Test Shopper';showPay()")
+  expect(unit).to_have_value('3201')
+  unit.fill('901')
+  cf.wait_for_timeout(400)
+  expect(unit).to_have_value('901')
+  cf.evaluate("showPay(); document.querySelector('[placeholder^=Street]').value='99 Other St 3201'")
+  cf.wait_for_timeout(650)
+  expect(unit).to_have_value('')
+  expect(street).to_have_value('99 Other St 3201')
+  print('PASS payment, stale billing name, return and edits',width)
  assert cf.evaluate("out.filter(x=>x==='payment').length")==1
  m.close()
  print('PASS simulated registration, address, cart reload, shipping, payment handoff',width,'Google' if google else 'email')
