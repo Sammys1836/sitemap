@@ -51,8 +51,8 @@ def session():
 
 
 class MockStore:
-    def __init__(self, browser, width, google=False):
-        self.context = browser.new_context(viewport={"width": width, "height": 880}, service_workers="block")
+    def __init__(self, browser, width, google=False, touch=False):
+        self.context = browser.new_context(viewport={"width": width, "height": 880}, is_mobile=touch, has_touch=touch, service_workers="block")
         self.google = google
         self.history = []
         self.reset_checkout()

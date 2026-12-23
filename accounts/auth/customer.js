@@ -154,6 +154,20 @@ export function mountCustomerArea(host,options={}){
  function addressCard(a,i){
   return '<section class="panel">'+addressText(a,a.is_default)+'<div class="bottom buttons">'+btn('edit','Edit','text','edit',i)+(a.is_default?'':btn('default','Set Default','outline','',i))+btn('remove','Remove','ghost danger','',i)+'</div>'+(options.useAddress?'<div class="bottom">'+btn('use','Use For Cart','accent','cart',i)+'</div>':'')+'</section>';
  }
+ // Only navigate on an explicit section change. Background order refreshes
+ // may replace the focused heading, but must never scroll a reader back up.
+ function focusSection(reveal=true){
+  const heading=app.querySelector(tab==='home'?'.banner h2':'.well h2');
+  if(!heading)return;
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  if(!reveal)return;
+  const box=heading.getBoundingClientRect();
+  const inset=Math.min(156,window.innerHeight*.36);
+  if(box.top<inset||box.bottom>window.innerHeight-60){
+   window.scrollBy({top:box.top-Math.min(176,window.innerHeight*.42),behavior:'instant'});
+  }
+ }
  function display(){
   if(closed||!current||!profile)return;
   // Keep the original address rows for change checks and checkout. Apply display casing only to the view.
@@ -174,7 +188,9 @@ export function mountCustomerArea(host,options={}){
   if(tab==='editor')content=addressSheet();
   if(tab==='wishlist')content=wishlist(saved,options.products,options.preview);
   if(tab==='orders')content=historyPanel(orders,saved,offset,options.preview);
+  const restoreHeading=app.querySelector("h2:focus");
   app.innerHTML=frame(model,tab==='editor'?'addresses':tab,content);refreshPicture();
+  if(restoreHeading)focusSection(false);
   if(tab==='details'){
    bindLoyalty(app.querySelector('form[data-key=loyalty]'),client,current.id);
    for(const form of app.querySelectorAll('form[data-key=email],form[data-key=password]')){
@@ -319,7 +335,7 @@ export function mountCustomerArea(host,options={}){
     const onboarding=tab==='shipping';
     tab=onboarding?'home':'addresses';
     if(onboarding)authUI('<p role="status">'+(returnToCart?'Address saved. Returning to your cart…':'Address saved. Loading your dashboard…')+'</p>');
-    await load();note.textContent='Address saved.';return;
+    await load();if(!onboarding)focusSection();note.textContent='Address saved.';return;
    }
    if(task==='email'){
     if(d.email===current.email)return err('Enter a different email address.');
@@ -365,9 +381,11 @@ export function mountCustomerArea(host,options={}){
   if(a==='tryShipping'&&options.preview&&!addresses.length)return shippingSetup();
   if(a==='skipShipping'&&tab==='shipping'){tab='home';return await load();}
   if(['home','details','addresses','wishlist','orders'].includes(a)){
-   tab=a;if(tab==='orders'){void fetchOrders();return;}
-   if(tab==='home'){await load();return;}
-   display();return;
+   tab=a;
+   if(tab==='orders')void fetchOrders();
+   else if(tab==='home')await load();
+   else display();
+   focusSection();return;
   }
   if(a==='retryOrders'||a==='refreshOrders'){void fetchOrders(0,tab==='home');return;}
   if(a==='rebuy'&&tab==='orders'&&options.reviewProduct&&safeSku(i)&&orders?.orders?.some(o=>o.items.some(p=>p.productId===i))){
@@ -396,7 +414,7 @@ export function mountCustomerArea(host,options={}){
    note.textContent='Check your inbox. Open the password setup link in this browser.';return;
   }
   if(a==='unwish'){result(await client.from('wishlist').delete().eq('user_id',current.id).eq('product_id',saved[i].product_id));return await load();}
-  if(a==='addaddr'||a==='edit'){idx=a==='addaddr'?-1:i;tab='editor';display();return;}
+  if(a==='addaddr'||a==='edit'){idx=a==='addaddr'?-1:i;tab='editor';display();focusSection();return;}
   if(!addresses[i])return;
   const adr=addresses[i];
   if(a==='remove'&&window.confirm('Remove this shipping address?')){

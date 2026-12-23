@@ -128,3 +128,4 @@ input[readonly]:is(:-webkit-autofill,:autofill){-webkit-text-fill-color:#b2abb9}
  .well form:has(.fold[aria-expanded=false])>:not(.head){display:none}
  .well .formend:before{display:none}
 }
+.stage .well h2:focus-visible,.lava.banner h2:focus-visible{outline:2px solid #ff859e;outline-offset:4px;border-radius:3px}
