@@ -124,6 +124,11 @@ class MockStore:
                 assert type(body["p_opted_in"]) is bool
                 self.promotions = body["p_opted_in"]
             return send(getattr(self, "promotions", False))
+        if path == "/functions/v1/preview-link":
+            assert verb == "POST" and body == {} and not query
+            if getattr(self, "link_failure", False):
+                return send({"status": "unavailable"}, 503)
+            return send({"status": "accepted"})
         if path == "/functions/v1/order-history":
             if self.scenario == "pending":
                 return send(dict(status="pending"))

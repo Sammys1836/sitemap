@@ -12,6 +12,7 @@ exec(Path('test_direct_delivery.py').read_text().split('with sync_playwright()')
 t.BUNDLE=fixtures['js']('preview')
 def run(b,width,google):
  m=Store(b,width,google=True)
+ m.link_failure=width==390
  m.profile=None
  m.addresses=[]
  p=m.page
@@ -32,7 +33,12 @@ def run(b,width,google):
   t.submit(p,'finish')
  expect(p.locator('form[data-key=profile]')).to_be_visible()
  t.fill(p,username='tester',first_name='test',last_name='shopper',display_name='test',phone='2125550100')
- t.submit(p,'profile')
+ assert not m.calls('/functions/v1/preview-link')
+ with p.expect_response('**/functions/v1/preview-link') as result:
+  t.submit(p,'profile')
+ assert result.value.status==(503 if m.link_failure else 200)
+ assert len(m.calls('/functions/v1/preview-link'))==1
+ m.link_failure=False
  expect(p.locator('form[data-key=address]')).to_be_visible()
  session=p.evaluate("storage['mh-preview-v1']")
  assert json.loads(session)['user']['id']==t.UID
@@ -62,6 +68,7 @@ def run(b,width,google):
   expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
   expect(cf.locator('#promo')).to_be_hidden()
   expect(cf.locator('.signin')).to_be_hidden()
+ assert len(m.calls('/functions/v1/preview-link'))>=3
  cf.locator('.go').click()
  cf.wait_for_function("out.includes('shipping')")
  assert cf.evaluate('out')==['email','address','delivery']+([] if google else ['confirmed'])+['shipping']

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MagmaHookah Account Preview",
-  "version": "1.21.2",
+  "version": "1.22.0",
   "minimum_chrome_version": "102",
   "incognito": "not_allowed",
   "permissions": [

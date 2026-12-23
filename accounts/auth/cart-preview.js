@@ -1,3 +1,4 @@
+import {matchPreview} from './preview-match.js';
 import {hasUnitConfirmation} from './preferences.js';
 import {beginCheckout} from './checkout-access.js';
 import {makeCheckout} from './checkout.js';
@@ -65,6 +66,7 @@ export function cartPreview(client){
   if(!current()||sessionError||!session)return;
   const {data:{user}}=await readAccount(client.auth,current);
   if(!current()||!user?.email_confirmed_at||!user.email)return;
+  if(!state.checkout)matchPreview(client,user);
   const preference=()=>loyalty(client,user.id).catch(()=>false);
   state.verified=true;state.pending=false;
   notify(state,true);

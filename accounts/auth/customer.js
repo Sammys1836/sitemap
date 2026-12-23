@@ -206,6 +206,7 @@ export function mountCustomerArea(host,options={}){
   profile=formatted(owned);
   custom=owned?.photo_webp?.startsWith('data:image/webp;base64,UklGR')?owned.photo_webp:'';
   if(!profile){authUI(profileSheet(true));refreshPicture();return;}
+  options.matchPreview?.(client,u);
   if(returnToCart){
    // Checkout verifies the account and reads its own saved address. Never
    // request native login, load order history or auto-submit an order here.
@@ -233,6 +234,7 @@ export function mountCustomerArea(host,options={}){
   }
  }
  async function fetchOrders(n=0,summary=false){
+  if(!summary)options.matchPreview?.(client,current);
   const tag=revision,seq=++requestId;
   if(!summary){offset=n;orders=null;display();}
   let page={status:'error'};
@@ -286,6 +288,7 @@ export function mountCustomerArea(host,options={}){
      result(await client.from('profiles').insert({...record,id:current.id}).select('id').single());
      if(closed)return;
      profile=record;
+     options.matchPreview?.(client,current);
      if(custom){
       const r=await client.from('profiles').update({photo_webp:custom}).eq('id',current.id).select('id').single();
       if(r.error)note.textContent='Profile saved. Please add your photo again in Account Details.';
