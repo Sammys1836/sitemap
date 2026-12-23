@@ -9,7 +9,8 @@ import {valid} from './site.js';
 const account='/online-store/account?mhTab=addresses&mhFrom=cart';
 const cartFrame=()=>/^\/online-store\/cart\/?$/.test(location.pathname)
   && document.querySelector('#TPASection_mhdutxbi > iframe');
-const checkoutFrame=()=> (/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pathname)||
+const paymentReturn=()=>/^\/online-store\/!\/~\/checkoutPD\/?$/i.test(location.pathname);
+const checkoutFrame=()=> (paymentReturn()||/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pathname)||
   (/^\/online-store\/?$/i.test(location.pathname)&&/^#!?\/?(?:~\/?)?checkout(?:[-/?]|$)/i.test(location.hash)))
   && document.querySelector('#TPASection_mhdutxbi > iframe');
 const markup=`<style>
@@ -49,9 +50,34 @@ export function cartPreview(client){
  let active;
  // Only state flags cross this channel. Delivery details stay on the private cart port.
  function notify(state,verified,pending=false,cart=true){
-  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,unknown:!verified&&(!cart||!state.guest),promotions:verified&&!pending&&state.promotions===true,cart:cart&&!state.checkout},'https://wix.ecwid.com');
+  state.frame.contentWindow?.postMessage({type:'mh:order-contact',paymentReturn:paymentReturn(),verified,pending,unknown:!verified&&(!cart||!state.guest),promotions:verified&&!pending&&state.promotions===true,cart:cart&&!state.checkout},'https://wix.ecwid.com');
  }
  addEventListener('message',e=>{
+  if(e.origin==='https://wix.ecwid.com'&&e.data?.type==='mh:recover-payment-cart'){
+   const frame=document.querySelector('#TPASection_mhdutxbi > iframe');
+   const path=location.pathname;
+   if(e.ports.length!==1||!valid(frame)||frame.contentWindow!==e.source||!paymentReturn()||
+      /account|success|confirmation|thank[-_]?you|receipt|order[-_]?complete|paid|failure|error/i.test(path+location.search+location.hash))return;
+   const before=location.href;
+   // Never authorize a checkout from a return URL. Only navigate to the
+   // fixed cart URL for a still-signed-in member, once per return.
+   void (async()=>{
+    const current=()=>before===location.href&&valid(frame)&&frame.contentWindow===e.source;
+    const {data:{user},error}=await readAccount(client.auth,current);
+    if(!current()||error||!user?.email_confirmed_at||!user.email)return;
+    const key='mh-cart-recovery-time',now=Date.now();
+    if(now-Number(sessionStorage.getItem(key)||0)<30000)return;
+    const ready=await new Promise(resolve=>{
+     const port=e.ports[0],timer=setTimeout(()=>{port.close();resolve(false);},900);
+     port.onmessage=msg=>{clearTimeout(timer);port.close();resolve(msg.data===true);};
+     port.postMessage('check');
+    });
+    if(!ready||!current())return;
+    sessionStorage.setItem(key,String(now));
+    location.replace('/online-store/cart');
+   })().catch(()=>{});
+   return;
+  }
   if(e.origin==='https://wix.ecwid.com'&&active&&
      e.source===active.frame.contentWindow&&e.data?.type==='mh:contact-ready')notify(active,!!active.verified,active.pending);
  });
@@ -230,7 +256,7 @@ export function cartPreview(client){
   const checkout=!!checkoutFrame();
   const frame=cartFrame()||checkoutFrame();
   if(!frame||!valid(frame)){if(active)clear();return;}
-  if(active?.frame===frame&&active.src===frame.src&&active.checkout===checkout){
+  if(active?.frame===frame&&active.src===frame.src&&active.checkout===checkout&&active.paymentReturn===paymentReturn()){
    // A Wix redraw may remove a sibling without replacing the actual cart.
    // Restore that same panel, including any non-default choice.
    if(active.rendered&&!active.host.isConnected)frame.before(active.host);
@@ -239,7 +265,7 @@ export function cartPreview(client){
   clear();
   const host=document.createElement('div');
   host.id='mh-cart-preview';
-  const state=active={host,frame,checkout,src:frame.src,pending:true};
+  const state=active={host,frame,checkout,paymentReturn:paymentReturn(),src:frame.src,pending:true};
   notify(state,false,true);
   state.loading=mount(state).catch(()=>host.remove()).finally(()=>{
    state.pending=false;

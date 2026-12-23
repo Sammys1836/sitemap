@@ -27,7 +27,7 @@
   const route=/^\/online-store(?:\/|$)/i.test(path)&&(
     /^\/online-store\/(account|login|signin|sign-in|register|favorites|wishlist)(\/|$)/i.test(path)||
     /^#!?\/?~?(account|favorites|wishlist)(\/|\?|$)/i.test(location.hash)?'account':
-    /^\/online-store\/(cart|checkout)([-/]|$)/i.test(path)||/^#!?\/?~?(cart|checkout)([-/?]|$)/i.test(location.hash)?'checkout':'');
+    /^\/online-store\/!\/~\/checkoutPD\/?$/i.test(location.pathname)||/^\/online-store\/(cart|checkout)([-/]|$)/i.test(path)||/^#!?\/?~?(cart|checkout)([-/?]|$)/i.test(location.hash)?'checkout':'');
   clearTimeout(timer);
   root.removeAttribute('data-mh-start-error');
   if(!route){root.removeAttribute('data-mh-start');return;}

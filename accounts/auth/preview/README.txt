@@ -12,7 +12,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.22.3. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.22.4. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -31,7 +31,7 @@ In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a 
 Private Checkout Checks
 The Magma server checks your active login, saved address and cart when you continue. It checks again as the preview moves between checkout steps. An Ecwid login alone cannot pass the Magma check. Keep the preview in one checkout tab. Starting another checkout replaces the previous approval in the same login session. After 30 minutes, return to the cart and continue again. You can stay signed in.
 
-Shopping Cart Preview · 1.22.3
+Shopping Cart Preview · 1.22.4
 Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 
 1. Open https://www.magmahookah.com/online-store/cart with a test item. While signed out, quantity, removal, promo code and shopping controls remain available. The cart offers Sign In To Checkout and Create Account. The store’s previous contact and delivery details stay hidden.
@@ -50,7 +50,7 @@ Complete the profile after confirming your email or returning from Google. A pri
 An exact, unique match is recorded privately after checking the customer ID and email a second time. A missing customer stays pending until a later visit finds a record. A conflict requires review. Saving this match does not create an Ecwid customer, grant access to historical orders or start an Ecwid login. An existing verified link keeps working.
 
 Returning From Payment
-If checkout cannot be verified, use Back To Cart to review your items. Check My Orders before retrying an interrupted payment. Never submit payment twice.
+A blocked payment form can return a signed-in member to the cart automatically. If the return cannot be verified, use Back To Cart to review your items. Check My Orders before retrying an interrupted payment. Never submit payment twice.
 
 Launch Status · Hold
 This package is for private testing. It adds an early loading screen for the account and checkout routes. On refresh the browser can retry a missing verification receiver. It never retries an order or payment. Order history still requires a verified customer link. The separate sign-on pilot remains restricted to approved testers.

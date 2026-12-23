@@ -115,20 +115,44 @@
  </style>`+linkCSS+`<section><h2></h2><p></p>${memberLinks}
  <a class="back" target="_top" href="${cartLink}">← Back To Cart</a></section>`;
  let gateState='',unknown=true;
+ // A returned payment form may no longer have a valid one-use checkout
+ // ticket. Ask Wix to reopen the cart only after the form settles. No writes.
+ let recoveryTimer,returnRoot,paymentReturn=false,settleUntil=0;
+ const protectedView='.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation,.ec-cart__order-confirmation,.ec-cart-step--confirmation.ec-cart-step--current,[data-mh-stage="4"],.ec-cart-step--error,.ec-error,.ec-notice--error,[role="alert"]:not(:empty)';
+ function recoverPayment(root){
+  const eligible=()=>paymentReturn&&root?.isConnected&&safe()&&count(last)>0&&!pending&&(verified||unknown)&&
+   root.dataset.mhAccess==='blocked'&&root.querySelector('.ec-cart-step--payment.ec-cart-step--current')&&
+   !document.querySelector(protectedView);
+  if(!eligible()){clearTimeout(recoveryTimer);returnRoot=null;return;}
+  if(returnRoot===root)return;
+  returnRoot=root;
+  recoveryTimer=setTimeout(()=>{
+   if(!eligible()||!gate.isConnected)return;
+   const {port1,port2}=new MessageChannel();
+   const end=setTimeout(()=>port1.close(),8000);
+   port1.onmessage=()=>{
+    clearTimeout(end);
+    port1.postMessage(!!(eligible()&&gate.isConnected&&returnRoot===root));
+    port1.close();
+   };
+   parent.postMessage({type:'mh:recover-payment-cart'},'https://www.magmahookah.com',[port2]);
+  },1500);
+ }
  function guardCheckout(){
   const checkout=document.querySelector('.ec-store__checkout-page');
-  const receipt=checkout?.matches('.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page')||
+  const receipt=document.querySelector('[data-mh-stage="4"]')||checkout?.matches('.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page')||
    checkout?.querySelector('.ec-confirmation,.ec-cart__order-confirmation');
   const approved=checkout&&verified&&!pending&&checkout.dataset.mhAccess==='approved'&&
    !checkout.querySelector('.ec-cart-step--email.ec-cart-step--current');
   if(checkout)checkout.toggleAttribute('data-mh-member',!!approved);
+  recoverPayment(checkout);
   if(!checkout||approved||receipt){gate.remove();return;}
-  const state=pending?'waiting':unknown?'return':!verified?'signin':checkout.dataset.mhAccess==='checking'?'waiting':'cart';
+  const state=pending||(paymentReturn&&verified&&Date.now()<settleUntil)?'waiting':unknown?'return':!verified?'signin':checkout.dataset.mhAccess==='checking'?'waiting':'cart';
   if(state!==gateState){
    gateState=state;
    entry.querySelector('h2').textContent=state==='signin'?'Sign In To Checkout':state==='waiting'?'Checking Your Account…':state==='return'?'Return To Cart':'Review Your Cart';
    entry.querySelector('p').textContent=state==='signin'?'Use your MagmaHookah account to continue. Your items will stay in your cart.':
-    state==='return'?'We couldn’t verify this checkout. Go back to your cart to check your account and items.':
+    state==='return'?'Review your items in the cart. If you submitted payment, check your order status before trying again.':
     state==='waiting'?'Checking your cart and delivery details.':'Return to your cart to verify your saved delivery details before continuing.';
    entry.querySelector('.login').hidden=state!=='signin';
    entry.querySelector('.back').hidden=state==='waiting';
@@ -271,6 +295,8 @@
  addEventListener('message',e=>{
   if(e.source!==parent||e.origin!=='https://www.magmahookah.com'||e.data?.type!=='mh:order-contact')return;
   clearTimeout(timeout);
+  if(!paymentReturn&&e.data.paymentReturn===true)settleUntil=Date.now()+4500;
+  paymentReturn=e.data.paymentReturn===true;
   unknown=e.data.unknown===true;
   pending=e.data.pending===true;
   if(pending)timeout=setTimeout(expire,6000);

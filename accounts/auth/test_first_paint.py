@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     }
     requestAnimationFrame(sample)
   })()""")
-  for path in ['account','cart','checkout/delivery','checkout/payment']:
+  for path in ['account','cart','checkout/delivery','checkout/payment','!/~/checkoutPD']:
    page.goto(origin+path)
    for i in range(2):
     if i:page.reload()
