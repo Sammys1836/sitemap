@@ -100,9 +100,17 @@
   billingNotice.textContent='Checking billing details…';
   step.before(billingNotice);
  }
- function billingFailed(step){
+ function billingFailed(step,reason='verification'){
   if(step!==active()||!payment(step))return;
-  billingNotice.textContent='We couldn’t confirm your billing details. Return to your cart and review Ship To before continuing. ';
+  billingNotice.textContent='We couldn’t confirm your billing details. Check failed at '+reason+'. ';
+  const retry=document.createElement('button');
+  retry.type='button';retry.textContent='Retry Billing Check';
+  retry.style.cssText='margin:8px;padding:10px 14px;border-radius:9px;background:#802138;color:white;border:1px solid #ff6685;cursor:pointer';
+  retry.onclick=()=>{
+   if(step!==active()||!payment(step)||!blocked()||!retry.isConnected)return;
+   routeStep=null; auditRoute(step);
+  };
+  billingNotice.append(retry);
   const back=document.createElement('a');
   back.href='https://www.magmahookah.com/online-store/cart';
   back.target='_top';back.textContent='Back To Cart';back.style.color='#ff91ab';
@@ -119,18 +127,25 @@
  }
  let copyControl;
  function shippingControl(step){
-  const choices=[...step.querySelectorAll('a,button,[role=button],span,div')].filter(el=>
-   !el.children.length&&el.getClientRects().length&&/^use shipping address$/i.test(el.textContent.trim())&&
-   !el.closest('.ec-form__row--continue,.ec-cart__button--checkout,[data-magma-pay-theme-submit],[disabled],[aria-disabled=true],label,[role=checkbox]'));
-  if(choices.length!==1)return;
-  const control=choices[0].closest('a,button,[role=button]')||choices[0];
-  if(!step.contains(control)||control.matches('button:not([type=button])')||
-     (control.matches('a')&&!['','#'].includes(control.getAttribute('href')||'')))return;
+  const choices=new Set();
+  for(const el of step.querySelectorAll('a,button,[role=button],span,div')){
+   if(!el.getClientRects().length||!/^use shipping address$/i.test(el.textContent.trim().replace(/\s+/g,' ')))continue;
+   const control=el.closest('a,button,[role=button]')||el;
+   if(!step.contains(control)||!/^use shipping address$/i.test(control.textContent.trim().replace(/\s+/g,' '))||
+      control.closest('.ec-form__row--continue,.ec-cart__button--checkout,[data-magma-pay-theme-submit],[disabled],[aria-disabled=true],label,[role=checkbox],[hidden],[inert],[aria-hidden=true]')||
+      control.querySelector('input,button,a,select,textarea,[role=button]')||
+      control.matches('button:not([type=button])')||
+      (control.matches('a')&&!['','#'].includes(control.getAttribute('href')||''))||
+      (control===el&&el.matches('span,div')&&el.children.length&&!el.matches('[role=button]')))continue;
+   choices.add(control);
+  }
+  if(choices.size!==1)return;
+  const [control]=choices;
   return control;
  }
  function compactBilling(step){
   const text=step.innerText.replace(/\s+/g,' ').trim();
-  const summary=text.match(/\bbilling address is (?:the )?same as shipping\s+(.+?)\s+use other address\b/i);
+  const summary=text.match(/\bbilling address is (?:the )?same as shipping\s*:?\s*(.+?)\s*use (?:an? )?other address\b/i);
   return summary?.[1].toUpperCase().replace(/[\s,.-]/g,'')||'';
  }
  async function summaryMatches(text,{nonce,summaryMatch:m}){
@@ -149,45 +164,49 @@
  async function prepareBilling(step,proof,version){
   const current=()=>routeVersion===version&&step===active()&&payment(step)&&
    step.closest('[data-mh-access=approved][data-mh-member]');
-  if(!proof.billingMatch)return billingFailed(step);
-  let copied=false,stable=0;
+  if(!proof.billingMatch)return billingFailed(step,'checkout start');
+  let copied=false,stable=0,reason='form loading';
+  const readyAfter=Date.now()+600;
   const deadline=Date.now()+5300;
   while(routeVersion===version&&Date.now()<deadline){
    await delay(120);
    if(!current())continue;
    const summary=compactBilling(step);
    if(summary){
-    if(!await summaryMatches(summary,proof)){stable=0;continue;}
+    if(!await summaryMatches(summary,proof)){reason='address summary';stable=0;continue;}
     if(++stable<3)continue;
-    if(!await sameCart(proof,'mh:match-checkout')||!current())break;
+    if(!await initialMatch(proof,'mh:match-checkout',current)||!current()){reason='cart verification';break;}
     if(compactBilling(step)!==summary){stable=0;continue;}
     step.removeAttribute('data-mh-billing-check');
     billingNotice.remove();
     return;
    }
    const contact=window.__mhBillingContact(step);
-   if(!contact){stable=0;continue;}
+   if(contact){
    const input=new TextEncoder().encode(JSON.stringify([proof.nonce,...contact]));
    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',input));
    if(!current())return;
    if(hash.every((v,i)=>v===proof.billingMatch[i])){
     if(++stable<3)continue;
-    if(!await sameCart(proof,'mh:match-checkout')||!current())break;
+    if(!await initialMatch(proof,'mh:match-checkout',current)||!current()){reason='cart verification';break;}
     if(JSON.stringify(window.__mhBillingContact(step))!==JSON.stringify(contact)){stable=0;continue;}
     step.removeAttribute('data-mh-billing-check');
     billingNotice.remove();
     return;
    }
+   }
    stable=0;
+   reason=contact?'address comparison':'field recognition';
+   if(Date.now()<readyAfter)continue;
    const control=shippingControl(step);
    if(copied||!control)continue;
-   if(!await sameCart(proof,'mh:match-checkout')||!current())break;
+   if(!await initialMatch(proof,'mh:match-checkout',current)||!current()){reason='cart verification';break;}
    if(control!==shippingControl(step))continue;
    copied=true;
    copyControl=control;
    try{control.click();}finally{copyControl=null;}
   }
-  if(routeVersion===version)billingFailed(step);
+  if(routeVersion===version)billingFailed(step,reason+(copied?' after copying shipping':''));
  }
  async function authorizeRoute(root,version){
   const current=()=>root.isConnected&&version===routeVersion;

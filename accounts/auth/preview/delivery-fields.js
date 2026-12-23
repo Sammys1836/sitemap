@@ -96,7 +96,7 @@
    }
   }
   if(el.type==='tel'||el.closest('.form-control--type-phone,.ec-form__cell--phone'))hints.add('phone');
-  if(!hints.has('first')&&!hints.has('last')&&el.closest('.form-control--type-name,.ec-form__cell-name'))hints.add('name');
+  if(!hints.has('first')&&!hints.has('last')&&el.closest('.form-control--type-name,.ec-form__cell-name,.ec-form__cell--name'))hints.add('name');
   if(el.matches('[data-magma-v15-apt],[data-magma-cs14-line-two]'))hints.add('line2');
   for(const label of el.labels||[]){
    if(!label.querySelector('select'))hint(label.textContent);
@@ -152,9 +152,15 @@
  };
  window.__mhBillingContact=step=>{
   const fields=Object.create(null);
-  for(const el of step.querySelectorAll('input[type=text],input[type=tel],input:not([type])')){
-   if(!el.getClientRects().length||el.closest('.ec-payment-details,[hidden],[aria-hidden=true]')||el.disabled)continue;
-   const key=identify(el,null,true);
+  for(const el of step.querySelectorAll('input[type=text],input[type=tel],input[type=number],input:not([type])')){
+   if(!visible(el)||disabled(el)||el.closest('.ec-payment-details,[data-magma-pay-theme-submit]')||
+      /(?:^| )cc-/i.test(el.autocomplete))continue;
+   let key=identify(el,null,true);
+   if(!key){
+    const cell=el.closest('.ec-form__cell');
+    if(cell?.matches('.ec-form__cell--zip,.ec-form__cell--postal-code'))key='zip';
+    if(cell?.matches('.ec-form__cell--city'))key='city';
+   }
    if(!['name','line1','line2','phone','city','zip'].includes(key))continue;
    if(fields[key])return null;
    fields[key]=el;
