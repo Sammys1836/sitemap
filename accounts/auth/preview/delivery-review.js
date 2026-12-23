@@ -84,7 +84,7 @@
   },true);
  }
  addEventListener('popstate',cancel);
- addEventListener('pagehide',()=>{++revision;++routeVersion;routeRoot?.removeAttribute('data-mh-member');routeRoot=null;});
+ addEventListener('pagehide',()=>{++revision;++routeVersion;routeRoot?.removeAttribute('data-mh-member');routeRoot?.removeAttribute('data-mh-access');verifiedParent=false;routeRoot=null;});
  addEventListener('pageshow',()=>observe());
  // Keep the address visible while the store validates it. The native form
  // stays mounted, and any interruption restores it without replacing fields.

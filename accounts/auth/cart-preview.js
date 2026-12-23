@@ -9,7 +9,8 @@ import {valid} from './site.js';
 const account='/online-store/account?mhTab=addresses&mhFrom=cart';
 const cartFrame=()=>/^\/online-store\/cart\/?$/.test(location.pathname)
   && document.querySelector('#TPASection_mhdutxbi > iframe');
-const checkoutFrame=()=>/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pathname)
+const checkoutFrame=()=> (/^\/online-store\/checkout(?:[-/]|$)/i.test(location.pathname)||
+  (/^\/online-store\/?$/i.test(location.pathname)&&/^#!?\/?(?:~\/?)?checkout(?:[-/?]|$)/i.test(location.hash)))
   && document.querySelector('#TPASection_mhdutxbi > iframe');
 const markup=`<style>
 :host{display:block;max-width:100%;padding:12px 0;color:#faf8fb;font:500 14px/1.5 Sora,Arial,sans-serif}
@@ -48,7 +49,7 @@ export function cartPreview(client){
  let active;
  // Only state flags cross this channel. Delivery details stay on the private cart port.
  function notify(state,verified,pending=false,cart=true){
-  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,promotions:verified&&!pending&&state.promotions===true,cart:cart&&!state.checkout},'https://wix.ecwid.com');
+  state.frame.contentWindow?.postMessage({type:'mh:order-contact',verified,pending,unknown:!verified&&(!cart||!state.guest),promotions:verified&&!pending&&state.promotions===true,cart:cart&&!state.checkout},'https://wix.ecwid.com');
  }
  addEventListener('message',e=>{
   if(e.origin==='https://wix.ecwid.com'&&active&&
@@ -63,7 +64,8 @@ export function cartPreview(client){
   const {host,frame}=state;
   const current=()=>state===active&&(state.checkout?checkoutFrame():cartFrame())===frame&&valid(frame);
   const {data:{session},error:sessionError}=await client.auth.getSession();
-  if(!current()||sessionError||!session)return;
+  if(!current()||sessionError)return;
+  if(!session){state.guest=true;return;}
   const {data:{user}}=await readAccount(client.auth,current);
   if(!current()||!user?.email_confirmed_at||!user.email)return;
   if(!state.checkout)matchPreview(client,user);

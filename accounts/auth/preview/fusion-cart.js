@@ -114,7 +114,7 @@
  h2{font-size:20px}p{margin:12px 0 20px;font-size:14px;line-height:1.55}
  </style>`+linkCSS+`<section><h2></h2><p></p>${memberLinks}
  <a class="back" target="_top" href="${cartLink}">← Back To Cart</a></section>`;
- let gateState='';
+ let gateState='',unknown=true;
  function guardCheckout(){
   const checkout=document.querySelector('.ec-store__checkout-page');
   const receipt=checkout?.matches('.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page')||
@@ -123,11 +123,12 @@
    !checkout.querySelector('.ec-cart-step--email.ec-cart-step--current');
   if(checkout)checkout.toggleAttribute('data-mh-member',!!approved);
   if(!checkout||approved||receipt){gate.remove();return;}
-  const state=pending?'waiting':!verified?'signin':checkout.dataset.mhAccess==='checking'?'waiting':'cart';
+  const state=pending?'waiting':unknown?'return':!verified?'signin':checkout.dataset.mhAccess==='checking'?'waiting':'cart';
   if(state!==gateState){
    gateState=state;
-   entry.querySelector('h2').textContent=state==='signin'?'Sign In To Checkout':state==='waiting'?'Checking Your Account…':'Review Your Cart';
+   entry.querySelector('h2').textContent=state==='signin'?'Sign In To Checkout':state==='waiting'?'Checking Your Account…':state==='return'?'Return To Cart':'Review Your Cart';
    entry.querySelector('p').textContent=state==='signin'?'Use your MagmaHookah account to continue. Your items will stay in your cart.':
+    state==='return'?'We couldn’t verify this checkout. Go back to your cart to check your account and items.':
     state==='waiting'?'Checking your cart and delivery details.':'Return to your cart to verify your saved delivery details before continuing.';
    entry.querySelector('.login').hidden=state!=='signin';
    entry.querySelector('.back').hidden=state==='waiting';
@@ -265,11 +266,12 @@
  [data-mh-cart-recovery]{padding:16px;background:#20171c;border:1px solid #46323b;border-radius:14px;color:#faf8fa;font:500 14px/1.5 Sora,Arial,sans-serif}
  [data-mh-cart-recovery] a{display:inline-flex;align-items:center;min-height:44px;color:#ff8ba7}`;
  let timeout;
- function expire(){pending=false;verified=false;updateContact();}
+ function expire(){unknown=true;pending=false;verified=false;updateContact();}
  timeout=setTimeout(expire,6000);
  addEventListener('message',e=>{
   if(e.source!==parent||e.origin!=='https://www.magmahookah.com'||e.data?.type!=='mh:order-contact')return;
   clearTimeout(timeout);
+  unknown=e.data.unknown===true;
   pending=e.data.pending===true;
   if(pending)timeout=setTimeout(expire,6000);
   cartRoute=e.data.cart===true;
@@ -279,7 +281,19 @@
   if(!verified||pending){busy=false;feedback='';}
   updateContact();recoverCart();
  });
- parent.postMessage({type:'mh:contact-ready'},'https://www.magmahookah.com');
+ function requestContact(){parent.postMessage({type:'mh:contact-ready'},'https://www.magmahookah.com');}
+ addEventListener('pagehide',()=>{
+  clearTimeout(timeout);
+  verified=false;pending=true;unknown=true;promotions=false;
+  guardCheckout();
+ });
+ addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  clearTimeout(timeout);
+  timeout=setTimeout(expire,6000);
+  requestContact();
+ });
+ requestContact();
  function report(message,waiting=false){
   busy=waiting;feedback=message;
   if(!waiting)confirmedStep=null;
