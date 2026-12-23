@@ -61,12 +61,30 @@ export function storeLogin(env:Env,http=fetch){
    };
    if(!await active())return reply('denied',403);
    // Server-only permit pins both identity and email. Absent configuration is inert.
-   const pilot=JSON.parse(env('ECWID_PILOT')||'{}');
-   if(!['link','verified-sso','new'].includes(pilot.mode)||pilot.uid!==uid||normalize(pilot.email)!==email)return reply('native');
-   const token=env('ECWID_READ_TOKEN')?.trim();
-   if(!token)return reply('unavailable',503);
+   let pilot=JSON.parse(env('ECWID_PILOT')||'{}');
    const admin:Record<string,string>={apikey:key(env,'SECRET')};
    if(!admin.apikey.startsWith('sb_secret_'))admin.authorization='Bearer '+admin.apikey;
+   // Auth verified this bearer above. The server pins each newly verified
+   // test registration to its user ID. Never grant a legacy link this way.
+   async function permitted(){
+    const segment=authorization.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    let claims;
+    try{claims=JSON.parse(atob(segment.padEnd(Math.ceil(segment.length/4)*4,'=')));}catch{return false;}
+    if(claims?.sub!==uid||claims.role!=='authenticated'||!claims.session_id||
+      normalize(claims.email)!==email||!Number.isFinite(claims.exp)||claims.exp*1000<=Date.now())return false;
+    const r=await http(base+'/rest/v1/rpc/preview_signup_pilot',{method:'POST',signal,redirect:'error',
+     headers:{...admin,'Content-Type':'application/json'},
+     body:JSON.stringify({p_member:uid,p_email:email,p_session:claims.session_id})});
+    return r.ok&&await r.json()===true;
+   }
+   const temporary=pilot.uid!==uid||normalize(pilot.email)!==email;
+   if(temporary){
+    if(!await permitted())return reply('native');
+    pilot={uid,email,mode:'new'};
+   }
+   if(!['link','verified-sso','new'].includes(pilot.mode))return reply('native');
+   const token=env('ECWID_READ_TOKEN')?.trim();
+   if(!token)return reply('unavailable',503);
    const table=base+'/rest/v1/ecwid_links';
    const rows=await get(table+'?select=user_id,customer_id,linked_email,verified_at&user_id=eq.'+uid+'&limit=2',admin);
    if(!Array.isArray(rows)||rows.length>1)return reply('review');
@@ -93,6 +111,7 @@ export function storeLogin(env:Env,http=fetch){
    if(!secret)return reply('unavailable',503);
    const fresh=await get(base+'/auth/v1/user',userHeaders);
    if(fresh?.id!==uid||normalize(fresh.email)!==email||!fresh.email_confirmed_at||!await active())return reply('denied',403);
+   if(temporary&&!await permitted())return reply('denied',403);
    return reply('ready',200,{payload:await sign(uid,email,secret),customerId:found?.id??null});
   }catch{return reply('unavailable',503);}
  };

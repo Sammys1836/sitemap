@@ -8,13 +8,14 @@ const user={id:uid,email,email_confirmed_at:'2024-01-01',user_metadata:{customer
 const found={id:42,email}
 const linked={user_id:uid,customer_id:42,linked_email:email,verified_at:'2024-01-01'}
 async function run(o={}){
- let writes=[],lookups=0,profiles=0,users=0
+ let permits=0,writes=[],lookups=0,profiles=0,users=0
  const env={ECWID_CLIENT_SECRET:'test-secret',ECWID_READ_TOKEN:'test-token',SUPABASE_ANON_KEY:'test-key',
  SUPABASE_SERVICE_ROLE_KEY:'admin',ECWID_PILOT:JSON.stringify(o.pilot??pilot),...o.env}
  const http=async(url,opt)=>{
   assert.equal(opt.redirect,'error')
   if(url.endsWith('/auth/v1/user'))return Response.json(++users===2&&o.changed?{}:o.user??user)
   if(url.includes('/profiles?'))return Response.json(++profiles===2&&o.expired?[]:[{id:uid}])
+  if(url.endsWith('/rpc/preview_signup_pilot')){assert.equal(opt.headers.apikey,'admin');return Response.json(o.allowed?.[permits++]??false)}
   if(url.includes('/ecwid_links')){
    if(opt.headers.apikey!=='admin')throw Error()
    if(opt.method==='POST'){writes.push(JSON.parse(opt.body));return new Response(null,{status:o.conflict?409:201})}
@@ -25,7 +26,7 @@ async function run(o={}){
   if(q.get('email')!==email||q.get('useExactEmailMatch')!=='true')throw Error()
   lookups++;return Response.json({items:o.items??[],total:o.items?.length??0})
  }
- const req=new Request('https://example.test',{method:'POST',headers:{origin:o.origin??'https://www.magmahookah.com',authorization:'Bearer x.y.z'},body:o.body??'{}'})
+ const req=new Request('https://example.test',{method:'POST',headers:{origin:o.origin??'https://www.magmahookah.com',authorization:o.authorization??'Bearer x.y.z'},body:o.body??'{}'})
  const r=await storeLogin(k=>env[k],http)(req),data=await r.json()
  assert.match(r.headers.get('cache-control'),/no-store/)
  assert.doesNotMatch(JSON.stringify(data),/test-secret|test-token|admin/)
@@ -59,4 +60,17 @@ test('only a separately approved pair can be inserted, no overwrite',async()=>{
 })
 test('changed sessions or missing keys do not sign',async()=>{
  for(const o of [{expired:true},{changed:true},{env:{ECWID_CLIENT_SECRET:''}},{env:{ECWID_READ_TOKEN:''}}])assert.ok(['denied','unavailable'].includes((await run(o)).status))
+})
+test('temporary pilots must be approved twice and can only start with no matching customer',async()=>{
+ const claims={sub:uid,email,role:'authenticated',session_id:uid,exp:Date.now()/1000+60}
+ const o={pilot:{},authorization:'Bearer x.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.z'}
+ assert.equal((await run(o)).status,'native')
+ assert.equal((await run({...o,allowed:[true,false]})).status,'denied')
+ const ok={...o,allowed:[true,true]}
+ const r=await run(ok)
+ assert.equal(r.status,'ready');assert.equal(r.customerId,null);assert.deepEqual(r.writes,[])
+ for(const extra of [{items:[found]},{items:[found,found]},{rows:[linked]}]){
+  const refused=await run({...ok,...extra})
+  assert.equal(refused.status,'review');assert.deepEqual(refused.writes,[])
+ }
 })
