@@ -27,3 +27,13 @@ Before any rollout, obtain confirmation of a supported, server-enforced pre-orde
 Run `python test_checkout_staging.py` to generate the SQL test. Execute the output as one transaction on a staging database with the Supabase Auth helpers. It creates isolated fictional fixtures, checks permission boundaries, revoked sessions, stale addresses, changed carts and one-time consumption, and rolls back. The test does not insert into Auth or read customer rows.
 
 Build with `sh build-preview.sh`. Run `python test_signup_case.py`, `python test_loyalty.py`, `python test_direct_delivery.py`, `python test_preview.py`, `python test_return_cart.py`, `python test_fusion_cart.py`, `python test_checkout_responsive.py` and `npm test`. Browser tests use synthetic accounts and simulated storefront and RPC responses. They do not verify provider-side order rejection.
+
+## Private Test Store And Payment Checks
+
+Apply checkout-monitor.sql then checkout-binding.sql after checkout-staging.sql in the private database only. Neither script registers an app or adds a public endpoint. The test store must differ from production. The live store ID is explicitly rejected.
+
+After a trusted adapter verifies the current Ecwid SSO subject and store customer independently, bind_subject checks the active Magma session and profile. A conflicting ID requires review. start_attempt consumes one valid cart ticket for that customer and returns a correlation ID. Use the final positive amount in cents from the trusted order calculation. Zero totals and offline payments require a separate policy.
+
+Ingest authenticated provider events only, with stable event IDs and one reference per charge or order. Verify each store, payment and delivery source independently. Treat conflicting replays as incidents. Delivery evidence must identify the matching paid order. Reconcile against independent settlement and store exports to catch dropped events. Review with SELECT * FROM checkout_staging.alerts. The view has no schedule or delivery channel. An empty view without connected feeds is not evidence of healthy payments.
+
+Release remains blocked pending development store provisioning, trusted SSO and enforcement on all entry points, event adapters, alert delivery and a real Wix integration outside the Chrome extension. Confirm success, cancellation, decline and retry, customer and staff receipt, account history, age gate and a physical phone. Do not enable live test writes. Keep the existing storefront as the rollback target.

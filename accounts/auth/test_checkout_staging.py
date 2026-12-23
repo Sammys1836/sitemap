@@ -5,7 +5,7 @@ real auth rows or credentials involved. Requires the project's auth helpers.
 from pathlib import Path
 import re
 here=Path(__file__).parent
-policy=(here/'checkout-staging.sql').read_text()
+policy=(here/'checkout-staging.sql').read_text()+'\n'+(here/'checkout-monitor.sql').read_text()+'\n'+(here/'checkout-binding.sql').read_text()
 helper=(here/'schema.sql').read_text().split('create function account_private.verified_uid()',1)[1].split('create table public.profiles',1)[0]
 helper='create function account_private.verified_uid()'+helper
 for old,new in [('auth.users','fixture.users'),('auth.sessions','fixture.sessions'),
@@ -125,6 +125,41 @@ begin
    or preview_test.consume_test_authorization(1,'custom-app-1-1',gen_random_uuid(),t,c,r)
    or preview_test.consume_test_authorization(1,'custom-app-1-1',u,t,r,r)
     then raise exception 'wrong app, native login, wrong shopper or cart';end if;
+  if preview_test.bind_subject(1,'custom-app-1-1',u,s,42,'wrong@example.invalid')
+   or preview_test.bind_subject(1,'custom-app-1-1',u,gen_random_uuid(),42,'member@example.invalid')
+   or preview_test.bind_subject(126092259,'custom-app-126092259-4',u,s,42,'member@example.invalid')
+   then raise exception 'invalid binding';end if;
+  if not preview_test.bind_subject(1,'custom-app-1-1',u,s,42,'member@example.invalid')
+   or not preview_test.bind_subject(1,'custom-app-1-1',u,s,42,'MEMBER@example.invalid')
+   or preview_test.bind_subject(1,'custom-app-1-1',u,s,43,'member@example.invalid')
+   then raise exception 'binding retry or reassignment';end if;
+  if preview_test.start_attempt(1,'custom-app-1-1',u,43,t,c,r,1999,'USD') is not null
+    or preview_test.start_attempt(1,'custom-app-1-1',null,42,t,c,r,1999,'USD') is not null
+    then raise exception 'wrong customer';end if;
+  next_t:=preview_test.start_attempt(1,'custom-app-1-1',u,42,t,c,r,1999,'USD');
+  if next_t is null or preview_test.start_attempt(1,'custom-app-1-1',u,42,t,c,r,1999,'USD') is not null
+    then raise exception 'duplicate handoff';end if;
+  update preview_test.attempts set started=now()-interval '1 hour';
+  if not exists(select from preview_test.alerts where issue='stalled') then raise exception 'stall';end if;
+  insert into preview_test.events values ('gateway','1',next_t,'tx','decline',null,null,now());
+  if exists(select from preview_test.alerts) then raise exception 'declined';end if;
+  delete from preview_test.events;
+  insert into preview_test.events values ('gateway','2',next_t,'tx','capture',1999,'USD',now()-interval '6 minutes');
+  insert into preview_test.events select * from preview_test.events on conflict do nothing;
+  if (select count(*) from preview_test.events)<>1 or not exists(select from preview_test.alerts where issue='missing_paid_order')
+     then raise exception 'lost order';end if;
+  insert into preview_test.events values ('store','3',next_t,'o','paid',1999,'USD',now());
+  if not exists(select from preview_test.alerts where issue='missing_notification') then raise exception 'receipt';end if;
+  insert into preview_test.events values ('delivery','4',next_t,'o','receipt',null,null,now()),
+    ('delivery','5',next_t,'o','staff',null,null,now());
+  if exists(select from preview_test.alerts) then raise exception 'healthy';end if;
+  insert into preview_test.events values ('gateway','6',next_t,'tx2','capture',2000,'USD',now()),
+   ('store','7',next_t,'o2','order',1999,'USD',now()),
+   ('gateway','8',gen_random_uuid(),'tx','capture',1999,'USD',now());
+  if (select count(distinct issue) from preview_test.alerts where issue in
+    ('unknown_attempt','reused_reference','duplicate_order','duplicate_capture','amount_mismatch'))<>5
+    then raise exception 'duplicate or orphan';end if;
+  t:=fixture.preview_checkout_start(a,1,c,r);
   if preview_test.consume_test_authorization(1,'custom-app-1-1',u,t,c,r) is not true
     then raise exception 'test handoff';end if;
   if preview_test.consume_test_authorization(1,'custom-app-1-1',u,t,c,r) or fixture.preview_checkout_check(t,c,r)
