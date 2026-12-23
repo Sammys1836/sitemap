@@ -55,10 +55,21 @@ def exercise(browser, width):
     form.locator("button[data-act=addresses]").click()
     t.action(p, "edit", 1)
     expect(unit).to_be_hidden()
-    t.fill(p, label="Office", phone="2125550134")
+    before=len(writes())
+    t.fill(p, label="Office", phone="954555014")
+    t.submit(p,"address")
+    expect(form.locator("[role=alert]")).to_contain_text("You entered 9 digits")
+    assert len(writes())==before
+    t.fill(p,phone="1954555014")
+    t.submit(p,"address")
+    expect(form.locator("[role=alert]")).to_contain_text("country code 1 does not count")
+    assert len(writes())==before
+    t.fill(p,phone="(954) 555-0141")
+    expect(form.locator("[role=alert]")).to_be_empty()
+    expect(form.locator("[name=label]")).to_have_value("Office")
     expect(unit).to_be_hidden()
     save()
-    assert work["label"] == "Office" and work["phone"] == "2125550134"
+    assert work["label"] == "Office" and work["phone"] == "(954) 555-0141"
     assert work["no_unit_confirmed_at"] == stamp and work["address_revision"] == 0
 
     # Reset for every geographic field, even when the editor is reopened.

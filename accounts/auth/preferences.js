@@ -1,7 +1,30 @@
 export function incompletePhone(country,phone){
  if(!['US','CA'].includes(country?.trim().toUpperCase()))return false;
  const value=phone?.trim()||'';
- return !/^\+?[\d ().-]+$/.test(value)||!(value.startsWith('+')?/^1\d{10}$/:/^1?\d{10}$/).test(value.replace(/\D/g,''));
+ return !/^\+?[\d ().-]+$/.test(value)||!(value.startsWith('+')?/^1[2-9]\d{9}$/:/^1?[2-9]\d{9}$/).test(value.replace(/\D/g,''));
+}
+export function checkPhone(form){
+ const {phone,country}=form.elements;
+ const alert=form.querySelector('[role=alert]');
+ const value=phone.value.trim();
+ const digits=value.replace(/\D/g,'');
+ // A profile has no country selector. Accept explicit international numbers.
+ const international=!country&&value.startsWith('+')&&!digits.startsWith('1');
+ const invalid=international?!(/^\+[\d ().-]+$/.test(value)&&/^[2-9]\d{6,14}$/.test(digits)):
+  incompletePhone(country?.value??'US',value);
+ if(!invalid){
+  if(alert.dataset.phoneError===alert.textContent)alert.textContent='';
+  delete alert.dataset.phoneError;
+  phone.removeAttribute('aria-invalid');
+  return true;
+ }
+ const count=digits.length-(digits.startsWith('1')?1:0);
+ const detail=count>=0&&count<10?' You entered '+count+(count===1?' digit.':' digits.'):
+  ' Use only the area code and number, with an optional +1.';
+ alert.dataset.phoneError=alert.textContent=international?'Enter the complete international number with its country code.':
+  'Enter a 10-digit phone number, including the area code.'+(digits.startsWith('1')?' The country code 1 does not count.':'')+detail;
+ phone.setAttribute('aria-invalid','true');
+ return false;
 }
 export const star='<span class="req" aria-hidden="true"> *</span>';
 export const hasUnitConfirmation=a=>!!a&&!a.line2?.trim()&&typeof a.no_unit_confirmed_at==='string'&&Number.isFinite(Date.parse(a.no_unit_confirmed_at));
@@ -52,6 +75,7 @@ export function bindForms(scope){
   const el=e.target;if(!el.form||e.isComposing)return;
   el.setCustomValidity('');
   tidy(el,e.type==='change',e.inputType==='insertText'&&e.data?.length===1);
+  if(['address','profile'].includes(el.form.dataset.key)&&['phone','country'].includes(el.name)&&el.form.querySelector('[data-phone-error]'))checkPhone(el.form);
   if(locationFields.includes(el.name))sync(el.form,true);
  }
  scope.addEventListener('input',changed);

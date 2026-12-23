@@ -33,6 +33,11 @@ def run(b,width,google,failure=''):
   t.submit(p,'finish')
  expect(p.locator('form[data-key=profile]')).to_be_visible()
  t.fill(p,username='tester',first_name='test',last_name='shopper',display_name='test',phone='2125550100')
+ t.fill(p,phone='1954555014')
+ t.submit(p,'profile')
+ expect(p.get_by_text('Enter a 10-digit phone number',exact=False)).to_be_visible()
+ t.fill(p,phone='+1 (212) 555-0100')
+ expect(p.locator('form[data-key=profile] [role=alert]')).to_be_empty()
  assert not m.calls('/functions/v1/preview-link')
  with p.expect_response('**/functions/v1/preview-link') as result:
   t.submit(p,'profile')
