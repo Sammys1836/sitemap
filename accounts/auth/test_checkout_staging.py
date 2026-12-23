@@ -133,29 +133,37 @@ begin
    or not preview_test.bind_subject(1,'custom-app-1-1',u,s,42,'MEMBER@example.invalid')
    or preview_test.bind_subject(1,'custom-app-1-1',u,s,43,'member@example.invalid')
    then raise exception 'binding retry or reassignment';end if;
-  if preview_test.start_attempt(1,'custom-app-1-1',u,43,t,c,r,1999,'USD') is not null
-    or preview_test.start_attempt(1,'custom-app-1-1',null,42,t,c,r,1999,'USD') is not null
+  if preview_test.start_attempt(1,'custom-app-1-1',u,43,t,c,r,100,'USD') is not null
+    or preview_test.start_attempt(1,'custom-app-1-1',null,42,t,c,r,100,'USD') is not null
     then raise exception 'wrong customer';end if;
-  next_t:=preview_test.start_attempt(1,'custom-app-1-1',u,42,t,c,r,1999,'USD');
-  if next_t is null or preview_test.start_attempt(1,'custom-app-1-1',u,42,t,c,r,1999,'USD') is not null
+  next_t:=preview_test.start_attempt(1,'custom-app-1-1',u,42,t,c,r,100,'USD');
+  if next_t is null or preview_test.start_attempt(1,'custom-app-1-1',u,42,t,c,r,100,'USD') is not null
     then raise exception 'duplicate handoff';end if;
+  if not exists(select from preview_test.attempts where id=next_t and cents=100 and currency='USD') then raise exception 'Expected exactly one dollar';end if;
   update preview_test.attempts set started=now()-interval '1 hour';
   if not exists(select from preview_test.alerts where issue='stalled') then raise exception 'stall';end if;
   insert into preview_test.events values ('gateway','1',next_t,'tx','decline',null,null,now());
   if exists(select from preview_test.alerts) then raise exception 'declined';end if;
+  update preview_test.events set kind='cancel';
+  if exists(select from preview_test.alerts) then raise exception 'cancelled';end if;
+  insert into preview_test.events values ('gateway','late',next_t,'after_stop','capture',100,'USD',now());
+  if not exists(select from preview_test.alerts where issue='capture_after_stop') then raise exception 'late capture';end if;
   delete from preview_test.events;
-  insert into preview_test.events values ('gateway','2',next_t,'tx','capture',1999,'USD',now()-interval '6 minutes');
+  insert into preview_test.events values ('store','early',next_t,'o','paid',100,'USD',now());
+  if not exists(select from preview_test.alerts where issue='missing_capture') then raise exception 'missing capture';end if;
+  delete from preview_test.events;
+  insert into preview_test.events values ('gateway','2',next_t,'tx','capture',100,'USD',now()-interval '6 minutes');
   insert into preview_test.events select * from preview_test.events on conflict do nothing;
   if (select count(*) from preview_test.events)<>1 or not exists(select from preview_test.alerts where issue='missing_paid_order')
      then raise exception 'lost order';end if;
-  insert into preview_test.events values ('store','3',next_t,'o','paid',1999,'USD',now());
+  insert into preview_test.events values ('store','3',next_t,'o','paid',100,'USD',now());
   if not exists(select from preview_test.alerts where issue='missing_notification') then raise exception 'receipt';end if;
   insert into preview_test.events values ('delivery','4',next_t,'o','receipt',null,null,now()),
     ('delivery','5',next_t,'o','staff',null,null,now());
   if exists(select from preview_test.alerts) then raise exception 'healthy';end if;
-  insert into preview_test.events values ('gateway','6',next_t,'tx2','capture',2000,'USD',now()),
-   ('store','7',next_t,'o2','order',1999,'USD',now()),
-   ('gateway','8',gen_random_uuid(),'tx','capture',1999,'USD',now());
+  insert into preview_test.events values ('gateway','6',next_t,'tx2','capture',101,'USD',now()),
+   ('store','7',next_t,'o2','order',100,'USD',now()),
+   ('gateway','8',gen_random_uuid(),'tx','capture',100,'USD',now());
   if (select count(distinct issue) from preview_test.alerts where issue in
     ('unknown_attempt','reused_reference','duplicate_order','duplicate_capture','amount_mismatch'))<>5
     then raise exception 'duplicate or orphan';end if;
