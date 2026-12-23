@@ -66,9 +66,17 @@ chrome.tabs.onRemoved?.addListener(tab=>{reviews.delete(tab);void forgetCheckout
 // Only the top-level Magma content script can make the authenticated RPC.
 async function recheck(tab,{ticket,cart,receipt}){
  if(!ticket)return false;
- try{
-  return await chrome.tabs.sendMessage(tab,{kind:'mh-checkout-validate',access:{ticket,cart,receipt}},{frameId:0})===true;
- }catch{return false;}
+ // On refresh the child frame can start before Wix's top-level receiver.
+ // Only retry a missing receiver. Never retry a denial or a checkout write.
+ for(const delay of [0,120,240,480,800,1200]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+  try{
+   return await chrome.tabs.sendMessage(tab,{kind:'mh-checkout-validate',access:{ticket,cart,receipt}},{frameId:0})===true;
+  }catch(error){
+   if(!/receiving end does not exist/i.test(error?.message||''))return false;
+  }
+ }
+ return false;
 }
 async function member(){
  await ready;

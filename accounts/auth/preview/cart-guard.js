@@ -7,6 +7,8 @@
  const css=document.createElement('style');
  css.textContent=`
  @layer mhCartPending {
+ html:not(:has(#mh-fusion-stages)) :is(.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation){visibility:hidden!important}
+ .ec-store__cart-page:not(.ec-store__checkout-page):not(:has([data-mh-review])) :is(.ec-cart__body,.ec-cart__sidebar,.ec-cart__summary,.ec-cart__products,.ec-cart-step--email){visibility:hidden!important}
  .ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage,
  [data-magma-account62],[data-magma-account62-panel],.ec-store :is(.ec-sign-in,.ec-login,.ec-account__sign-in,.ec-account__login,.ec-cart__sign-in,.ec-cart__login,.ec-cart__sign-in-link,.ec-footer__cell--signin),
  .ec-store__cart-page:not([data-mh-signed-in]) :is(.ec-cart__email,[data-mh-box="contact"],.ec-cart__agreement,.ec-cart__custom-fields),
@@ -78,7 +80,17 @@
   stop(e);
   if(tab!=='auth'&&e.isTrusted)parent.postMessage({type:'mh:account-route',tab},'https://www.magmahookah.com');
  },true);
- const mount=()=>document.documentElement.append(css);
+ // Signal the host only when both the early privacy rules and the full
+ // checkout skin have been installed. A reload starts with a fresh document.
+ const ready=()=>{
+  if(!css.isConnected||!document.getElementById('mh-fusion-stages'))return;
+  parent.postMessage({type:'mh:theme-mounted'},'https://www.magmahookah.com');
+  wait.disconnect();
+ };
+ const wait=new MutationObserver(ready);
+ wait.observe(document,{childList:true,subtree:true});
+ addEventListener('pageshow',ready);
+ const mount=()=>{document.documentElement.append(css);ready();};
  if(document.documentElement)mount();
  else{
   const obs=new MutationObserver(()=>{if(document.documentElement){obs.disconnect();mount();}});

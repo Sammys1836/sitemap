@@ -12,7 +12,7 @@ For first installation
 1. Disable older preview extensions. Unzip the package. Open chrome://extensions in Chrome on your Mac.
 2. Turn on Developer mode. Choose Load unpacked and select the folder containing manifest.json.
 3. Open https://www.magmahookah.com/online-store/account directly in a fresh tab.
-4. Look for Private Preview · 1.21.0. Click Continue with Google. Choose your test account.
+4. Look for Private Preview · 1.21.1. Click Continue with Google. Choose your test account.
 5. After Google returns, look for Step 1 · Account Details or My Account.
 6. Sign out after testing. Remove MagmaHookah Account Preview from chrome://extensions and restore the previous Developer mode setting.
 
@@ -31,7 +31,7 @@ In desktop Chrome, open Developer Tools and toggle the device toolbar. Select a 
 Private Checkout Checks
 The Magma server checks your active login, saved address and cart when you continue. It checks again as the preview moves between checkout steps. An Ecwid login alone cannot pass the Magma check. Keep the preview in one checkout tab. Starting another checkout replaces the previous approval in the same login session. After 30 minutes, return to the cart and continue again. You can stay signed in.
 
-Shopping Cart Preview · 1.21.0
+Shopping Cart Preview · 1.21.1
 Replace all files in the same unpacked folder. Reload the extension and refresh open store tabs. Use a dedicated test profile. Cart and address changes can affect your real cart.
 
 1. Open https://www.magmahookah.com/online-store/cart with a test item. While signed out, quantity, removal, promo code and shopping controls remain available. The cart offers Sign In To Checkout and Create Account. The store’s previous contact and delivery details stay hidden.
@@ -43,3 +43,12 @@ Replace all files in the same unpacked folder. Reload the extension and refresh 
 7. Sign out. Confirm that no saved contact or delivery details show on the cart or active checkout. An open checkout in another tab should require sign-in again.
 
 This preview changes the experience only in the Chrome profile running it. Ecwid continues to process the order and may retain information in its own cart. This extension does not change production store access rules. Before launch, enforce membership on the store side and validate the payment handoff with an approved test order.
+
+Launch Status · Hold
+This package is for private testing. It adds an early loading screen for the account and checkout routes. On refresh the browser can retry a missing verification receiver. It never retries an order or payment. Order history still requires a verified customer link. The current pilot does not link all new accounts.
+
+Before Launch
+• Test two brand-new customers, one by email and one by Google, on desktop and an actual phone. Include verification, saved address with a unit, confirmed no unit, switching accounts, refresh and return from payment.
+• Check membership enforcement on direct store links and accelerated checkout routes without the extension. Confirm no guest checkout or separate store login.
+• Use an approved payment test environment. Verify exactly one order per successful payment, the amount and items, a matching customer, receipt, staff notification and My Orders. Check declined, cancelled, timed-out and interrupted payments, duplicate clicks and delayed callbacks. Do not resubmit a payment while its outcome is unknown.
+• Reconcile payment and order records independently of the customer's browser. Alert staff for captured payments with no matching order, duplicates, amount mismatches, missing confirmations and stalled checkout traffic. Test the alert destination with a simulated failure before enabling real sales.

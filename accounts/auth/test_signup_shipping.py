@@ -1,0 +1,81 @@
+"""Carry the same offline signup session and saved record to the shipping step.
+No network, customer, order or payment API is connected.
+"""
+import os,json
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+import test_client as t
+from test_return_cart import Store,SIGNUP,CART
+
+fixtures={}
+exec(Path('test_direct_delivery.py').read_text().split('with sync_playwright()')[0],fixtures)
+t.BUNDLE=fixtures['js']('preview')
+def run(b,width,google):
+ m=Store(b,width,google=True)
+ m.profile=None
+ m.addresses=[]
+ p=m.page
+ p.set_default_timeout(7000)
+ p.add_init_script(path='preview/first-paint.js')
+ p.add_init_script(path='preview/cart-guard.js')
+ expect(p.locator('form[data-key=login]')).to_be_visible()
+ p.goto(SIGNUP)
+ if google:
+  t.action(p,'google')
+  expect(p.locator('p')).to_contain_text('Mock provider')
+  p.goto(t.ACCOUNT+'?code=local-google')
+ else:
+  t.fill(p,username='tester',email=t.EMAIL,next=t.PASSWORD,repeat=t.PASSWORD)
+  t.submit(p,'register')
+  t.action(p,'finish')
+  t.fill(p,email=t.EMAIL,password=t.PASSWORD)
+  t.submit(p,'finish')
+ expect(p.locator('form[data-key=profile]')).to_be_visible()
+ t.fill(p,username='tester',first_name='test',last_name='shopper',display_name='test',phone='2125550100')
+ t.submit(p,'profile')
+ expect(p.locator('form[data-key=address]')).to_be_visible()
+ session=p.evaluate("storage['mh-preview-v1']")
+ assert json.loads(session)['user']['id']==t.UID
+ m.reset_checkout(auth=json.loads(session))
+ t.fill(p,line1='1 first st',city='new york',state='ny',zip='10001')
+ if google:t.fill(p,line2='3201')
+ else:p.locator('[data-unit]').check()
+ frame=fixtures['frameurl'].replace('DEVICE','mobile' if width<760 else 'desktop')
+ p.route(CART,lambda r:r.fulfill(content_type='text/html',body=fixtures['wrapper'].replace('FRAME',frame)))
+ p.route(frame,lambda r:r.fulfill(content_type='text/html',body=fixtures['cart']))
+ t.submit(p,'address')
+ expect(p).to_have_url(CART)
+ assert m.profile['first_name']=='Test' and m.addresses[0]['recipient']=='Test Shopper'
+ # Reuse the browser fixture session, including after refreshing the cart.
+ for i in range(2):
+  if i:p.reload()
+  p.wait_for_load_state()
+  p.add_script_tag(content=fixtures['bridge'].replace('SESSION',json.dumps(session)))
+  p.add_script_tag(content=t.BUNDLE)
+  cf=p.frames[1]
+  cf.add_script_tag(content=fixtures['setup'])
+  for source in ['delivery-fields','delivery-review','checkout-intent','checkout-frame','fusion-cart','fusion-checkout']:
+   cf.add_script_tag(content=fixtures['js'](source))
+  expect(p.locator('iframe')).to_be_visible()
+  expect(p.locator('#mh-cart-preview .address')).to_contain_text('Test Shopper')
+  expect(cf.locator('.go')).to_be_enabled()
+  expect(cf.locator('#ec-cart-email-input')).to_be_hidden()
+  expect(cf.locator('#promo')).to_be_hidden()
+  expect(cf.locator('.signin')).to_be_hidden()
+ cf.locator('.go').click()
+ cf.wait_for_function("out.includes('shipping')")
+ assert cf.evaluate('out')==['email','address','delivery']+([] if google else ['confirmed'])+['shipping']
+ expect(cf.locator("input[name=method]")).to_be_visible()
+ assert m.ticket and m.checks>=3
+ expect(cf.locator('input[name=method]')).not_to_be_checked()
+ expect(cf.locator('.ec-cart-step__change button')).to_have_text('Edit')
+ cf.locator('input[name=method]').check()
+ cf.locator('.ec-cart-step--delivery button').click()
+ assert cf.evaluate("out.filter(x=>x==='payment').length")==1
+ m.close()
+ print('PASS simulated registration, address, cart reload, shipping, payment handoff',width,'Google' if google else 'email')
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND'])
+ for width in (390,1280):
+  for provider in (False,True):run(b,width,provider)
+ b.close()
