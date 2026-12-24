@@ -10423,15 +10423,15 @@ style.textContent+=`
 // MAGMA rewards pilot start
 ;(()=>{
  if(parent!==top||window===top||location.origin!=='https://wix.ecwid.com'||new URL(location.href).searchParams.get('compId')!=='TPASection_mhdutxbi')return;
- const origin='https://www.magmahookah.com',eligible=id=>Number.isSafeInteger(id)&&id>0;
+ const origin='https://www.magmahookah.com',eligible=new Set([801297616,801292662,799800869,802843758,802846251,802846252,799800613,802815274,802825251,802813029,802815276,802813015,802813016,802812513]);
  const keyName=Symbol.for('mh.rewards.pilot.store.v1');
  if(window[keyName]||Date.now()>=Date.parse('2027-01-07T13:31:15Z'))return;
  window[keyName]=true;
  function ready(){parent.postMessage({type:'mh:rewards-ready'},origin)}
- start();
+ let active=false;
  addEventListener('message',event=>{
   if(event.source!==parent||event.origin!==origin||event.data?.type!=='mh:pilot-enable')return;
-
+  if(!active){active=true;start()}
   ready()
  });
  parent.postMessage({type:'mh:pilot-frame'},origin);
@@ -10467,18 +10467,18 @@ style.textContent+=`
  }
  function annotate(items=[],total=0,net=0,valid=false){
   const keep=new Set();
-  {
+  if(state){
    for(const panel of document.querySelectorAll('.ec-store__product-page .product-details__sidebar')){
-    // Price is available even on pages without an Ecwid product ID class.
-    if(!seen(panel))continue;
+    const id=Number(panel.closest('.ec-store__product-page').className.match(/ec-store__product-page--(\d+)/)?.[1]);
+    if(!eligible.has(id)||!seen(panel))continue;
     const price=panel.querySelector('.details-product-price__value,.product-details__product-price [itemprop=price],.product-details__product-price .ec-price-item');
     if(!price)continue;
     const amount=Number((price.innerText||price.getAttribute('content')||'').replace(/,/g,'').match(/\d+(?:\.\d{1,2})?/)?.[0]);
     const input=panel.querySelector('.details-product-purchase__qty input:not([type=hidden]),.details-product-purchase__quantity input:not([type=hidden]),.qty-picker input,.details-product-purchase__qty select,.details-product-purchase__quantity select,.qty-picker select,input[type=number][aria-label*=quantity i]');
     const qty=input?parseInt(input.value,10):1;
-    if(Number.isFinite(amount)&&qty>0)mark(price.closest('.product-details__product-price-row,.product-details__product-price')||price,'product',(state?'Earn ':'Rewards preview · ')+fmt(Math.floor(Math.round(amount*100)*qty/100))+(qty>1?' for '+qty+' items':'')+(state?' · Test only':''),keep)
+    if(Number.isFinite(amount)&&qty>0)mark(price.closest('.product-details__product-price-row,.product-details__product-price')||price,'product','Earn '+fmt(Math.floor(Math.round(amount*100)*qty/100))+(qty>1?' for '+qty+' items':'')+' · Test only',keep)
    }
-   if(state&&items.length&&valid&&total>0){
+   if(items.length&&valid&&total>0){
     const shares=split(items,total,net),groups=new Map();
     for(const row of document.querySelectorAll('.ec-cart-item,.magma-mor-row,[data-magma-desktop-fallback-row]')){
      if(row.closest('.ec-confirmation,[data-mh-stage="4"]')||!seen(row))continue;
@@ -10507,7 +10507,7 @@ style.textContent+=`
   for(const [a,b] of marks)if(!keep.has(a)){b.remove();marks.delete(a)}
  }
  let timer=0;
- function queue(){if(!timer)timer=setTimeout(()=>{timer=0;show()},85)}
+ function queue(){if(!timer)timer=setTimeout(()=>{timer=0;if(state)show()},85)}
  const observer=new MutationObserver(list=>{
   if(list.some(m=>m.type==='characterData'||m.target.closest?.('.product-details__sidebar,.ec-cart-item,.magma-mor-row,[data-magma-desktop-fallback-row]')||[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&!n.hasAttribute('data-mh-earn')&&n!==node)))queue()
  });
@@ -10520,7 +10520,7 @@ style.textContent+=`
   if(anchor&&anchor!==node.parentNode)anchor.append(node);
   if(!anchor)node.remove();
   const total=Math.round(cart.subtotal*100),items=cart.items.map(i=>({id:i.product?.id,price:i.product?.price,qty:i.quantity}));
-  const valid=!cart.couponName&&!cart.isPricesIncludeTax&&items.every(i=>eligible(i.id)&&Number.isInteger(i.qty)&&i.qty>0)&&items.reduce((s,i)=>s+Math.round(i.price*100)*i.qty,0)===total;
+  const valid=!cart.couponName&&!cart.isPricesIncludeTax&&items.every(i=>eligible.has(i.id)&&Number.isInteger(i.qty)&&i.qty>0)&&items.reduce((s,i)=>s+Math.round(i.price*100)*i.qty,0)===total;
   const max=valid?Math.max(0,Math.min(1000,Math.floor(state.balance/100),Math.floor(total/500))):0;
   const tag=JSON.stringify([items,total,state.revision,valid,cart.cartId]);
   const select=q('select');
@@ -10535,7 +10535,7 @@ style.textContent+=`
   annotate(items,total,net,valid);
   if(!anchor)return;
   q('b').textContent=state.balance+' test points · $'+Math.max(0,Math.floor(state.balance/100)*5)+' available';
-  q('p').textContent=valid?'Test subtotal $'+(net/100).toFixed(2)+' · Earn '+Math.floor(net/100)+' points':cart.couponName?'Promo active. Rewards cannot be combined.':'Points unavailable for this subtotal.';
+  q('p').textContent=valid?'Test subtotal $'+(net/100).toFixed(2)+' · Earn '+Math.floor(net/100)+' points':cart.couponName?'Promo active. Rewards cannot be combined.':'Use only eligible accessories for this test.';
   q('div').style.display=valid?'flex':'none';
   q('button').disabled=select.disabled=busy||locked||submitted===JSON.stringify([items,total,cart.cartId]);
   q('button').textContent=points?'Test redemption':'Test earning';
@@ -10568,10 +10568,10 @@ style.textContent+=`
  }
  function tick(){
   if(!state)return;
-  if(!cart||!node.isConnected&&document.querySelector('.ec-cart__sidebar,.ec-cart-step--current'))refresh();
+  else if(!cart||!node.isConnected&&document.querySelector('.ec-cart__sidebar,.ec-cart-step--current'))refresh();
   if(state&&!node.isConnected)queue()
  }
- setInterval(tick,1200);queue();tick()
+ setInterval(tick,1200);tick()
  }
 })()
 ;
