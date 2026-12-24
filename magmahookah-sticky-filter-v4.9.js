@@ -10533,7 +10533,7 @@ style.textContent+=`
  [data-mh-checkout-gate][data-mh-preparing], .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true]))[data-mh-member]::before{
  display:flex!important;align-items:center!important;justify-content:center!important;min-height:84px!important;box-sizing:border-box!important;margin:0 auto!important;padding:14px 16px!important;border:1px solid #47313a!important;border-radius:16px!important;background:linear-gradient(135deg,#251b22,#151319)!important;color:#fff!important;font:500 15px/1.55 Sora,Arial,sans-serif!important}
  .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true],[aria-modal=true]))[data-mh-member]::before{content:"Preparing checkout…" !important}
- .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true],[aria-modal=true]))[data-mh-member] .ec-cart{visibility:hidden!important;pointer-events:none!important}
+ .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true],[aria-modal=true]))[data-mh-member] .ec-cart{opacity:0!important;pointer-events:none!important}
  .ec-store__checkout-page .ec-cart-step--delivery .ec-radiogroup__item{scroll-margin-block:120px!important}
  .ec-store__checkout-page [data-magma-desktop-fallback-thumb]{background-color:#2a2029!important;border-radius:9px!important}
  
