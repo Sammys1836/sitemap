@@ -62,6 +62,7 @@
      return;
    }
    refreshed=true;if(timer){clearInterval(timer);timer=0;}
+   if(/^\/wix\/app\/(?:store|mobile)\/[^/]*-p\d+\/?$/.test(location.pathname))return;
    try{api.refreshConfig();}catch(_){}
  }
  window.__magmaMobileNativeOrder19={version:'mobile-native-order-v1.9',diagnostics:()=>({mobile:mobile.matches,collapsed:window.ec?.storefront?.shopping_cart_products_collapsed_on_mobile,refreshed})};
@@ -85,6 +86,7 @@
    if(refreshed||!desktop.matches||typeof window.Ecwid?.refreshConfig!=='function')return;
    refreshed=true;
    if(timer!==null){clearInterval(timer);timer=null;}
+   if(/^\/wix\/app\/(?:store|mobile)\/[^/]*-p\d+\/?$/.test(location.pathname))return;
    try{window.Ecwid.refreshConfig();}catch(_){}
  }
  function ready(){
@@ -10765,3 +10767,38 @@ style.textContent+=`
  }
 })();
 /* end MH checkout flow 24 */
+/* MAGMA product loading v1 */
+;(()=>{
+'use strict';
+if(self===top||parent!==top||location.origin!=='https://wix.ecwid.com'||new URL(location.href).searchParams.get('compId')!=='TPASection_mhdutxbi'||window[Symbol.for('mh.product.frame.1')])return;
+window[Symbol.for('mh.product.frame.1')]=true;
+const host='https://www.magmahookah.com',seen=new WeakMap(),retried=new WeakMap();
+function promote(img){
+ if(!img||seen.get(img)===img.src)return;
+ seen.set(img,img.src);
+ if(img.loading!=='eager')img.loading='eager';
+ if(img.fetchPriority!=='high')img.fetchPriority='high';
+ if(img.complete&&!img.naturalWidth)recover(img)
+}
+function recover(img){
+ const src=img.currentSrc||img.src;
+ if(!src||retried.get(img)===src||!img.matches('.details-gallery__picture, .product-details__gallery img')||!/^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/126092259\//.test(src)||img.srcset)return;
+ retried.set(img,src);
+ setTimeout(()=>{if(img.isConnected&&img.src===src&&!img.naturalWidth&&navigator.onLine)img.src=src},1250)
+}
+addEventListener('error',e=>{if(e.target?.tagName==='IMG')recover(e.target)},true);
+addEventListener('message',e=>{
+ if(e.source!==parent||e.origin!==host||e.data?.type!=='mh:product-check'||!/^\d+$/.test(e.data.id))return;
+ const main=document.querySelector('.ec-store__product-page');
+ if(!main){
+  if(document.querySelector('.ec-store')?.textContent?.includes('Sorry, the requested product is not available')||document.querySelector('.ecwid-productBrowser-notFound,.ec-store__not-found-page,.ec-store__cart-page,.ec-store__checkout-page,.ec-store__category-page'))parent.postMessage({type:'mh:product-visible',id:e.data.id},host);
+  return
+ }
+ const id=main.className.match(/ec-store__product-page--(\d+)/)?.[1];
+ if(id&&id!==e.data.id)return;
+ const photo=main.querySelector('img.details-gallery__picture,.details-gallery__picture img,.product-details__gallery img:not(.details-gallery__thumb-img)');
+ promote(photo);
+ const title=main.querySelector('.product-details__product-title,h1'),price=main.querySelector('.details-product-price__value,.product-details__product-price,.details-product-purchase,.product-details__product-sold-out');
+ if((title?.textContent.trim()&&price?.getClientRects().length)||main.querySelector('.product-details__sidebar .details-product-price__value')?.getClientRects().length)parent.postMessage({type:'mh:product-visible',id:e.data.id},host)
+});
+})();
