@@ -10521,13 +10521,22 @@ style.textContent+=`
   const origin=e=>e.getBoundingClientRect().top-(parseFloat(e.style.translate?.split(' ')[1])||0);
   const stop=cart.getBoundingClientRect().bottom;
   const dy=(e,y)=>Math.max(0,Math.floor(Math.min(y-origin(e),stop-e.offsetHeight-origin(e))));
-  const wide=innerWidth>=768&&vh>470&&!!get(delivery,cart);
+  const wide=innerWidth>=768&&vh>470&&!!get(delivery,cart)&&!get('[role=dialog]',cart);
   move(steps,wide&&steps?dy(steps,topOffset):0);
   move(side,wide&&side.offsetHeight+115<vh?dy(side,topOffset+(steps?.offsetHeight||0)+14):0);
  }
  function start(){
  const style=document.createElement('style');style.id='mh-checkout-ux-24';
  style.textContent=`@layer mhFlow24{
+ .ec-store__cart-page:not(.ec-store__checkout-page,[data-mh-wait]):not(:has([data-mh-review]))::before{content:"Loading your cart…" !important}
+ .ec-store__cart-page:not(.ec-store__checkout-page,[data-mh-wait]):not(:has([data-mh-review]))::before,
+ [data-mh-checkout-gate][data-mh-preparing], .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true]))[data-mh-member]::before{
+ display:flex!important;align-items:center!important;justify-content:center!important;min-height:84px!important;box-sizing:border-box!important;margin:0 auto!important;padding:14px 16px!important;border:1px solid #47313a!important;border-radius:16px!important;background:linear-gradient(135deg,#251b22,#151319)!important;color:#fff!important;font:500 15px/1.55 Sora,Arial,sans-serif!important}
+ .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true],[aria-modal=true]))[data-mh-member]::before{content:"Preparing checkout…" !important}
+ .ec-store__checkout-page:has([data-mh-loading-address].ec-cart-step--current):not(:has([data-mh-reviewing],[role=alert],.form-control--error,[aria-invalid=true],[aria-modal=true]))[data-mh-member] .ec-cart{visibility:hidden!important;pointer-events:none!important}
+ .ec-store__checkout-page .ec-cart-step--delivery .ec-radiogroup__item{scroll-margin-block:120px!important}
+ .ec-store__checkout-page [data-magma-desktop-fallback-thumb]{background-color:#2a2029!important;border-radius:9px!important}
+ 
  .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change::after,
  .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change::before{content:none!important;display:none!important}
  .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change{font:600 14px/1.4 Sora,Arial,sans-serif!important;color:#ff96af!important;white-space:nowrap!important;width:auto!important;min-width:44px!important}
@@ -10538,6 +10547,12 @@ style.textContent+=`
  .ec-store__checkout-page .ec-radiogroup__text{color:#d6cfd8!important;font:400 13px/1.45 Sora,Arial,sans-serif!important}
  .ec-store__checkout-page .form-control__radio-view{border-color:#bb9aa8!important}
  .ec-store__checkout-page .ec-radiogroup__item:has(input:checked) .form-control__radio-view{border-color:#ff426d!important}
+ [data-mh-review] .ec-cart-item__count--select .form-control--select-inline{min-width:74px!important;min-height:36px!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important}
+ [data-mh-review] .ec-cart-item__count--select .form-control__select-text{display:block!important;min-width:46px!important;max-width:none!important;font:500 13px/1.4 Sora,Arial,sans-serif!important;white-space:nowrap!important;color:white!important;opacity:1!important;visibility:visible!important;padding:0 20px 0 8px!important}
+ [data-mh-review] .ec-cart-item__count--select .form-control__select-text:empty::before{content:attr(data-mh-count)!important;color:white!important;font:500 13px/1.4 Sora,Arial,sans-serif!important}
+ [data-mh-review] [data-mh-box=totals] .ec-cart-summary__row--total .ec-cart-summary__title:empty::before{content:"Total"!important}
+ [data-mh-review] .ec-cart-item__count--select select{width:100%!important;height:100%!important}
+ [data-mh-review] .ec-cart-item__picture,[data-mh-review] .ec-cart-item__picture-inner{width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;box-sizing:border-box!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
  [data-mh-review] .ec-cart-item__image{background:#211c24!important;border-radius:12px!important;overflow:hidden}
  [data-mh-review] .ec-cart-item__image img{object-fit:contain!important}
  @media(min-width:768px){
@@ -10588,10 +10603,11 @@ style.textContent+=`
  }
  function render(){
   const s=get(checkout+' '+delivery),p=get(checkout+' '+payment);
-  if(!s&&!p&&!get('[data-mh-review]')&&!busy&&!root.hasAttribute('data-rate-wait'))return;
+  if(!s&&!p&&!busy&&!root.hasAttribute('data-rate-wait')&&!get('[data-mh-review]'))return;
+  if(busy&&!s&&!p&&get('.ec-cart-step--address.ec-cart-step--current,[data-mh-review],.ec-confirmation'))release();
   rate(s);
   if(busy==='ship'&&p||busy==='pay'&&s||busy&&get('[aria-invalid=true],.form-control--error,.ec-cart-step__error',p||s)?.getClientRects().length)release();
-  const b=(p||s)&&get(action,p||s),card=get(bank,p),bankful=!!card&&(get('input:checked',card)||card.matches('.ec-radiogroup__item--checked'));
+  const b=(p||s)&&get(action,p||s),card=p&&get(bank,p),bankful=!!card&&(get('input:checked',card)||card.matches('.ec-radiogroup__item--checked'));
   const text=busy==='pay'?'Opening secure payment…':busy==='ship'?'Preparing payment…':s&&root.hasAttribute('data-rate-wait')?(expired?'Review shipping':'Updating total…'):bankful?'Go To Payment':null;
   if(b){
    set(b,'data-flow-label',text);
@@ -10608,21 +10624,33 @@ style.textContent+=`
    const space=items.offsetHeight+16;
    if(shop.style.marginTop!==space+'px'){shop.style.setProperty('margin-top',space+'px','important');shop.style.setProperty('align-self','start','important')}
   }else if(shop&&shop.style.marginTop){shop.style.removeProperty('margin-top');shop.style.removeProperty('align-self')}
-  for(const img of document.querySelectorAll('[data-mh-review] .ec-cart-item__image img')){set(img,'loading','eager');set(img,'fetchpriority','high')}
+  if(items)for(const q of items.querySelectorAll('.ec-cart-item__count select')){
+   const trigger=get('.form-control__select-text',q.parentElement);
+   if(trigger&&!trigger.textContent.trim()&&/^\d+$/.test(q.value)){
+    set(trigger,'data-mh-count','Qty: '+q.value);
+    if(!q.getAttribute('aria-label'))set(q,'aria-label','Quantity')
+   }
+  }
+  for(const img of document.querySelectorAll('[data-mh-review] .ec-cart-item__image img,[data-magma-desktop-fallback-thumb] img,.magma-mor-img img')){set(img,'loading','eager');set(img,'fetchpriority','high')}
   position()
  }
  addEventListener('click',e=>{
   const t=e.target;
   if(t.matches?.(radio)&&t.closest(delivery)){waitRate();queueMicrotask(render);return}
   const b=t.closest?.(action),step=b?.closest('.ec-cart-step--current');
-  if(!step||!step.closest(checkout)||!e.isTrusted)return;
+  if(!step||!step.closest(checkout)||!e.isTrusted||e.defaultPrevented||b.matches(':disabled,[aria-disabled=true]'))return;
   if(busy||step.matches(delivery)&&root.hasAttribute('data-rate-wait')){e.preventDefault();e.stopImmediatePropagation();return}
   if(step.matches(delivery)&&get(radio+':checked',step))busy='ship';
   else if(step.matches(payment)&&get(bank,step)&&b.hasAttribute('data-flow-label'))busy='pay';
   if(!busy)return;
   root.dataset.flowBusy=busy;timer=setTimeout(()=>{release();render()},busy==='pay'?30000:12000);queueMicrotask(render)
  },true);
+ addEventListener('keydown',e=>{
+  if((busy||root.hasAttribute('data-rate-wait'))&&e.key==='Enter'&&e.target.closest?.(action)){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
  for(const n of ['invalid','pagehide','pageshow','popstate'])addEventListener(n,()=>{release();clearRate();queueMicrotask(render)},true);
+ addEventListener('change',e=>{if(e.target.matches?.('.ec-cart-item__count select,'+radio))queueMicrotask(render)},true);
+ addEventListener('resize',render);
  let pending=false;
  new MutationObserver(()=>{if(!pending){pending=true;queueMicrotask(()=>{pending=false;render()})}}).observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','data-mh-stage','data-magma-shipping-choice','aria-invalid']});
  render()
