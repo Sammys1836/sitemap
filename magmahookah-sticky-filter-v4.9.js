@@ -4581,6 +4581,13 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
    frame=0;if(disposed)return;
    const wanted=new Map();
    function mark(e,k){if(!e)return;const a=prefix+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(!e.hasAttribute(a))e.setAttribute(a,'');}
+   // Keep the native Apply control readable when Ecwid omits its translation.
+   for(const button of document.querySelectorAll(root+'[data-mh-review] [data-mh-box=coupon] .ec-cart-coupon__button--apply button')){
+     const label=button.querySelector('.form-control__button-text');
+     if(label&&!label.children.length&&!norm(label.textContent))label.textContent='Apply';
+     const input=button.closest('.ec-cart-coupon__wrap')?.querySelector('.ec-cart-coupon__input input[type=text]');
+     if(input&&!norm(input.placeholder))input.placeholder='Enter Promo Code';
+   }
    if(mobile.matches)for(const group of document.querySelectorAll(root+' .ec-cart-coupon__wrap')){
      const a=group.querySelector(':scope > form.ec-cart-coupon__input');
      const b=group.querySelector(':scope > .ec-cart-coupon__buttons');
