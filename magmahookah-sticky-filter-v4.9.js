@@ -10365,22 +10365,101 @@ style.textContent+=`
  node.style.cssText='display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;clear:both';
  root.innerHTML='<style>*{box-sizing:border-box}section{font:13px/1.5 Sora,system-ui;color:white;background:linear-gradient(125deg,#280e19,#4d0d21);padding:14px;border:1px solid #923449;border-radius:15px;margin:10px 0;text-align:left;white-space:normal}small{color:#ffabc0;font-size:11px}b{display:block;font-size:16px}select,button{background:#1c0b11;color:white;border:1px solid #a34153;border-radius:10px;font:inherit;padding:10px;max-width:100%;cursor:pointer}button{background:#bd1037}button:disabled{opacity:.6}p{margin:8px 0}div{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}select,button{flex:auto}</style><section><small>MAGMA REWARDS · TEST ONLY</small><b></b><p></p><div><select aria-label="Test reward"></select><button type="button">Test redemption</button></div><span role="status"></span><footer>Preview only. Your real checkout total stays unchanged.</footer></section>';
  let state,cart,busy,error,locked=false,key,seq=0,bound,submitted;
+ const marks=new Map(), fmt=n=>n+' Magma Point'+(n===1?'':'s');
+ const seen=e=>e&&!e.closest('[hidden],[aria-hidden=true],[data-magma-mobile-order-replaced],[data-magma-desktop-fallback-hidden]')&&e.getClientRects().length;
+ function mark(anchor,kind,label,keep){
+  if(!anchor||!label)return;
+  let el=marks.get(anchor);
+  if(!el){
+   el=document.createElement('div');el.dataset.mhEarn=kind;
+   el.style.cssText='display:block!important;min-width:0;max-width:100%;width:100%;box-sizing:border-box;clear:both;flex:0 0 100%;grid-column:1/-1;white-space:normal!important;line-height:normal!important;text-align:left;pointer-events:none';
+   el.attachShadow({mode:'open'}).innerHTML='<style>div{display:flex;gap:6px;align-items:center;font:500 12px/1.5 Sora,system-ui,sans-serif;color:#ff95ac;padding:4px 0;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}svg{flex:none;color:#ff5777}span{min-width:0}:host([data-mh-earn=product]) div{font-size:13px;padding:6px 0 10px}:host([data-mh-earn=total]) div{border-top:1px solid #ffffff20;padding:12px 0;font-size:13px;font-weight:600}</style><div><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C3 8 5 1 9 3c2 1 3 5 3 5s1-4 3-5"/></svg><span></span></div>';
+   marks.set(anchor,el)
+  }
+  const span=el.shadowRoot.querySelector('span');
+  if(span.textContent!==label)span.textContent=label;
+  if(el.previousElementSibling!==anchor)anchor.after(el);
+  keep.add(anchor)
+ }
+ function split(lines,total,net){
+  const result=lines.map((l,i)=>{
+   const share=l.qty*Math.round(l.price*100)*net/(100*total);
+   return {i,n:Math.floor(share),rest:share%1}
+  });
+  const extra=Math.floor(net/100)-result.reduce((n,x)=>n+x.n,0);
+  for(const x of result.slice().sort((a,b)=>b.rest-a.rest||a.i-b.i).slice(0,extra))x.n++;
+  return result.map(x=>x.n)
+ }
+ function annotate(items=[],total=0,net=0,valid=false){
+  const keep=new Set();
+  if(state){
+   for(const panel of document.querySelectorAll('.ec-store__product-page .product-details__sidebar')){
+    const id=Number(panel.closest('.ec-store__product-page').className.match(/ec-store__product-page--(\d+)/)?.[1]);
+    if(!eligible.has(id)||!seen(panel))continue;
+    const price=panel.querySelector('.details-product-price__value,.product-details__product-price [itemprop=price],.product-details__product-price .ec-price-item');
+    if(!price)continue;
+    const amount=Number((price.innerText||price.getAttribute('content')||'').replace(/,/g,'').match(/\d+(?:\.\d{1,2})?/)?.[0]);
+    const input=panel.querySelector('.details-product-purchase__qty input:not([type=hidden]),.details-product-purchase__quantity input:not([type=hidden]),.qty-picker input,.details-product-purchase__qty select,.details-product-purchase__quantity select,.qty-picker select,input[type=number][aria-label*=quantity i]');
+    const qty=input?parseInt(input.value,10):1;
+    if(Number.isFinite(amount)&&qty>0)mark(price.closest('.product-details__product-price-row,.product-details__product-price')||price,'product','Earn '+fmt(Math.floor(Math.round(amount*100)*qty/100))+(qty>1?' for '+qty+' items':'')+' · Test only',keep)
+   }
+   if(items.length&&valid&&total>0){
+    const shares=split(items,total,net),groups=new Map();
+    for(const row of document.querySelectorAll('.ec-cart-item,.magma-mor-row,[data-magma-desktop-fallback-row]')){
+     if(row.closest('.ec-confirmation,[data-mh-stage="4"]')||!seen(row))continue;
+     const group=row.closest('.ec-cart__products,[role=list],[data-magma-desktop-fallback-summary]')||row.parentElement;
+     if(!groups.has(group))groups.set(group,[]);
+     groups.get(group).push(row)
+    }
+    for(const [group,rows] of groups){
+     const unused=new Set(items.map((_,i)=>i));
+     for(const [idx,row] of rows.entries()){
+      const title=row.querySelector('.magma-mor-name,[data-magma-desktop-fallback-name],.ec-cart-item__title,.ec-cart-item__name');
+      if(!title)continue;
+      const url=row.querySelector('a[href*="-p"],a[href*="/p/"]')?.href||'';
+      const id=Number(url.match(/(?:-p|\/p\/)(\d+)/)?.[1]);
+      const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+      let choices=[...unused].filter(i=>id?items[i].id===id:norm(cart.items[i].product?.name)&&norm(title.textContent).includes(norm(cart.items[i].product.name)));
+      if(!id&&!choices.length&&rows.length===items.length&&unused.has(idx))choices=[idx];
+      const i=choices[0];if(i===undefined)continue;unused.delete(i);
+      const anchor=title.closest('.ec-cart-item__title')||title.closest('a')||title;
+      mark(anchor,'item','Earn '+fmt(shares[i])+(items[i].qty>1?' for '+items[i].qty+' items':''),keep)
+     }
+     if(!unused.size&&rows.length===items.length)mark(group,'total','Test earnings · '+fmt(Math.floor(net/100))+(net!==total?' after rewards':''),keep)
+    }
+   }
+  }
+  for(const [a,b] of marks)if(!keep.has(a)){b.remove();marks.delete(a)}
+ }
+ let timer=0;
+ function queue(){if(!timer)timer=setTimeout(()=>{timer=0;if(state)show()},85)}
+ const observer=new MutationObserver(list=>{
+  if(list.some(m=>m.type==='characterData'||m.target.closest?.('.product-details__sidebar,.ec-cart-item,.magma-mor-row,[data-magma-desktop-fallback-row]')||[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&!n.hasAttribute('data-mh-earn')&&n!==node)))queue()
+ });
+ observer.observe(document.body||document.documentElement,{childList:true,characterData:true,subtree:true});
+ for(const type of ['input','change','click'])document.addEventListener(type,queue,true);
+ window.addEventListener('resize',queue);
  function show(){
   const anchor=[...document.querySelectorAll('.ec-cart__credits-and-coupons,.ec-cart-coupon,.ec-cart__sidebar-inner,.ec-cart-step--current .ec-cart-step__body')].find(e=>e.getClientRects().length&&!e.closest('[hidden]'));
-  if(!anchor||!state||!cart?.items?.length){node.remove();return}
-  if(anchor!==node.parentNode)anchor.append(node);
+  if(!state||!cart?.items?.length){node.remove();annotate();return}
+  if(anchor&&anchor!==node.parentNode)anchor.append(node);
+  if(!anchor)node.remove();
   const total=Math.round(cart.subtotal*100),items=cart.items.map(i=>({id:i.product?.id,price:i.product?.price,qty:i.quantity}));
   const valid=!cart.couponName&&!cart.isPricesIncludeTax&&items.every(i=>eligible.has(i.id)&&Number.isInteger(i.qty)&&i.qty>0)&&items.reduce((s,i)=>s+Math.round(i.price*100)*i.qty,0)===total;
   const max=valid?Math.max(0,Math.min(1000,Math.floor(state.balance/100),Math.floor(total/500))):0;
   const tag=JSON.stringify([items,total,state.revision,valid,cart.cartId]);
   const select=q('select');
   if(tag!==key){
+   let saved=0;
+   try{const savedCart=JSON.parse(sessionStorage.getItem('mhPilotEstimate')||'null');if(savedCart?.id===cart.cartId&&cart.cartId&&savedCart.rev===state.revision)saved=savedCart.points}catch{}
    key=tag;select.replaceChildren(new Option('Earn only',0));
    for(let i=1;i<=max;i++)select.add(new Option(i*100+' pts · $'+i*5+' off',i*100));
-   select.value=String(max*100)
+   select.value=String(saved<=max*100&&saved>0&&saved%100===0?saved:0)
   }
   const points=Number(select.value),net=total-points*5;
-  q('b').textContent=state.balance+' test points';
+  annotate(items,total,net,valid);
+  if(!anchor)return;
+  q('b').textContent=state.balance+' test points · $'+Math.max(0,Math.floor(state.balance/100)*5)+' available';
   q('p').textContent=valid?'Test subtotal $'+(net/100).toFixed(2)+' · Earn '+Math.floor(net/100)+' points':cart.couponName?'Promo active. Rewards cannot be combined.':'Use only eligible accessories for this test.';
   q('div').style.display=valid?'flex':'none';
   q('button').disabled=select.disabled=busy||locked||submitted===JSON.stringify([items,total,cart.cartId]);
@@ -10398,21 +10477,24 @@ style.textContent+=`
    setTimeout(()=>{locked=false;show()},4500)
   }
  }
- q('select').onchange=show;
+ q('select').onchange=()=>{
+  try{sessionStorage.setItem('mhPilotEstimate',JSON.stringify({id:cart.cartId,rev:state.revision,points:Number(q('select').value)}))}catch{}
+  show()
+ };
  addEventListener('message',e=>{
   if(e.origin!==origin||e.source!==parent||e.data?.type!=='mh:rewards-view')return;
-  ({state,busy,error}=e.data);if(!state)node.remove();else{show();refresh()}
+  ({state,busy,error}=e.data);if(!state){node.remove();annotate();key=null}else{show();refresh()}
  });
  function refresh(){
   const api=window.Ecwid;
   if(!api?.Cart?.get)return;
-  if(api.OnCartChanged?.add&&bound!==api){bound=api;api.OnCartChanged.add(c=>{seq++;cart=c;show()})}
+  if(api.OnCartChanged?.add&&bound!==api){bound=api;api.OnPageLoaded?.add?.(()=>{if(state){queue();refresh()}});api.OnCartChanged.add(c=>{seq++;cart=c;show()})}
   const i=++seq;api.Cart.get(c=>{if(seq===i){cart=c;show()}})
  }
  function tick(){
   if(!state)return;
   else if(!cart||!node.isConnected&&document.querySelector('.ec-cart__sidebar,.ec-cart-step--current'))refresh();
-  if(state&&!node.isConnected)show()
+  if(state&&!node.isConnected)queue()
  }
  setInterval(tick,1200);tick()
  }
