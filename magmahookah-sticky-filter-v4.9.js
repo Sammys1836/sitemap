@@ -10000,6 +10000,14 @@ customElements.whenDefined('magma-shopping').then(()=>{new MutationObserver(atta
      linear-gradient(#15141b,#110f16)!important;
    background-clip:padding-box!important;box-shadow:inset 0 -1px #0003!important;
   }
+  /* Products and subtotal are separate cards in the split cart. */
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart[data-mh-review] table.ec-cart-summary[data-mh-box=totals] {
+    border-top:1px solid var(--mh-store-edge)!important;
+    background:linear-gradient(#15141b,#110f16) padding-box!important;
+  }
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart[data-mh-review] .ec-cart__products[data-mh-box=items] {
+    border-bottom:1px solid var(--mh-store-edge)!important;
+  }
   .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart:has(.ec-cart__products) table.ec-cart-summary :is(tbody,tr,td,th,.ec-cart-summary__value) {
    background:transparent!important;border:0!important;box-shadow:none!important;
   }
@@ -10243,6 +10251,14 @@ style.textContent+=`
       linear-gradient(#15141b,#110f16)!important;
     background-clip:padding-box!important;
     box-shadow:inset 1px 0 #ffffff0d,inset 0 -1px #ffffff0c,0 12px 24px #0003!important;
+  }
+  /* Products and subtotal are separate cards in the split cart. */
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart[data-mh-review] table.ec-cart-summary[data-mh-box=totals] {
+    border-top:1px solid #ff82985c!important;
+    background:linear-gradient(#15141b,#110f16) padding-box!important;
+  }
+  .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart[data-mh-review] .ec-cart__products[data-mh-box=items] {
+    border-bottom:1px solid #ff82985c!important;
   }
   .ec-store.ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart .ec-cart__products + table.ec-cart-summary :is(tbody,tr,td,th) {
     background:transparent!important;
