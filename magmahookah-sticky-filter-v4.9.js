@@ -10310,7 +10310,7 @@ style.textContent+=`
  const positive=n=>Number.isSafeInteger(n)&&n>0;
  const norm=x=>typeof x==='string'?x.trim().toLowerCase():'';
  const productPage='.ec-store.ec-store__product-page';
- const blocked='.ec-store__cart-page,.ec-store__checkout-page,.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation,.ec-cart__order-confirmation,[data-mh-stage]';
+ const blocked='.ec-store__cart-page,.ec-store__checkout-page,.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation:not(.ec-store__account-page *,.ec-store__orders-page *),.ec-cart__order-confirmation:not(.ec-store__account-page *,.ec-store__orders-page *),.ec-store__checkout-page[data-mh-stage]';
  const validFrame=(starting=false)=>{
    const url=new URL(location.href),q=url.searchParams,one=k=>q.getAll(k).length===1&&q.get(k),device=one('deviceType');
    return window!==parent&&parent===top&&(starting||window.__mhStore14===true)&&
@@ -10320,7 +10320,7 @@ style.textContent+=`
      (/^\/wix\/app\/store(?:\/|$)/.test(url.pathname)||device==='mobile'&&/^\/wix\/app\/mobile(?:\/|$)/.test(url.pathname));
  };
  if(window[key]||!validFrame(true))return;
- window[key]=true;
+ window[key]={available:()=>!!surface(1)};
  let running=null;
  function signInEmail(payload,uid){
    // Validate shape and freshness. Only Ecwid can validate the signature.
@@ -10525,7 +10525,9 @@ style.textContent+=`
     outcome='loaded';
    }catch{outcome='catalog-unavailable'}
    finally{
-    port.postMessage({outcome,rows,canSave:ready()&&!!window[Symbol.for('mh-member-heart-v1')]});
+    const handler=window[Symbol.for('mh-member-heart-v1')];
+    const canSave=ready()&&!!handler?.available?.();
+    port.postMessage({outcome,rows,canSave,revision:4});
     port.close();
    }
  });
