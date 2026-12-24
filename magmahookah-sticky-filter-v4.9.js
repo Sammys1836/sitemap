@@ -10370,8 +10370,17 @@ style.textContent+=`
    stage=!email?'proof':!page?document.querySelector(blocked)?'order-guard':'route':!validApi(main)?'api':'main';if(!email||!page||!validApi(main))return reply('unavailable');
    const end=Date.now()+18000;
    let iframe,nested,doc,store,loaded=false,requested=false,completed=false,clicked=false;
-   let mainGuest=null,knownNested=false,stableAt=0,previous=null,delay,deadline,watch;
-   const abort=()=>finish('unavailable');
+   let clickedAt=0,mainGuest=null,knownNested=false,stableAt=0,previous=null,delay,deadline,watch;
+   const abort=(why)=>{if(typeof why==='string')stage+='-'+why;finish('unavailable')};
+   const pageKind=p=>['CART','PRODUCT','CATEGORY','FAVORITES','SIGN_IN','ACCOUNT','CHECKOUT','SEARCH','ORDERS'].includes(p?.type)?p.type:'other';
+   function afterClick(p){
+     if(!clicked)return false;
+     // Ecwid can emit an additional view event as the favorite is saved.
+     // Never repeat a toggle or follow a link. Keep the request alive until
+     // the shopper's record can be checked, even if a dialog hides the heart.
+     stage='clicked-'+pageKind(p);
+     return true;
+   }
    function finish(status){
      if(completed)return;
      completed=true;
@@ -10388,11 +10397,11 @@ style.textContent+=`
      if(Date.now()>=end){finish('timeout');return false}
      if(location.href!==href||main!==window.Ecwid||!validApi(main)||surface(productId)!==page||
         (iframe&&(!iframe.isConnected||iframe.contentDocument!==doc||iframe.contentWindow!==nested||
-          (store&&store!==nested.Ecwid)))){abort();return false}
+          (store&&store!==nested.Ecwid)))){abort('context');return false}
      return true;
    }
    function guard(fn){
-     return (...args)=>{try{if(active())fn(...args)}catch{abort()}};
+     return (...args)=>{try{if(active())fn(...args)}catch{abort('exception')}};
    }
    function later(fn,ms=100){clearTimeout(delay);delay=setTimeout(guard(fn),ms)}
    function identity(person){
@@ -10408,7 +10417,7 @@ style.textContent+=`
    }
    function checkBoth(next){
      checkMain(()=>{
-       if(!validApi(store))return abort();
+       if(!validApi(store))return abort('api');
        store.Customer.get(guard(person=>{
          if(person===null&&!knownNested)return later(probe);
          if(!identity(person))return finish('different');
@@ -10431,6 +10440,11 @@ style.textContent+=`
      if(!loaded)return;
      checkBoth(()=>{
        const state=button();
+       if(clicked&&Date.now()-clickedAt>3800){
+        if(!state)stage+='-hidden';
+        else if(state.saved!==save)stage+='-unchanged';
+        return finish('timeout');
+       }
        if(!state){stableAt=0;previous=null;return later(probe)}
        if(!previous||state.node!==previous.node||state.saved!==previous.saved){
          previous=state;stableAt=Date.now();return later(probe);
@@ -10442,7 +10456,7 @@ style.textContent+=`
        later(()=>checkBoth(()=>{
          const final=button();
          if(!final||!loaded||final.node!==state.node||final.saved!==state.saved||clicked)return abort();
-         stage='clicked';clicked=true;stableAt=0;previous=null;
+         stage='clicked';clicked=true;clickedAt=Date.now();stableAt=0;previous=null;
          final.node.click();
          if(!completed)later(probe);
        }),25);
@@ -10474,11 +10488,14 @@ style.textContent+=`
          if((person||knownNested)&&!identity(person))finish('different');
        }));
        store.OnPageLoad?.add?.(p=>{
-         if(!completed&&loaded&&(p?.type!=='PRODUCT'||String(p.productId)!==String(productId)))abort();
+         if(!completed&&loaded&&(p?.type!=='PRODUCT'||String(p.productId)!==String(productId))){
+           if(afterClick(p))return false;
+           abort('route');
+         }
          return true;
        });
        store.OnPageLoaded.add(guard(p=>{
-         if(!validApi(store))return abort();
+         if(!validApi(store))return abort('api');
          if(p?.type==='PRODUCT'&&String(p.productId)===String(productId)){
            if(!loaded){stage='product';loaded=true;later(probe,0)}
            return;
@@ -10486,7 +10503,7 @@ style.textContent+=`
          if(!loaded&&!requested&&p?.type==='CATEGORY'){
            stage="opening";requested=true;store.openPage('product',{id:productId});return;
          }
-         abort();
+         if(!afterClick(p))abort(pageKind(p));
        }));
        if(!started)store.init();
      });
@@ -10494,7 +10511,7 @@ style.textContent+=`
    }
    running=finish;
    port.onmessageerror=abort;
-   port.onmessage=ev=>{if(ev.data==='cancel')abort()};
+   port.onmessage=ev=>{if(ev.data==='cancel')abort('cancel')};
    addEventListener('pagehide',abort);addEventListener('hashchange',abort);addEventListener('popstate',abort);
    deadline=setTimeout(()=>finish('timeout'),18000);
    watch=setInterval(guard(()=>{}),200);
@@ -10534,7 +10551,7 @@ style.textContent+=`
    finally{
     const handler=window[Symbol.for('mh-member-heart-v1')];
     const canSave=ready()&&!!handler?.available?.();
-    port.postMessage({outcome,rows,canSave,revision:4});
+    port.postMessage({outcome,rows,canSave,revision:5});
     port.close();
    }
  });
