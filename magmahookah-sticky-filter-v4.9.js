@@ -10419,3 +10419,131 @@ style.textContent+=`
 })()
 ;
 // MAGMA rewards pilot end
+/* MH checkout flow 24 */
+;(()=>{
+ const site='https://www.magmahookah.com',store='https://wix.ecwid.com',type='mh:checkout-ux-24';
+ if(self===top||parent!==top||location.origin!==store||new URLSearchParams(location.search).get('compId')!=='TPASection_mhdutxbi')return;
+ let active=false,topOffset=0,vh=0;
+ addEventListener('message',e=>{
+  if(e.source!==parent||e.origin!==site||e.data?.type!==type||!Number.isFinite(e.data.y))return;
+  topOffset=Math.max(0,e.data.y);vh=e.data.h;
+  if(!active){active=true;start()}
+  position()
+ });
+ parent.postMessage({type},site);
+ const root=document.documentElement,checkout='.ec-store__checkout-page',delivery='.ec-cart-step--delivery.ec-cart-step--current',payment='.ec-cart-step--payment.ec-cart-step--current',radio='input[name=delivery-shipping-option]',action='.ec-form__row--continue button',bank='.ec-radiogroup__item--app_id-bankful',get=(s,p=document)=>p?.querySelector(s);
+ function position(){
+  const cart=get(checkout+' .ec-cart'),side=get('.ec-cart__sidebar-inner',cart),steps=get('[data-mh-steps]');
+  if(!cart||!side)return;
+  const move=(e,n)=>{if(e&&e.style.translate!==('0px '+n+'px'))e.style.translate='0px '+n+'px'};
+  const origin=e=>e.getBoundingClientRect().top-(parseFloat(e.style.translate?.split(' ')[1])||0);
+  const stop=cart.getBoundingClientRect().bottom;
+  const dy=(e,y)=>Math.max(0,Math.floor(Math.min(y-origin(e),stop-e.offsetHeight-origin(e))));
+  const wide=innerWidth>=768&&vh>470&&!!get(delivery,cart);
+  move(steps,wide&&steps?dy(steps,topOffset):0);
+  move(side,wide&&side.offsetHeight+115<vh?dy(side,topOffset+(steps?.offsetHeight||0)+14):0);
+ }
+ function start(){
+ const style=document.createElement('style');style.id='mh-checkout-ux-24';
+ style.textContent=`@layer mhFlow24{
+ .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change::after,
+ .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change::before{content:none!important;display:none!important}
+ .ec-store__checkout-page .ec-cart-step--address.ec-cart-step--done .ec-cart-step__change{font:600 14px/1.4 Sora,Arial,sans-serif!important;color:#ff96af!important;white-space:nowrap!important;width:auto!important;min-width:44px!important}
+ .ec-store__checkout-page:is([data-mh-stage="2"],[data-mh-stage="3"]) :is(.ec-cart-next__header,.ec-cart-step--empty:not(.ec-cart-step--current),.ec-cart__sidebar-inner>.ec-page-title:has(.ec-breadcrumbs):is(.ec-cart__sidebar-inner:has([data-magma-desktop-edit-cart])>*)){display:none!important}
+ [data-mh-steps]{position:relative!important;z-index:4!important;background:#100f14!important;border-radius:18px}
+ .ec-store__checkout-page [data-magma-ship-theme-row]{min-height:0!important;padding:8px 12px!important;margin:0 0 7px!important;border-radius:12px!important}
+ .ec-store__checkout-page .ec-cart-step--delivery label.ec-radiogroup__item{min-height:44px!important;padding-block:2px!important;margin-block:0!important}
+ .ec-store__checkout-page .ec-radiogroup__text{color:#d6cfd8!important;font:400 13px/1.45 Sora,Arial,sans-serif!important}
+ .ec-store__checkout-page .form-control__radio-view{border-color:#bb9aa8!important}
+ .ec-store__checkout-page .ec-radiogroup__item:has(input:checked) .form-control__radio-view{border-color:#ff426d!important}
+ [data-mh-review] .ec-cart-item__image{background:#211c24!important;border-radius:12px!important;overflow:hidden}
+ [data-mh-review] .ec-cart-item__image img{object-fit:contain!important}
+ @media(min-width:768px){
+ [data-mh-review] .ec-cart-item__image{width:96px!important;min-width:96px!important;height:96px!important}
+ [data-mh-review] [data-mh-box=items]{align-self:start!important}
+
+ }
+ html[data-rate-wait] .ec-store__checkout-page .ec-cart__summary :is(.ec-cart-summary__row--shipping,.ec-cart-summary__row--taxes,.ec-cart-summary__row--total){display:none!important}
+ html[data-rate-wait] .ec-store__checkout-page table.ec-cart__summary::after{content:attr(data-rate-message)!important;display:table-caption!important;caption-side:bottom!important;font:500 14px/1.5 Sora,Arial,sans-serif!important;color:#ffb6c8!important;padding:12px!important;white-space:normal!important}
+ .ec-store__checkout-page .ec-cart-step--current .ec-form__row--continue button{background:linear-gradient(145deg,#8f1836,#461321)!important;border:1px solid #f43861!important;color:white!important;animation:none!important;opacity:1!important;box-shadow:none!important;min-height:44px!important;border-radius:9px!important}
+ .ec-store__checkout-page .ec-form__row--continue .form-control--loading{animation:none!important;background-image:none!important}
+ html[data-flow-busy] .ec-store__checkout-page .ec-cart-step--current .ec-form__row--continue button,
+ html[data-rate-wait] .ec-store__checkout-page .ec-cart-step--delivery .ec-form__row--continue button{cursor:progress!important;background:#491928!important}
+ .ec-store__checkout-page .ec-form__row--continue button[data-flow-label]>*{display:none!important}
+ .ec-store__checkout-page .ec-form__row--continue button[data-flow-label]::after{content:attr(data-flow-label)!important;display:block!important;color:white!important;font:600 14px/1.4 Sora,Arial,sans-serif!important;position:static!important;background:none!important}
+ .ec-store__checkout-page .ec-form__row--continue button[data-flow-label]::before{content:none!important}
+ .ec-store__checkout-page [data-flow-info]{display:block!important;font:400 13px/1.55 Sora,Arial,sans-serif!important;color:#e1d7df!important;margin:12px 0!important}
+ .ec-store__checkout-page .ec-cart-step--payment.ec-cart-step--current .ec-cart-step__section:has(>.ec-cart-step__subtitle):not(:has(.ec-radiogroup,input,select)){border-radius:12px!important;background:#141218!important;border:1px solid #493640!important;padding:14px!important;margin-bottom:14px!important}
+ .ec-store__checkout-page .ec-cart-step--payment.ec-cart-step--current .ec-radiogroup__items-inner:has(> .ec-radiogroup__item--app_id-bankful:only-child input:checked):not(:focus-within):not(:has(.form-control--error,[role=alert],input:not([type=radio],[type=hidden]),iframe)){position:absolute!important;clip-path:inset(50%)!important;width:1px!important;height:1px!important;overflow:hidden!important}
+ @media(max-width:760px){.ec-store__checkout-page .ec-cart-step--current .ec-form__row--continue button{min-height:38px!important}}
+ }`;
+ (document.head||root).prepend(style);
+ let checkTimer;let busy='',timer,rateTimer,stable='',settled='',expired=false;
+ const message=document.createElement('p');message.dataset.flowInfo='';message.setAttribute('role','status');
+ const set=(el,key,val)=>{if(el&&el.getAttribute(key)!==val)val===null?el.removeAttribute(key):el.setAttribute(key,val)};
+ function release(){clearTimeout(timer);busy='';root.removeAttribute('data-flow-busy')}
+ function clearRate(){clearTimeout(checkTimer);clearTimeout(rateTimer);stable=settled='';expired=false;root.removeAttribute('data-rate-wait')}
+ const amount=t=>{const m=t?.replaceAll(',','').match(/\$\s*([0-9]+(?:\.\d{1,2})?)/);return m?Math.round(+m[1]*100):/\bfree\b/i.test(t||'')?0:null};
+ function waitRate(){
+  clearRate();root.setAttribute('data-rate-wait','');
+  rateTimer=setTimeout(()=>{expired=true;render()},10000)
+ }
+ function rate(step){
+  const checked=get(radio+':checked',step),table=get('table.ec-cart__summary',step?.closest('.ec-cart'));
+  if(!step||!checked){clearRate();return}
+  const row=checked.closest('.ec-radiogroup__item')||checked.closest('label');
+  const price=amount(get('.ec-radiogroup__data-title,.ec-radiogroup__price',row)?.textContent||row?.textContent);
+  const cell=k=>get('.ec-cart-summary__row--'+k+' .ec-cart-summary__price',table)?.textContent;
+  const shipping=amount(cell('shipping')),total=amount(cell('total'));
+  const key=JSON.stringify([checked.value,price,shipping,total,cell('taxes')]);
+  if(key===settled&&!root.hasAttribute('data-rate-wait'))return;
+  if(!root.hasAttribute('data-rate-wait'))waitRate();
+  const conflict=price!==null&&shipping!==null&&price!==shipping;
+  if(expired&&!conflict){settled=key;root.removeAttribute('data-rate-wait');return}
+  set(table,'data-rate-message',expired?'Shipping changed. Select the rate again to refresh your total.':'Updating your total…');
+  if(conflict||total===null||price===null||shipping===null){stable='';return}
+  if(stable!==key){clearTimeout(checkTimer);stable=key;checkTimer=setTimeout(()=>{if(stable===key){settled=key;clearTimeout(rateTimer);root.removeAttribute('data-rate-wait');render()}},220)}
+ }
+ function render(){
+  const s=get(checkout+' '+delivery),p=get(checkout+' '+payment);
+  if(!s&&!p&&!get('[data-mh-review]')&&!busy&&!root.hasAttribute('data-rate-wait'))return;
+  rate(s);
+  if(busy==='ship'&&p||busy==='pay'&&s||busy&&get('[aria-invalid=true],.form-control--error,.ec-cart-step__error',p||s)?.getClientRects().length)release();
+  const b=(p||s)&&get(action,p||s),card=get(bank,p),bankful=!!card&&(get('input:checked',card)||card.matches('.ec-radiogroup__item--checked'));
+  const text=busy==='pay'?'Opening secure payment…':busy==='ship'?'Preparing payment…':s&&root.hasAttribute('data-rate-wait')?(expired?'Review shipping':'Updating total…'):bankful?'Go To Payment':null;
+  if(b){
+   set(b,'data-flow-label',text);
+   if(text){if(!b.hasAttribute('data-flow-aria'))b.dataset.flowAria=b.getAttribute('aria-label')||'';set(b,'aria-label',text)}
+   else if(b.hasAttribute('data-flow-aria')){set(b,'aria-label',b.dataset.flowAria||null);delete b.dataset.flowAria}
+   if(bankful||busy==='pay'){
+    const info=busy?'Opening Bankful. Please wait and keep this page open.':'You’ll enter your card details on Bankful’s secure payment page.';
+    if(message.textContent!==info)message.textContent=info;
+    const wrap=b.closest('.ec-form__row--continue');if(wrap.previousElementSibling!==message)wrap.before(message)
+   }else message.remove()
+  }
+  const items=get('[data-mh-review] [data-mh-box=items]'),shop=get('[data-mh-review] [data-mh-box=shop]');
+  if(items&&shop&&innerWidth>760&&shop.style.gridRow.startsWith("2")){
+   const space=items.offsetHeight+16;
+   if(shop.style.marginTop!==space+'px'){shop.style.setProperty('margin-top',space+'px','important');shop.style.setProperty('align-self','start','important')}
+  }else if(shop&&shop.style.marginTop){shop.style.removeProperty('margin-top');shop.style.removeProperty('align-self')}
+  for(const img of document.querySelectorAll('[data-mh-review] .ec-cart-item__image img')){set(img,'loading','eager');set(img,'fetchpriority','high')}
+  position()
+ }
+ addEventListener('click',e=>{
+  const t=e.target;
+  if(t.matches?.(radio)&&t.closest(delivery)){waitRate();queueMicrotask(render);return}
+  const b=t.closest?.(action),step=b?.closest('.ec-cart-step--current');
+  if(!step||!step.closest(checkout)||!e.isTrusted)return;
+  if(busy||step.matches(delivery)&&root.hasAttribute('data-rate-wait')){e.preventDefault();e.stopImmediatePropagation();return}
+  if(step.matches(delivery)&&get(radio+':checked',step))busy='ship';
+  else if(step.matches(payment)&&get(bank,step)&&b.hasAttribute('data-flow-label'))busy='pay';
+  if(!busy)return;
+  root.dataset.flowBusy=busy;timer=setTimeout(()=>{release();render()},busy==='pay'?30000:12000);queueMicrotask(render)
+ },true);
+ for(const n of ['invalid','pagehide','pageshow','popstate'])addEventListener(n,()=>{release();clearRate();queueMicrotask(render)},true);
+ let pending=false;
+ new MutationObserver(()=>{if(!pending){pending=true;queueMicrotask(()=>{pending=false;render()})}}).observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','data-mh-stage','data-magma-shipping-choice','aria-invalid']});
+ render()
+ }
+})();
+/* end MH checkout flow 24 */
