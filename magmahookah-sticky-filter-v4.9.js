@@ -10342,12 +10342,14 @@ style.textContent+=`
    return ids.length===1&&ids[0]==='ec-store__product-page--'+id;
  };
  function surface(id){
+   // The Wix account panel replaces Ecwid's own Account markup. Require the
+   // trusted host, exact account route or matching product, and no order UI.
    if(!validFrame()||!document.body||document.querySelector(blocked)||
-      /(?:^|[\/#~!])(?:cart|checkout[^/?#]*|order-confirmation|confirmation|thank-you|thankyou)(?:[/?#]|$)/i.test(location.pathname+location.hash))return null;
+       /(?:^|[\/#~!])(?:cart|checkout[^/?#]*|order-confirmation|confirmation|thank-you|thankyou)(?:[/?#]|$)/i.test(location.pathname+location.hash))return null;
    const products=document.querySelectorAll(productPage);
    if(products.length)return products.length===1&&productMatches(products[0],id)?products[0]:null;
-   if(!/^\/wix\/app\/(?:store|mobile)\/account\/?$/i.test(location.pathname)||
-      document.querySelector('.ec-store__category-page,.ec-store__search-page'))return null;
+   if(/^\/wix\/app\/(?:store|mobile)\/account(?:\/|$)/i.test(location.pathname))return document.body;
+   if(document.querySelector('.ec-store__category-page,.ec-store__search-page'))return null;
    return document.querySelector('.ec-store__account-page,.ecwid-productBrowser-AccountSettingsPage,[data-magma-account62-panel],.ec-sign-in');
  }
  addEventListener('message',ev=>{
@@ -10358,7 +10360,7 @@ style.textContent+=`
    if(running)return reply('busy');
    const email=signInEmail(payload,uid),main=window.Ecwid,page=surface(productId),href=location.href;
    const validApi=api=>Number(api?.getOwnerId?.())===STORE&&typeof api.Customer?.get==='function';
-   stage=!email?'proof':!page?'surface':!validApi(main)?'api':'main';if(!email||!page||!validApi(main))return reply('unavailable');
+   stage=!email?'proof':!page?document.querySelector(blocked)?'order-guard':'route':!validApi(main)?'api':'main';if(!email||!page||!validApi(main))return reply('unavailable');
    const end=Date.now()+18000;
    let iframe,nested,doc,store,loaded=false,requested=false,completed=false,clicked=false;
    let mainGuest=null,knownNested=false,stableAt=0,previous=null,delay,deadline,watch;
@@ -10391,9 +10393,9 @@ style.textContent+=`
    }
    function checkMain(next){
      main.Customer.get(guard(person=>{
-       if(person!==null&&!identity(person))return finish('different');
-       if(mainGuest!==null&&mainGuest!==(person===null))return finish('different');
-       mainGuest=person===null;
+       if(person!=null&&!identity(person))return finish('different');
+       if(mainGuest!==null&&mainGuest!==(person==null))return finish('different');
+       mainGuest=person==null;
        next();
      }));
    }
@@ -10451,7 +10453,7 @@ style.textContent+=`
      nested.ecwid_sso_profile=payload;
      nested.ecwid_script_defer=true;
      nested.ec={config:{navigation_scrolling:'DISABLED',baseUrl:SHOP+'/online-store'}};
-     nested._xnext_initialization_scripts=[{widgetType:'ProductBrowser',id:root.id,arg:['id='+root.id,'views=grid(1,1)','defaultCategoryId=191486349']}];
+     nested._xnext_initialization_scripts=[{widgetType:'ProductBrowser',id:root.id,arg:['id='+root.id,'views=grid(1,60)','defaultCategoryId=191486349']}];
      const script=doc.createElement('script');
      script.src='https://app.ecwid.com/script.js?126092259&data_platform=code';
      script.onerror=abort;
