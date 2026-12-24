@@ -1,0 +1,177 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>MagmaHookah Favorites</title></head><body><script>;(()=>{
+ 'use strict';
+ if(parent===window||parent!==top||location.origin!=='https://sitemap.magmahookah.com')return;
+ const SHOP='https://www.magmahookah.com',STORE=126092259;
+ const NAME='mh-signed-heart-v1', key=Symbol.for(NAME);
+ const positive=n=>Number.isSafeInteger(n)&&n>0;
+ const norm=x=>typeof x==='string'?x.trim().toLowerCase():'';
+ const productPage='.ec-store.ec-store__product-page';
+ const blocked='.ec-store__cart-page,.ec-store__checkout-page,.ec-store__order-confirmation-page';
+ if(window[key]||location.search||location.hash||!/^\/releases\/accounts\/[a-f0-9]{24}\/heart\.html$/.test(location.pathname)||
+   (location.ancestorOrigins?.length&&location.ancestorOrigins[0]!==SHOP))return;
+ window[key]=true;
+ let running=null;
+ function signInEmail(payload,uid){
+   // Validate shape and freshness. Only Ecwid can validate the signature.
+   if(typeof uid!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(uid)||
+      typeof payload!=='string'||payload.length>3000||!/^[A-Za-z0-9+/]+=* [a-f0-9]{64} [0-9]{10}$/.test(payload))return '';
+   const [data,,seconds]=payload.split(' ');
+   if(Math.abs(Date.now()/1000-Number(seconds))>60)return '';
+   try{
+     const info=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(data),c=>c.charCodeAt(0))));
+     const email=norm(info.profile?.email);
+     if(info.appClientId==='custom-app-126092259-4'&&info.userId===uid&&
+        Object.keys(info).length===3&&Object.keys(info.profile).length===1&&
+        email===info.profile.email&&email.length<=320&&/^[^\s@]+@[^\s@]+$/.test(email))return email;
+   }catch{}
+   return '';
+ }
+ const productMatches=(node,id)=>{
+   const ids=[...node.classList].filter(c=>/^ec-store__product-page--\d+$/.test(c));
+   return ids.length===1&&ids[0]==='ec-store__product-page--'+id;
+ };
+ addEventListener('message',ev=>{
+   if(ev.origin!==SHOP||ev.source!==parent||ev.data?.kind!==NAME||ev.ports.length!==1)return;
+   const port=ev.ports[0],{productId,save,customerId,uid,payload}=ev.data;
+   let stage='identity';const reply=status=>{try{port.postMessage({status,productId,save,stage})}catch{}finally{port.close()}};
+   if(!positive(productId)||!positive(customerId)||typeof save!=='boolean')return reply('unavailable');
+   if(running)return reply('busy');
+   const email=signInEmail(payload,uid);
+   const validApi=api=>Number(api?.getOwnerId?.())===STORE&&typeof api.Customer?.get==='function';
+   if(!email)return reply('unavailable');
+   const end=Date.now()+27000;
+   let nested=window,doc=document,store,loaded=false,requested=false,completed=false,clicked=false;
+   let clickedAt=0,knownNested=false,stableAt=0,previous=null,delay,deadline,watch;
+   const step=s=>{stage=s;port.postMessage({progress:s})};
+   const abort=(why)=>{if(typeof why==='string')stage+='-'+why;finish('unavailable')};
+   const pageKind=p=>['CART','PRODUCT','CATEGORY','FAVORITES','SIGN_IN','ACCOUNT','CHECKOUT','SEARCH','ORDERS'].includes(p?.type)?p.type:'other';
+   function afterClick(p){
+     if(!clicked)return false;
+     // Ecwid can emit an additional view event as the favorite is saved.
+     // Never repeat a toggle or follow a link. Keep the request alive until
+     // the shopper's record can be checked, even if a dialog hides the heart.
+     stage='clicked-'+pageKind(p);
+     return true;
+   }
+   function finish(status){
+     if(completed)return;
+     completed=true;
+     running=true;
+     clearTimeout(delay);clearTimeout(deadline);clearInterval(watch);
+     removeEventListener('pagehide',abort);removeEventListener('hashchange',abort);removeEventListener('popstate',abort);
+     port.onmessage=port.onmessageerror=null;
+     try{if(nested)nested.ecwid_sso_profile=''}catch{}
+     try{doc.body.replaceChildren()}catch{}
+     reply(status);
+   }
+   function active(){
+     if(completed)return false;
+     if(Date.now()>=end){finish('timeout');return false}
+     if(store&&store!==window.Ecwid){abort('context');return false}
+     return true;
+   }
+   function guard(fn){
+     return (...args)=>{try{if(active())fn(...args)}catch{abort('exception')}};
+   }
+   function later(fn,ms=100){clearTimeout(delay);delay=setTimeout(guard(fn),ms)}
+   function identity(person){
+     return person&&person.ownerId===STORE&&person.id===customerId&&norm(person.email)===email;
+   }
+   function checkMember(next){
+       if(!validApi(store))return abort('api');
+       store.Customer.get(guard(person=>{
+         if(person===null&&!knownNested){if(stage!=='guest')step('guest');return later(probe)}
+         if(!identity(person))return finish('different');
+         knownNested=true;if(!clicked&&stage!=='control')step('control');
+         next();
+       }));
+   }
+   function button(){
+     const roots=doc.querySelectorAll(productPage);
+     if(roots.length!==1||!productMatches(roots[0],productId)||doc.querySelector(blocked))return null;
+     const side='.product-details__sidebar .favorite-product ';
+     const buttons=[...roots[0].querySelectorAll(side+'.favorite-product__button-add button,'+side+'.favorite-product__button-saved button')]
+       .filter(b=>!b.disabled&&!b.closest('[hidden],[aria-disabled=true],[aria-hidden=true]')&&b.getClientRects().length&&nested.getComputedStyle(b).visibility==='visible');
+     if(buttons.length!==1)return null;
+     const node=buttons[0];
+     return {node,saved:!!node.closest('.favorite-product__button-saved')};
+   }
+   function probe(){
+     if(!loaded)return;
+     checkMember(()=>{
+       const state=button();
+       if(clicked&&Date.now()-clickedAt>3800){
+        if(!state)stage+='-hidden';
+        else if(state.saved!==save)stage+='-unchanged';
+        return finish('timeout');
+       }
+       if(!state){stableAt=0;previous=null;return later(probe)}
+       if(!previous||state.node!==previous.node||state.saved!==previous.saved){
+         previous=state;stableAt=Date.now();return later(probe);
+       }
+       if(Date.now()-stableAt<300)return later(probe);
+       if(state.saved===save)return finish('done');
+       if(clicked)return later(probe);
+       // Yield once for cancel or navigation, then recheck the signed-in customer and the exact target.
+       later(()=>checkMember(()=>{
+         const final=button();
+         if(!final||!loaded||final.node!==state.node||final.saved!==state.saved||clicked)return abort();
+         step('clicked');clicked=true;clickedAt=Date.now();stableAt=0;previous=null;
+         final.node.click();
+         if(!completed)later(probe);
+       }),25);
+     });
+   }
+   function mount(){
+     if(!signInEmail(payload,uid))return abort();
+     step('widget');
+     const root=doc.createElement('div');root.id='mh-member-favorite';doc.body.append(root);
+     nested.ecwid_sso_profile=payload;
+     nested.ecwid_script_defer=true;
+     nested.ec={config:{navigation_scrolling:'DISABLED',baseUrl:SHOP+'/online-store'}};
+     nested._xnext_initialization_scripts=[{widgetType:'ProductBrowser',id:root.id,arg:['id='+root.id,'views=grid(1,60)','defaultCategoryId=191486349']}];
+     const script=doc.createElement('script');
+     script.src='https://app.ecwid.com/script.js?126092259&data_platform=code';
+     script.onerror=abort;
+     script.onload=guard(()=>{
+       step('script');store=nested.Ecwid;
+       if(!store?.init)return abort();
+       const started=!store.OnPageLoaded?.add;
+       if(started)store.init();
+       if(!store.OnPageLoaded?.add)return abort();
+       store.OnSetProfile?.add?.(guard(person=>{
+         if((person||knownNested)&&!identity(person))finish('different');
+       }));
+       store.OnPageLoad?.add?.(p=>{
+         if(!completed&&loaded&&(p?.type!=='PRODUCT'||String(p.productId)!==String(productId))){
+           if(afterClick(p))return false;
+           abort('route');
+         }
+         return true;
+       });
+       store.OnPageLoaded.add(guard(p=>{
+         if(!validApi(store))return abort('api');
+         if(p?.type==='PRODUCT'&&String(p.productId)===String(productId)){
+           if(!loaded){step('product');loaded=true;later(probe,0)}
+           return;
+         }
+         if(!loaded&&!requested&&p?.type==='CATEGORY'){
+           step('opening');requested=true;store.openPage('product',{id:productId});return;
+         }
+         if(!afterClick(p))abort(pageKind(p));
+       }));
+       if(!started)store.init();
+     });
+     doc.head.append(script);
+   }
+   running=finish;
+   port.onmessageerror=abort;
+   port.onmessage=ev=>{if(ev.data==='cancel')abort('cancel')};
+   addEventListener('pagehide',abort);
+   deadline=setTimeout(()=>finish('timeout'),27000);
+   watch=setInterval(guard(()=>{}),200);
+   guard(mount)();
+ });
+ parent.postMessage({kind:NAME+'-ready'},SHOP);
+})();
+</script></body></html>
