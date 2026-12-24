@@ -10558,3 +10558,78 @@ style.textContent+=`
 })();
 
 // MAGMA member favorites end
+
+// MAGMA rewards pilot start
+;(()=>{
+ if(parent!==top||window===top||location.origin!=='https://wix.ecwid.com'||new URL(location.href).searchParams.get('compId')!=='TPASection_mhdutxbi')return;
+ const origin='https://www.magmahookah.com',eligible=new Set([801297616,801292662,799800869,802843758,802846251,802846252,799800613,802815274,802825251,802813029,802815276,802813015,802813016,802812513]);
+ const keyName=Symbol.for('mh.rewards.pilot.store.v1');
+ if(window[keyName]||Date.now()>=Date.parse('2027-01-07T13:31:15Z'))return;
+ window[keyName]=true;
+ function ready(){parent.postMessage({type:'mh:rewards-ready'},origin)}
+ let active=false;
+ addEventListener('message',event=>{
+  if(event.source!==parent||event.origin!==origin||event.data?.type!=='mh:pilot-enable')return;
+  if(!active){active=true;start()}
+  ready()
+ });
+ parent.postMessage({type:'mh:pilot-frame'},origin);
+ function start(){
+ const node=document.createElement('div'),root=node.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
+ node.style.cssText='display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;clear:both';
+ root.innerHTML='<style>*{box-sizing:border-box}section{font:13px/1.5 Sora,system-ui;color:white;background:linear-gradient(125deg,#280e19,#4d0d21);padding:14px;border:1px solid #923449;border-radius:15px;margin:10px 0;text-align:left;white-space:normal}small{color:#ffabc0;font-size:11px}b{display:block;font-size:16px}select,button{background:#1c0b11;color:white;border:1px solid #a34153;border-radius:10px;font:inherit;padding:10px;max-width:100%;cursor:pointer}button{background:#bd1037}button:disabled{opacity:.6}p{margin:8px 0}div{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}select,button{flex:auto}</style><section><small>MAGMA REWARDS · TEST ONLY</small><b></b><p></p><div><select aria-label="Test reward"></select><button type="button">Test redemption</button></div><span role="status"></span><footer>Preview only. Your real checkout total stays unchanged.</footer></section>';
+ let state,cart,busy,error,locked=false,key,seq=0,bound,submitted;
+ function show(){
+  const anchor=[...document.querySelectorAll('.ec-cart__credits-and-coupons,.ec-cart-coupon,.ec-cart__sidebar-inner,.ec-cart-step--current .ec-cart-step__body')].find(e=>e.getClientRects().length&&!e.closest('[hidden]'));
+  if(!anchor||!state||!cart?.items?.length){node.remove();return}
+  if(anchor!==node.parentNode)anchor.append(node);
+  const total=Math.round(cart.subtotal*100),items=cart.items.map(i=>({id:i.product?.id,price:i.product?.price,qty:i.quantity}));
+  const valid=!cart.couponName&&!cart.isPricesIncludeTax&&items.every(i=>eligible.has(i.id)&&Number.isInteger(i.qty)&&i.qty>0)&&items.reduce((s,i)=>s+Math.round(i.price*100)*i.qty,0)===total;
+  const max=valid?Math.max(0,Math.min(1000,Math.floor(state.balance/100),Math.floor(total/500))):0;
+  const tag=JSON.stringify([items,total,state.revision,valid,cart.cartId]);
+  const select=q('select');
+  if(tag!==key){
+   key=tag;select.replaceChildren(new Option('Earn only',0));
+   for(let i=1;i<=max;i++)select.add(new Option(i*100+' pts · $'+i*5+' off',i*100));
+   select.value=String(max*100)
+  }
+  const points=Number(select.value),net=total-points*5;
+  q('b').textContent=state.balance+' test points';
+  q('p').textContent=valid?'Test subtotal $'+(net/100).toFixed(2)+' · Earn '+Math.floor(net/100)+' points':cart.couponName?'Promo active. Rewards cannot be combined.':'Use only eligible accessories for this test.';
+  q('div').style.display=valid?'flex':'none';
+  q('button').disabled=select.disabled=busy||locked||submitted===JSON.stringify([items,total,cart.cartId]);
+  q('button').textContent=points?'Test redemption':'Test earning';
+  if(error?.startsWith('Update'))submitted=null; q('span').textContent=busy?'Updating…':error||'';
+  q('button').onclick=()=>{
+   if(!valid||busy||locked)return;
+   const before=key;locked=true;show();
+   window.Ecwid.Cart.get(fresh=>{
+    cart=fresh;locked=false;show();
+    if(!node.isConnected||before!==key||!state||busy)return;
+    submitted=JSON.stringify([items,total,cart.cartId]);show();
+    parent.postMessage({type:'mh:rewards-pay',payload:{items,points,subtotal:cart.subtotal,revision:state.revision,promo:false,taxIncluded:false}},origin)
+   });
+   setTimeout(()=>{locked=false;show()},4500)
+  }
+ }
+ q('select').onchange=show;
+ addEventListener('message',e=>{
+  if(e.origin!==origin||e.source!==parent||e.data?.type!=='mh:rewards-view')return;
+  ({state,busy,error}=e.data);if(!state)node.remove();else{show();refresh()}
+ });
+ function refresh(){
+  const api=window.Ecwid;
+  if(!api?.Cart?.get)return;
+  if(api.OnCartChanged?.add&&bound!==api){bound=api;api.OnCartChanged.add(c=>{seq++;cart=c;show()})}
+  const i=++seq;api.Cart.get(c=>{if(seq===i){cart=c;show()}})
+ }
+ function tick(){
+  if(!state)return;
+  else if(!cart||!node.isConnected&&document.querySelector('.ec-cart__sidebar,.ec-cart-step--current'))refresh();
+  if(state&&!node.isConnected)show()
+ }
+ setInterval(tick,1200);tick()
+ }
+})()
+;
+// MAGMA rewards pilot end
