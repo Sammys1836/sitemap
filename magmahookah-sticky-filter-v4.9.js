@@ -10592,7 +10592,7 @@ style.textContent+=`
  function position(){
   const cart=get(checkout+' .ec-cart'),side=get('.ec-cart__sidebar-inner',cart),steps=get('[data-mh-steps]');
   if(!cart||!side)return;
-  const move=(e,n)=>{if(e&&e.style.translate!==('0px '+n+'px'))e.style.translate='0px '+n+'px'};
+  const move=(e,n)=>{if(e){const v=n?'0px '+n+'px':'';if(e.style.translate!==v)e.style.translate=v}};
   const origin=e=>e.getBoundingClientRect().top-(parseFloat(e.style.translate?.split(' ')[1])||0);
   const stop=cart.getBoundingClientRect().bottom;
   const dy=(e,y)=>Math.max(0,Math.floor(Math.min(y-origin(e),stop-e.offsetHeight-origin(e))));
@@ -10726,8 +10726,8 @@ style.textContent+=`
  for(const n of ['invalid','pagehide','pageshow','popstate'])addEventListener(n,()=>{release();clearRate();queueMicrotask(render)},true);
  addEventListener('change',e=>{if(e.target.matches?.('.ec-cart-item__count select,'+radio))queueMicrotask(render)},true);
  addEventListener('resize',render);
- let pending=false;
- new MutationObserver(()=>{if(!pending){pending=true;queueMicrotask(()=>{pending=false;render()})}}).observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','data-mh-stage','data-magma-shipping-choice','aria-invalid']});
+ let pending=false,dirty=false;
+ new MutationObserver(records=>{if(busy&&records.some(m=>m.attributeName==='aria-invalid')){render();return}if(pending){dirty=true;return}pending=true;requestAnimationFrame(()=>{pending=false;if(dirty){dirty=false;render()}});render()}).observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','data-mh-stage','data-magma-shipping-choice','aria-invalid']});
  render()
  }
 })();
