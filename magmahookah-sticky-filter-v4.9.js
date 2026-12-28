@@ -1066,6 +1066,36 @@
     }
   }
 }`;
+  // Center wrapped rows in the Wix mobile store, including landscape.
+  if (new URLSearchParams(location.search).get('deviceType') === 'mobile') {
+    crumbStyle.textContent += `
+@layer mhBreadcrumbs {
+  @media screen {
+    ${crumbTrail} {
+      text-align: center !important;
+      justify-content: center !important;
+    }
+    ${crumbTrail} > ${crumbItem} {
+      text-align: center !important;
+    }
+    ${crumbTrail} > :is(.magma-current-crumb-v86,.magma-stage351-current) {
+      text-wrap: balance !important;
+    }
+    /* Keep the red chevron in the centered line instead of at the card edge. */
+    @supports selector(:has(+ *)) {
+      ${followingCrumb} {
+        padding-inline-start: 0 !important;
+      }
+      ${followingCrumb}::before {
+        position: static !important;
+        display: inline-block !important;
+        vertical-align: .12em !important;
+        margin: 0 7px 0 5px !important;
+      }
+    }
+  }
+}`;
+  }
   document.head.appendChild(crumbStyle);
 
   const currentClass = 'magma-current-crumb-v86';
