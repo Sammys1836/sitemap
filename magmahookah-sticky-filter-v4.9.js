@@ -6000,6 +6000,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  const panel='.ec-store .ec-footer:not([hidden],[aria-hidden="true"]):has(> .ec-footer__row > .ec-footer__cell > '+button+')';
  const cell=panel+' > .ec-footer__row > .ec-footer__cell';
  const link=cell+' > '+button;
+ const cartCell=cell.replace('.ec-store ','.ec-store.ec-store__cart-page:not(.ec-store__checkout-page) ');
  style.textContent=`@layer mhShortcuts {
  @media screen {
   ${panel} {
@@ -6073,12 +6074,12 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  @media screen and (max-width:679px) {
   ${panel} {--mh-tile:26%}
  }
- @media screen and (max-width:767.98px) {
+ @media screen and (max-width:439px) {
   /* The mobile cart already omits Search and Cart. Give longer counts more room. */
-  .ec-store__cart-page:not(.ec-store__checkout-page) .ec-footer > .ec-footer__row > .ec-footer__cell:has(> a.footer__link--favorites) {
-   flex:1.32 1 0px!important;
+  ${cartCell}:has(> a.footer__link--favorites) {
+   flex:1.42 1 0px!important;
   }
-  .ec-store__cart-page:not(.ec-store__checkout-page) .ec-footer > .ec-footer__row > .ec-footer__cell:has(> a:is(.footer__link--my-account,.footer__link--track-order)) {
+  ${cartCell}:has(> a:is(.footer__link--my-account,.footer__link--track-order)) {
    flex-basis:0px!important;
   }
  }
