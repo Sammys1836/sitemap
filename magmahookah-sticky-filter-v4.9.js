@@ -1066,7 +1066,8 @@
     }
   }
 }`;
-  // Center wrapped rows in the Wix mobile store, including landscape.
+  // Let the last category share the product row on phones. Keep every native link.
+  let fitMobileTrails;
   if (new URLSearchParams(location.search).get('deviceType') === 'mobile') {
     crumbStyle.textContent += `
 @layer mhBreadcrumbs {
@@ -1074,15 +1075,23 @@
     ${crumbTrail} {
       text-align: center !important;
       justify-content: center !important;
+      text-wrap: balance !important;
+    }
+    ${crumbTrail}.magma-stage351-trail {
+      padding-inline: 8px !important;
+      line-height: 1.8 !important;
     }
     ${crumbTrail} > ${crumbItem} {
       text-align: center !important;
     }
-    ${crumbTrail} > :is(.magma-current-crumb-v86,.magma-stage351-current) {
-      text-wrap: balance !important;
-    }
-    /* Keep the red chevron in the centered line instead of at the card edge. */
     @supports selector(:has(+ *)) {
+      ${crumbTrail} > :is(.magma-current-crumb-v86,.magma-stage351-current):not([hidden]) {
+        display: inline-block !important;
+        width: auto !important;
+        flex: 0 1 auto !important;
+        margin: 0 !important;
+        text-wrap: balance !important;
+      }
       ${followingCrumb} {
         padding-inline-start: 0 !important;
       }
@@ -1090,11 +1099,127 @@
         position: static !important;
         display: inline-block !important;
         vertical-align: .12em !important;
-        margin: 0 7px 0 5px !important;
+        margin: 0 5px 0 3px !important;
+      }
+      ${crumbTrail} > button.mh-path-more {
+        display: inline-block !important;
+        box-sizing: border-box !important;
+        width: 30px !important;
+        height: 24px !important;
+        margin: -2px 0 -2px 6px !important;
+        vertical-align: middle !important;
+        padding: 0 !important;
+        border: 1px solid #ff426747 !important;
+        border-radius: 8px !important;
+        background: #ff315e14 !important;
+        color: #ff7795 !important;
+        font: 600 13px/22px Sora,Arial,sans-serif !important;
+        text-align: center !important;
+        -webkit-text-fill-color: currentColor !important;
+        cursor: pointer !important;
+      }
+      ${crumbTrail} > button.mh-path-more:focus-visible {
+        outline: 2px solid #ff6486 !important;
+        outline-offset: 1px !important;
+      }
+      ${crumbTrail}[data-mh-flow] > ${crumbItem}:last-child:not([hidden]) {
+        display: inline !important;
+      }
+      ${crumbTrail} > button.mh-path-more[hidden],
+      ${crumbTrail}:has(> button.mh-path-more[aria-expanded="false"]) > ${crumbItem}[data-mh-fold] {
+        display: none !important;
       }
     }
   }
 }`;
+
+    // Measure only when content or available space changes. Collapse intermediate
+    // levels only if the actual rendered trail needs a third line.
+    const fitted = new WeakMap();
+    const resize = window.ResizeObserver && new ResizeObserver(entries => {
+      for (const {target} of entries) {
+        const state = fitted.get(target);
+        if (state && state.width !== target.clientWidth) state.dirty = true;
+      }
+      schedule();
+    });
+    const invalidate = () => {
+      document.querySelectorAll(crumbTrail).forEach(t => {
+        const state = fitted.get(t);
+        if (state) state.dirty = true;
+      });
+      schedule();
+    };
+    document.fonts?.addEventListener('loadingdone', invalidate);
+    if (!resize) window.addEventListener('resize', invalidate);
+
+    function togglePath(button, expanded) {
+      button.setAttribute('aria-expanded', String(expanded));
+      button.setAttribute('aria-label', expanded ? 'Collapse breadcrumb path' : 'Show full breadcrumb path');
+      const icon = expanded ? '−' : '•••';
+      if (button.textContent !== icon) button.textContent = icon;
+    }
+
+    function fit(trail) {
+      const items = Array.from(trail.children).filter(el => el.matches(crumbItem) && !el.hidden);
+      const key = trail.className + '\n' + items.map(el => el.textContent).join('\n');
+      const prev = fitted.get(trail);
+      const button = trail.querySelector(':scope > button.mh-path-more');
+      if (prev?.key === key && !prev.dirty && prev.button === button && prev.items.length === items.length &&
+          items.every((item,i) => item === prev.items[i])) return;
+      if (!prev) resize?.observe(trail);
+      const state = {key,items,button,width:trail.clientWidth};
+      fitted.set(trail,state);
+      const expanded = prev?.key === key && button?.getAttribute('aria-expanded') === 'true';
+      if (button) button.hidden = true;
+      for (const el of items) el.removeAttribute('data-mh-fold');
+      trail.removeAttribute('data-mh-flow');
+      if (items.length < 2 || !state.width || !trail.clientHeight) return;
+
+      const style = getComputedStyle(trail);
+      const limit = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+                    2.35 * parseFloat(style.lineHeight);
+      const fits = () => trail.clientHeight <= limit && trail.scrollWidth <= trail.clientWidth + 1;
+      if (fits()) return;
+      const more = button || document.createElement('button');
+      if (!button) {
+        more.type = 'button';
+        more.className = 'mh-path-more';
+        more.addEventListener('click', () => togglePath(more, more.getAttribute('aria-expanded') !== 'true'));
+        state.button = more;
+      }
+      if (items[0].nextElementSibling !== more) items[0].after(more);
+      more.hidden = false;
+      togglePath(more, false);
+      for (const parent of items.slice(1,-1)) {
+        parent.setAttribute('data-mh-fold','');
+        if (fits()) break;
+      }
+      // A long product name can span both lines beside the disclosure.
+      if (!fits()) trail.setAttribute('data-mh-flow','');
+      if (!fits()) items[0].setAttribute('data-mh-fold','');
+      if (!fits()) {
+        // At large text sizes even the title alone may exceed two rows.
+        items[0].removeAttribute('data-mh-fold');
+        items[items.length-1].setAttribute('data-mh-fold','');
+        const nearest = items[items.length-2];
+        if (nearest !== items[0]) {
+          nearest.removeAttribute('data-mh-fold');
+          if (!fits()) {
+            items[0].setAttribute('data-mh-fold','');
+            if (!fits()) {
+              nearest.setAttribute('data-mh-fold','');
+              items[0].removeAttribute('data-mh-fold');
+            }
+          }
+        }
+        if (!fits()) items[0].setAttribute('data-mh-fold','');
+      }
+      if (expanded) togglePath(more, true);
+    }
+    if (window.CSS?.supports('selector(:has(+ *))')) {
+      fitMobileTrails = () => document.querySelectorAll(crumbTrail).forEach(fit);
+    }
   }
   document.head.appendChild(crumbStyle);
 
@@ -1181,7 +1306,10 @@
   function schedule() {
     if (queued) return;
     queued = true;
-    window.requestAnimationFrame(render);
+    window.requestAnimationFrame(() => {
+      render();
+      if (fitMobileTrails) fitMobileTrails();
+    });
   }
 
   function attachRoot() {
