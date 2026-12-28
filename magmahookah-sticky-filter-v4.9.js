@@ -5990,8 +5990,111 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
 })();
 
 
-/* MAGMA mobile V1.5 — native shortcut alignment and account/cart copy markers.
- * Presentation only. No link targets, order data, authentication or checkout state changes.
+/* Fusion shortcuts. Keep Ecwid's anchors, counts and mobile cart visibility. */
+(function magmaStoreShortcuts(){
+ 'use strict';
+ if(document.getElementById('mh-store-shortcuts'))return;
+ const style=document.createElement('style');
+ style.id='mh-store-shortcuts';
+ const button='a.ec-footer__link:is(.footer__link--all-products,.footer__link--my-account,.footer__link--track-order,.footer__link--favorites,.footer__link--shopping-cart):not([hidden],[aria-hidden="true"])';
+ const panel='.ec-store .ec-footer:not([hidden],[aria-hidden="true"]):has(> .ec-footer__row > .ec-footer__cell > '+button+')';
+ const cell=panel+' > .ec-footer__row > .ec-footer__cell';
+ const link=cell+' > '+button;
+ style.textContent=`@layer mhShortcuts {
+ @media screen {
+  ${panel} {
+   --mh-tile:0px; --mh-emblem:23px; --mh-legend:clamp(12px,1.46vw,14px); --mh-target:78px;
+   box-sizing:border-box!important; display:flex!important; flex-wrap:wrap!important;
+   align-items:stretch!important; justify-content:center!important; gap:8px!important;
+   width:100%!important; max-width:944px!important; min-width:0!important;
+   height:auto!important; margin:24px auto 18px!important; padding:10px!important;
+   border:1px solid #643040!important; border-radius:17px!important;
+   background:linear-gradient(112deg,#241820 0%,#17161c 35%,#17161c 70%,#30151f 100%)!important;
+   box-shadow:inset 0 1px 0 #ffffff08!important;
+  }
+  ${panel} > .ec-footer__row:not([hidden]) {display:contents!important}
+  ${panel} > .ec-currency-converter-element {flex-basis:100%!important}
+  ${cell} {
+   box-sizing:border-box!important; flex:1 1 var(--mh-tile)!important;
+   width:auto!important; min-width:0!important; max-width:none!important;
+   padding:0!important; margin:0!important; list-style:none!important;
+   background:none!important; border:0!important; box-shadow:none!important;
+  }
+  ${link} {
+   box-sizing:border-box!important; display:flex!important; flex-direction:column!important;
+   align-items:center!important; justify-content:center!important; gap:7px!important;
+   width:100%!important; min-width:0!important; max-width:none!important;
+   height:100%!important; min-height:var(--mh-target)!important; max-height:none!important;
+   margin:0!important; padding:10px 4px!important; border-radius:10px!important;
+   background:linear-gradient(155deg,#ffffff0c,#ffffff02),#1b1a20!important;
+   border:1px solid #403a44!important; box-shadow:none!important;
+   color:#f7f4f7!important; -webkit-text-fill-color:currentColor!important;
+   font:500 var(--mh-legend)/1.35 Sora,Arial,sans-serif!important; letter-spacing:0!important;
+   white-space:normal!important; text-align:center!important; text-decoration:none!important;
+   overflow-wrap:anywhere!important; word-break:normal!important; touch-action:manipulation;
+  }
+  ${link}::after {content:none!important; display:none!important}
+  ${link} > .svg-icon, ${link} > .svg-icon svg {
+   display:flex!important; align-items:center!important; justify-content:center!important;
+   position:static!important; inset:auto!important; transform:none!important; flex:none!important;
+   width:var(--mh-emblem)!important; height:var(--mh-emblem)!important;
+   min-width:0!important; min-height:0!important; max-width:none!important; max-height:none!important;
+   margin:0!important; padding:0!important; color:#ff4068!important; opacity:1!important;
+  }
+  ${link} svg [fill="currentColor"] {fill:currentColor!important}
+  ${link}:is(:active,:focus-visible,[aria-current="page"]) {
+   color:#fff!important; background:#381a26!important; border-color:#fc4169!important;
+  }
+  ${link}:focus-visible {outline:2px solid #ff91ac!important; outline-offset:1px!important}
+ }
+ @media screen and (hover:hover) and (pointer:fine) {
+  ${link}:hover {color:#fff!important; border-color:#ed3f65!important; background:#321d28!important}
+  ${link}:hover > .svg-icon svg {color:#ff7796!important}
+ }
+ @media screen and (prefers-reduced-motion:no-preference) {
+  ${link} {transition:background-color .15s,border-color .15s,color .15s!important}
+ }
+ @media screen and (max-width:767.98px) {
+  ${panel} {
+   --mh-legend:clamp(11px,3.2vw,13px); --mh-emblem:20px; --mh-target:64px;
+   border-radius:14px!important; padding:7px!important; gap:6px!important;
+   margin:16px auto 12px!important;
+  }
+  ${link} {gap:5px!important; padding:8px 3px!important; border-radius:8px!important}
+  ${link}[data-magma-mobile15-nav-label] {font-size:0!important; line-height:0!important; gap:3px!important}
+  ${link}[data-magma-mobile15-nav-label]::after {
+   content:attr(data-magma-mobile15-nav-label)!important;
+   content:attr(data-magma-mobile15-nav-label) / ""!important; display:block!important;
+   position:static!important; margin:0!important; padding:0!important; min-width:0!important;
+   max-width:100%!important; font:500 var(--mh-legend)/1.35 Sora,Arial,sans-serif!important;
+   color:inherit!important; white-space:normal!important; overflow-wrap:anywhere!important;
+  }
+ }
+ @media screen and (max-width:679px) {
+  ${panel} {--mh-tile:26%}
+ }
+ @media screen and (max-width:767.98px) {
+  /* The mobile cart already omits Search and Cart. Give longer counts more room. */
+  .ec-store__cart-page:not(.ec-store__checkout-page) .ec-footer > .ec-footer__row > .ec-footer__cell:has(> a.footer__link--favorites) {
+   flex:1.32 1 0px!important;
+  }
+  .ec-store__cart-page:not(.ec-store__checkout-page) .ec-footer > .ec-footer__row > .ec-footer__cell:has(> a:is(.footer__link--my-account,.footer__link--track-order)) {
+   flex-basis:0px!important;
+  }
+ }
+ @media screen and (min-width:768px) and (max-width:880px) {
+  ${link} {padding-inline:2px!important}
+ }
+ @media screen and (forced-colors:active) {
+  ${panel}, ${link} {border-color:ButtonText!important}
+  ${link}:focus-visible {outline-color:Highlight!important}
+ }
+}`;
+ (document.head||document.documentElement).appendChild(style);
+})();
+
+/* MAGMA mobile V1.5 — shortcut alignment and account/cart copy markers.
+ * Share the existing renderer with the desktop Track Orders link.
  */
 (function magmaMobileAccountUtility15(){
  'use strict';
@@ -5999,20 +6102,26 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
  const mobile=matchMedia('(max-width:767.98px)'),prefix='data-magma-mobile15';
  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
- const types={'footer__link--all-products':'Search Products','footer__link--my-account':'My Account','footer__link--track-order':'Track Orders','footer__link--favorites':'Favorites','footer__link--shopping-cart':'Shopping Cart'};
+ const types={'footer__link--all-products':'Search','footer__link--my-account':'Account','footer__link--track-order':'Orders','footer__link--favorites':'Favorites','footer__link--shopping-cart':'Cart'};
  const navSel=Object.keys(types).map(c=>'a.'+c).join(',');
  let marks=new Map(),observer,frame=0,disposed=false;
  function render(){
   frame=0;if(disposed)return;
   const wanted=new Map();
   function mark(e,k,v=''){if(!e)return;const a=prefix+'-'+k;if(!wanted.has(e))wanted.set(e,new Set());wanted.get(e).add(a);if(e.getAttribute(a)!==v)e.setAttribute(a,v);}
+  // Ecwid gives both links /account. Use Magma's orders URL so the account
+  // bridge, keyboard activation, and opening in a new tab agree.
+  const account='https://www.magmahookah.com/online-store/account';
+  for(const a of document.querySelectorAll('.ec-store .ec-footer a.footer__link--track-order[href]')){
+   if(a.href===account||a.href===account+'/')a.href=account+'?mhTab=orders&mhShop=m2';
+  }
   if(mobile.matches)for(const root of document.querySelectorAll('.ec-store')){
    const cart=root.matches('.ec-store__cart-page:not(.ec-store__checkout-page)');
    for(const footer of root.querySelectorAll('.ec-footer')){
     for(const link of footer.querySelectorAll(navSel)){
      const type=Object.keys(types).find(c=>link.classList.contains(c));if(!type)continue;
      const raw=norm(link.textContent),count=raw.match(/\(\s*(\d+)\s*\)/);
-     const label=cart?({'footer__link--my-account':'Account','footer__link--track-order':'Orders','footer__link--all-products':'Search','footer__link--shopping-cart':'Cart'}[type]||types[type]):types[type];
+     const label=types[type];
      mark(link,'shortcut',type);
      // Only replace visual text if native accessible text is still present.
      if(raw&&link.children.length===1&&link.firstElementChild.matches('.svg-icon'))mark(link,'nav-label',label+(count&&/favorites|shopping-cart/.test(type)?' ('+count[1]+')':''));
@@ -6059,7 +6168,7 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
   for(const [e,attrs] of marks)for(const a of attrs)if(!wanted.get(e)?.has(a))e.removeAttribute(a);marks=wanted;
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(render);}
- function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-current']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
+ function start(){if(disposed)return;observer=new MutationObserver(schedule);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','aria-current','href']});mobile.addEventListener?.('change',schedule);window.addEventListener('pageshow',schedule);schedule();}
  window[key]={version:'mobile-account-utility-v1.5',diagnostics:()=>({mobile:mobile.matches,shortcuts:document.querySelectorAll('['+prefix+'-shortcut]').length,accountPanels:document.querySelectorAll('[data-magma-account63-left],[data-magma-account63-right]').length,emailCopy:document.querySelectorAll('['+prefix+'-email-copy]').length}),dispose(){disposed=true;observer?.disconnect();if(frame)cancelAnimationFrame(frame);mobile.removeEventListener?.('change',schedule);window.removeEventListener('pageshow',schedule);for(const [e,attrs] of marks)for(const a of attrs)e.removeAttribute(a);marks.clear();delete window[key];}};
  if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
