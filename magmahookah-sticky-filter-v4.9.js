@@ -972,6 +972,102 @@
   if (window.__magmaBreadcrumbV86) return;
   window.__magmaBreadcrumbV86 = true;
 
+  // The catalog and full themes share this entry point. Leave native links and page visibility intact.
+  const crumbTrail = '.ec-store :is(.ec-breadcrumbs,.breadcrumbs)';
+  const crumbItem = ':is(a,.breadcrumbs__link,.magma-stage361-crumb,.magma-current-crumb-v86,[aria-current="page"])';
+  const followingCrumb = `${crumbTrail} > :is(a,.breadcrumbs__link) ~ ${crumbItem}`;
+  const crumbStyle = document.createElement('style');
+  crumbStyle.id = 'mh-breadcrumbs';
+  crumbStyle.textContent = `@layer mhBreadcrumbs {
+  @media screen {
+    ${crumbTrail} {
+      --mh-crumb-gap: 24px;
+      font: 500 13px/1.65 Sora,Arial,sans-serif !important;
+      color: #f7f4f6 !important;
+      letter-spacing: 0 !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+      flex-wrap: wrap !important;
+      column-gap: 0 !important;
+    }
+    ${crumbTrail} :is(a,.breadcrumbs__link,.breadcrumbs__item,.ec-breadcrumbs__item,.magma-current-crumb-v86,.magma-stage361-crumb,[aria-current="page"]) {
+      font: inherit !important;
+      letter-spacing: inherit !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+      word-break: normal !important;
+      -webkit-text-fill-color: currentColor !important;
+    }
+    ${crumbTrail} a {
+      color: #c3bec8 !important;
+      text-decoration: none !important;
+    }
+    ${crumbTrail} :is([aria-current="page"],.magma-current-crumb-v86,.magma-stage351-current,.breadcrumbs__link--last:last-child) {
+      color: #faf7f9 !important;
+      font-weight: 600 !important;
+    }
+    ${crumbTrail} a[href]:is(:hover,:focus-visible) {
+      color: #ff6486 !important;
+      text-decoration: underline !important;
+      text-underline-offset: 3px !important;
+    }
+    ${crumbTrail} a[href]:focus-visible {
+      outline: 2px solid #ff6486 !important;
+      outline-offset: 2px !important;
+      border-radius: 3px !important;
+    }
+
+    @supports selector(:has(+ *)) {
+      /* Keep each chevron with its label when the trail wraps. */
+      ${crumbTrail} > :is(.breadcrumbs__delimiter,.magma-stage35-crumb-separator):has(+ ${crumbItem}) {
+        display: none !important;
+      }
+      ${crumbTrail} > ${crumbItem}:not([hidden]) {
+        display: inline-block !important;
+        box-sizing: border-box !important;
+        vertical-align: baseline !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+      }
+      ${followingCrumb} {
+        position: relative !important;
+        padding-inline-start: var(--mh-crumb-gap) !important;
+      }
+      ${followingCrumb}::before {
+        content: "" !important;
+        display: block !important;
+        position: absolute !important;
+        inset: auto !important;
+        inset-inline-start: calc(var(--mh-crumb-gap)/2 - 4px) !important;
+        top: calc(.825em - 3px) !important;
+        box-sizing: border-box !important;
+        width: 6px !important;
+        height: 6px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-top: 2px solid #ff315e !important;
+        border-right: 2px solid #ff315e !important;
+        transform: rotate(45deg) !important;
+        pointer-events: none !important;
+      }
+    }
+  }
+  @media screen and (max-width: 767px) {
+    ${crumbTrail} {
+      --mh-crumb-gap: 18px;
+      font-size: 12px !important;
+    }
+    ${crumbTrail} > :is(.magma-current-crumb-v86,.magma-stage351-current):not([hidden]) {
+      display: block !important;
+      width: 100% !important;
+      flex-basis: 100% !important;
+      margin-block-start: 3px !important;
+    }
+  }
+}`;
+  document.head.appendChild(crumbStyle);
+
   const currentClass = 'magma-current-crumb-v86';
   const normalize = value =>
     (value || '').replace(/\s+/g, ' ').trim();
