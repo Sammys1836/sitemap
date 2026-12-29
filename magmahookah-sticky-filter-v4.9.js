@@ -11181,3 +11181,198 @@ addEventListener('message',e=>{
  if((title?.textContent.trim()&&price?.getClientRects().length)||main.querySelector('.product-details__sidebar .details-product-price__value')?.getClientRects().length)parent.postMessage({type:'mh:product-visible',id:e.data.id},host)
 });
 })();
+
+;(() => {
+  'use strict';
+  if (location.origin !== 'https://wix.ecwid.com' || !/^\/wix\/app\/(?:mobile|store)(?:\/|$)/.test(location.pathname) || parent === self) return;
+  const marker = Symbol.for('magma.musthave.directory.1');
+  if (window[marker]) return;
+  const category = '.ec-store__category-page--191486318';
+  const id = 'mh-musthave-flavors';
+  const firstPage = [795018842, 795018846, 795018858, 795018943, 795018944, 795018942, 795018941, 795031101, 795033084, 795018939, 795035368, 795018938, 795018921, 795018919, 795035364, 795033080, 795033050, 795018918, 795031097, 795033078, 795033079, 795031096, 795033076, 795035359, 795018913, 795031092, 795018912, 795031090, 795018911, 795035356, 795035355, 795035354, 795033073, 795033072, 795035353, 795031088, 795035352, 795035351, 795035350, 795031084, 795031086, 795018898, 795033062, 795033061, 795018897, 795018895, 795031071, 795033059, 795033058, 795033057, 795035299, 795018893, 795031062, 795035297, 795035296, 795031061, 795031060, 795031059, 795031057, 795033055];
+  const links = [
+  [
+    "Red Bomb",
+    "https://www.magmahookah.com/online-store/Musthave-Red-Bomb-125G-p795035286"
+  ],
+  [
+    "Red Tea",
+    "https://www.magmahookah.com/online-store/Musthave-Red-Tea-125G-p795035285"
+  ],
+  [
+    "Rocketman",
+    "https://www.magmahookah.com/online-store/Musthave-Rocketman-125G-p795033054"
+  ],
+  [
+    "Sea Buckthorn Tea",
+    "https://www.magmahookah.com/online-store/Musthave-Sea-Buckthorn-Tea-125G-p795018891"
+  ],
+  [
+    "Sour Apple",
+    "https://www.magmahookah.com/online-store/Musthave-Sour-Apple-125G-p795018890"
+  ],
+  [
+    "Sour Berries",
+    "https://www.magmahookah.com/online-store/Musthave-Sour-Berries-125G-p795031054"
+  ],
+  [
+    "Sour Tropic",
+    "https://www.magmahookah.com/online-store/Musthave-Sour-Tropic-125G-p795035278"
+  ],
+  [
+    "Space Flavor",
+    "https://www.magmahookah.com/online-store/Musthave-Space-Flavor-125G-p795031053"
+  ],
+  [
+    "Strawberry",
+    "https://www.magmahookah.com/online-store/Musthave-Strawberry-125G-p795031043"
+  ],
+  [
+    "Strawberry-Lychee",
+    "https://www.magmahookah.com/online-store/Musthave-Strawberry-Lychee-125G-p795031051"
+  ],
+  [
+    "Sweet Melon",
+    "https://www.magmahookah.com/online-store/Musthave-Sweet-Melon-125G-p795035269"
+  ],
+  [
+    "Sweet Peach",
+    "https://www.magmahookah.com/online-store/Musthave-Sweet-Peach-125G-p795035271"
+  ],
+  [
+    "Tipsy",
+    "https://www.magmahookah.com/online-store/Musthave-Tipsy-125G-p795035272"
+  ],
+  [
+    "Tropic Juice",
+    "https://www.magmahookah.com/online-store/Musthave-Tropic-Juice-125G-p795031048"
+  ],
+  [
+    "Unicorn Treats",
+    "https://www.magmahookah.com/online-store/Musthave-Unicorn-Treats-125G-p795035274"
+  ],
+  [
+    "Vanilla Cream",
+    "https://www.magmahookah.com/online-store/Musthave-Vanilla-Cream-125G-p795035275"
+  ],
+  [
+    "Violet",
+    "https://www.magmahookah.com/online-store/Musthave-Violet-125G-p795033046"
+  ],
+  [
+    "Watermelon",
+    "https://www.magmahookah.com/online-store/Musthave-Watermelon-125G-p795031049"
+  ],
+  [
+    "Yolka",
+    "https://www.magmahookah.com/online-store/Musthave-Yolka-125G-p795031050"
+  ]
+];
+  const sheet = `
+#mh-musthave-flavors {
+  display:block; margin:0 0 18px; padding:21px;
+  border:1px solid #55353e; border-radius:17px; box-sizing:border-box;
+  background:linear-gradient(120deg,#242329 0%,#18181c 55%,#301723 100%);
+  text-align:left; font-family:Sora,Arial,sans-serif; color:#fff;
+}
+#mh-musthave-flavors h2 {
+  font:700 22px/1.3 Sora,Arial,sans-serif; color:#fff; margin:0 0 16px;
+  padding:0; letter-spacing:-.025em; text-align:left; text-transform:none;
+}
+#mh-musthave-flavors ul {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;
+  list-style:none; margin:0; padding:0;
+}
+#mh-musthave-flavors li {
+  display:flex; list-style:none; min-width:0; margin:0; padding:0;
+}
+#mh-musthave-flavors a {
+  display:flex; flex:1; box-sizing:border-box; margin:0;
+  align-items:center; justify-content:space-between; min-width:0; gap:6px;
+  min-height:46px; padding:9px 11px; border-radius:10px;
+  scroll-margin-block:140px 100px; font:500 13.5px/1.4 Sora,Arial,sans-serif; color:#f8f6f7;
+  letter-spacing:normal; text-align:left; text-decoration:none; text-transform:none;
+  border:1px solid #45414a; background:#232329; overflow-wrap:anywhere;
+}
+#mh-musthave-flavors a::after { content:""; flex:0 0 6px; height:6px; transform:rotate(-45deg); border-right:1.5px solid #ff6481; border-bottom:1.5px solid #ff6481; }
+#mh-musthave-flavors a:focus-visible,#mh-musthave-flavors a:hover {
+  background:#391929; outline:2px solid #ff6883; outline-offset:0; color:white;
+}
+@media (max-width:820px) { #mh-musthave-flavors ul {grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:620px) {
+  #mh-musthave-flavors {padding:10px 16px; border-radius:14px}
+  #mh-musthave-flavors h2 {font-size:16px; margin:0 0 12px; text-align:center}
+  #mh-musthave-flavors ul {grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px}
+  #mh-musthave-flavors a {scroll-margin-block:100px 90px; font-size:11.5px; line-height:1.3; font-weight:500; padding:6px 5px; min-height:44px; text-align:center; justify-content:center; border-radius:8px}
+  #mh-musthave-flavors a::after {display:none}
+}
+@media (max-width:259px) { #mh-musthave-flavors ul {grid-template-columns:minmax(0,1fr)} }
+`;
+  function make() {
+    const nav = document.createElement('nav');
+    nav.id = id;
+    nav.setAttribute('aria-labelledby',id+'-label');
+    const style = document.createElement('style');
+    style.textContent = sheet;
+    const title = document.createElement('h2');
+    title.id = id+'-label';
+    title.textContent = 'More MustHave flavors';
+    const list = document.createElement('ul');
+    for (const [name, url] of links) {
+      const row = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_top';
+      a.textContent = name;
+      a.setAttribute('aria-label', name+' · MustHave 125G');
+      row.append(a);
+      list.append(row);
+    }
+    nav.append(style,title,list);
+    return nav;
+  }
+  function placement() {
+    const cat = document.querySelector(category);
+    if (!cat || !cat.getClientRects().length || cat.closest('[hidden],[aria-hidden="true"]')) return;
+    const pager = cat.querySelector('.ec-pager');
+    if (!pager?.querySelector('.pager__number--current[data-page-number="1"]')) return;
+    if (!/^1\s*[-–]\s*60\s+of\s+79\s+items$/i.test(pager.querySelector('.pager__count-pages')?.textContent?.trim() || '')) return;
+    if (cat.querySelector('#ec-products-sort')?.value !== 'nameAsc' || cat.querySelector('.ec-filters__applied:not(.ec-filters__applied--empty)')) return;
+    const cards = cat.querySelectorAll('.grid-product');
+    if (cards.length !== firstPage.length || !firstPage.every((pid,i) => cards[i].classList.contains('grid-product--id-'+pid))) return;
+    return pager;
+  }
+  function refresh() {
+    scheduled = 0;
+    const pager = placement();
+    const node = document.getElementById(id);
+    if (pager && node && pager.nextElementSibling === node) return;
+    if (node) node.remove();
+    if (pager) pager.after(make());
+  }
+  let scheduled = 0;
+  function queue() { if (!scheduled) scheduled = requestAnimationFrame(refresh); }
+  const relevant = '.ec-store, .ec-pager, .ec-grid, .grid-product, .ecwid-productBrowser, .ec-wrapper, #ProductBrowser-1';
+  const observer = new MutationObserver(records => {
+    for (const m of records) {
+      const target = m.target;
+      if (target.nodeType === 1 && (target.matches(relevant+', .pager__number, .ec-filters__applied') ||
+        target.closest('.ec-pager, #ec-products-sort, .ec-filters__applied'))) return queue();
+      if (m.type === 'childList' && [...m.addedNodes,...m.removedNodes].some(n =>
+        n.nodeType === 1 && (n.matches(relevant) || n.querySelector(category)))) return queue();
+    }
+  });
+  const onChange = e => { if (e.target.closest?.(category)) queue(); };
+  window[marker] = {dispose() {
+    observer.disconnect();
+    cancelAnimationFrame(scheduled);
+    removeEventListener('pageshow',queue);
+    document.removeEventListener('change',onChange,true);
+    document.getElementById(id)?.remove();
+    delete window[marker];
+  }};
+  observer.observe(document, {subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','aria-hidden']});
+  addEventListener('pageshow',queue);
+  document.addEventListener('change',onChange,true);
+  queue();
+})();
