@@ -11342,37 +11342,117 @@ addEventListener('message',e=>{
     if (cards.length !== firstPage.length || !firstPage.every((pid,i) => cards[i].classList.contains('grid-product--id-'+pid))) return;
     return pager;
   }
-  function refresh() {
-    scheduled = 0;
-    const pager = placement();
-    const node = document.getElementById(id);
-    if (pager && node && pager.nextElementSibling === node) return;
-    if (node) node.remove();
-    if (pager) pager.after(make());
+  // The approved category fragments come from Ecwid. The previous footer is
+  // retained only when no complete approved MustHave directory is available.
+  const definitions = [{"key":"mh-musthave-native","id":"191486318","summary":"More MustHave flavors 19","items":links.map(([n,u])=>[n,u,n+' · MustHave 125G'])},{"key":"mh-shisha-lines","id":"191136590","summary":"Shop by line 12","items":[["Element Air","Element-Air-c191487102","Element Air"],["Element Earth","Element-Earth-c191485086","Element Earth"],["Element Water","Element-Water-c191485085","Element Water"],["Sarma Classic Line","Sarma-Classic-Line-100G-c195767776","Sarma Classic Line 100G"],["Sarma Hard Line","Sarma-Hard-Line-100G-c195771037","Sarma Hard Line 100G"],["Sarma Soft Line","Sarma-Soft-Line-100G-c203505551","Sarma Soft Line 100G"],["Sebero Artic Mix","Sebero-Artic-Mix-200G-c192286255","Sebero Artic Mix 200G"],["Sebero Black Line","Sebero-Black-Line-200G-c192272729","Sebero Black Line 200G"],["Sebero Classic Line","Sebero-Classic-Line-200G-c192286003","Sebero Classic Line 200G"],["Tangiers Burley","Tangiers-Burley-100G-c192273989","Tangiers Burley 100G"],["Tangiers F-Line","Tangiers-F-Line-100G-c192286261","Tangiers F-Line 100G"],["Tangiers Noir","Tangiers-Noir-100G-c192286077","Tangiers Noir 100G"]].map(([n,p,a])=>[n,'https://www.magmahookah.com/online-store/'+p,a])}];
+  const previous = "https://www.magmahookah.com/online-store/Hookah-Tobacco-&-Shisha-c191136590";
+  const preferred = "https://www.magmahookah.com/online-store/Hookah-Shisha-Tobacco-c191136590";
+  const scopeStyles = `#DIR{display:block;margin:0 0 18px;padding:21px;border:1px solid #55353e;border-radius:17px;box-sizing:border-box;background:linear-gradient(120deg,#242329 0%,#18181c 55%,#301723 100%);text-align:left;font-family:Sora,Arial,sans-serif;color:#fff;}#DIR h2{font:700 22px/1.3 Sora,Arial,sans-serif;color:#fff;margin:0 0 16px;padding:0;letter-spacing:-.025em;text-align:left;text-transform:none;}#DIR ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0;}#DIR li{display:flex;list-style:none;min-width:0;margin:0;padding:0;}#DIR a{display:flex;flex:1;box-sizing:border-box;margin:0;align-items:center;justify-content:space-between;min-width:0;gap:6px;min-height:46px;padding:9px 11px;border-radius:10px;scroll-margin-block:140px 100px;font:500 13.5px/1.4 Sora,Arial,sans-serif;color:#f8f6f7;letter-spacing:normal;text-align:left;text-decoration:none;text-transform:none;border:1px solid #45414a;background:#232329;overflow-wrap:anywhere;}#DIR a::after{content:"";flex:0 0 6px;height:6px;transform:rotate(-45deg);border-right:1.5px solid #ff6481;border-bottom:1.5px solid #ff6481;}#DIR a:focus-visible,#DIR a:hover{background:#391929;outline:2px solid #ff6883;outline-offset:0;color:white;}@media (max-width:820px){#DIR ul{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:620px){#DIR{padding:10px 16px;border-radius:14px}#DIR h2{font-size:16px;margin:0 0 12px;text-align:center}#DIR ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#DIR a{scroll-margin-block:100px 90px;font-size:13px;line-height:1.3;font-weight:500;padding:6px 5px;min-height:44px;text-align:center;justify-content:center;border-radius:8px}#DIR a::after{display:none}}@media (max-width:259px){#DIR ul{grid-template-columns:minmax(0,1fr)}}#DIR{padding:0;overflow:hidden}#DIR>summary{-webkit-tap-highlight-color:transparent;display:flex;align-items:center;gap:9px;min-height:52px;cursor:pointer;color:#fff;font:700 16px/1.26 Sora,Arial,sans-serif;list-style:none;padding:0 18px;border-radius:16px}#DIR>summary::-webkit-details-marker{display:none}#DIR>summary span{font:600 12px Sora,Arial,sans-serif;border:1px solid #87384d;color:#ffb1c5;border-radius:14px;padding:2px 7px}#DIR>summary:focus-visible{outline:2px solid #ff8ba7;outline-offset:-3px}#DIR>summary::after{content:"";width:7px;height:7px;border-bottom:2px solid #ff7a96;border-right:2px solid #ff7a96;margin:-4px 2px 0 auto;transform:rotate(45deg)}#DIR[open]>summary::after{transform:rotate(-135deg);margin-top:3px}#DIR>ul{padding:2px 15px 15px}@media(max-width:500px){#DIR>summary{font-size:15px;gap:7px;padding:0 13px}#DIR>ul{padding:0 9px 11px}}#DIR[hidden]{display:none!important}#DIR>summary{box-sizing:border-box}#DIR{margin:12px 0 0}#DIR li::before,#DIR li::after{display:none!important}#DIR li{margin:0!important;padding:0!important}#DIR>summary::after{flex-shrink:0}@media(max-width:340px){#DIR>summary{padding:0 9px;font-size:13px;gap:6px;letter-spacing:-.02em}#DIR>summary span{font-size:11px;padding:2px 5px}#DIR a{font-size:12.5px;line-height:1.2;letter-spacing:-.01em;padding:5px 3px}}#DIR a{line-height:1.38}#DIR summary{padding-block:8px;}#mh-shisha-lines ul{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:620px){#mh-shisha-lines ul{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:259px){#mh-shisha-lines ul{grid-template-columns:minmax(0,1fr)}}
+
+.ec-store__category-page--191486318 .grid__description details#mh-musthave-native:not([hidden]):not([data-mh-directory-hidden]),
+.ec-store__category-page--191136590 .grid__description details#mh-shisha-lines:not([hidden]):not([data-mh-directory-hidden]){display:block!important}
+#mh-musthave-native[hidden],#mh-shisha-lines[hidden],
+.grid__description [data-mh-directory-hidden] { display:none!important; }
+`.replaceAll('#DIR',':is(#mh-musthave-native,#mh-shisha-lines)');
+  const style=document.createElement('style');
+  style.id='mh-directory-layout-v2';
+  style.textContent=scopeStyles;
+  (document.head||document.documentElement).append(style);
+  const concealed='data-mh-directory-hidden';
+  const crumbs='.ec-breadcrumbs, .breadcrumbs';
+  const changed=new Map();
+  const parentClass='.ec-store__category-page--';
+  const children=parentClass+'192212507,'+parentClass+'192268636';
+  const active=el=>el.getClientRects().length&&!el.closest('[hidden],[aria-hidden="true"]')
+    &&!el.matches('.ec-store__cart-page,.ec-store__checkout-page,.ec-store__product-page');
+  const text=el=>el?.textContent.trim().replace(/\s+/g,' ');
+  function updateBreadcrumbs() {
+    const seen=new Set();
+    for (const root of document.querySelectorAll(children)) {
+      if (!active(root)) continue;
+      for (const bar of root.querySelectorAll(crumbs)) {
+        for (const a of bar.querySelectorAll('a[href]')) {
+          if ((a.hasAttribute('data-category-id')&&a.dataset.categoryId!=='191136590')||
+              a.matches('.breadcrumbs__link--last,[aria-current="page"]')) continue;
+          if (a.href===previous) {
+            changed.set(a,a.getAttribute('href'));
+            a.setAttribute('href',preferred);
+          }
+          if (a.href===preferred) seen.add(a);
+        }
+      }
+    }
+    for (const [a,href] of changed) if (!seen.has(a)) {
+      if (a.href===preferred) a.setAttribute('href',href);
+      changed.delete(a);
+    }
   }
-  let scheduled = 0;
-  function queue() { if (!scheduled) scheduled = requestAnimationFrame(refresh); }
-  const relevant = '.ec-store, .ec-pager, .ec-grid, .grid-product, .ecwid-productBrowser, .ec-wrapper, #ProductBrowser-1';
-  const observer = new MutationObserver(records => {
-    for (const m of records) {
-      const target = m.target;
-      if (target.nodeType === 1 && (target.matches(relevant+', .pager__number, .ec-filters__applied') ||
-        target.closest('.ec-pager, #ec-products-sort, .ec-filters__applied'))) return queue();
-      if (m.type === 'childList' && [...m.addedNodes,...m.removedNodes].some(n =>
-        n.nodeType === 1 && (n.matches(relevant) || n.querySelector(category)))) return queue();
+  function valid(el,def) {
+    if (el.id!==def.key||el.tagName!=='DETAILS'||el.children.length!==2||
+        text(el.querySelector(':scope > summary'))!==def.summary) return false;
+    const anchors=el.querySelectorAll(':scope > ul > li > a');
+    return el.querySelectorAll('a').length===def.items.length&&anchors.length===def.items.length&&
+      def.items.every(([label,url,aria],i)=>anchors[i].href===url&&
+        text(anchors[i])===label&&anchors[i].target==='_top'&&anchors[i].getAttribute('aria-label')===aria);
+  }
+  function check(def,pager) {
+    const roots=[...document.querySelectorAll(parentClass+def.id)].filter(active);
+    const menus=[], loose=[];
+    const urls=new Set(def.items.map(i=>i[1]));
+    for (const root of roots) {
+      for (const intro of root.querySelectorAll('.grid__description')) {
+        for (const el of intro.querySelectorAll('details,#'+def.key)) {
+          if (el.id===def.key||text(el.querySelector(':scope > summary'))===def.summary||
+              [...el.querySelectorAll('a[href]')].some(a=>urls.has(a.href))) menus.push(el);
+        }
+        for (const a of intro.querySelectorAll('a[href]')) {
+          if (urls.has(a.href)&&!menus.some(m=>m.contains(a))) loose.push(a);
+        }
+      }
+    }
+    const good=menus.filter(el=>valid(el,def));
+    const preferredMenu=roots.length===1&&!loose.length&&(def!==definitions[0]||pager)?good[0]:null;
+    for (const el of menus) el.toggleAttribute(concealed,el!==preferredMenu);
+    const state=!roots.length?'away':roots.length>1?'multiple-roots':loose.length?'loose-links':
+      menus.length>1?'duplicate':!menus.length?'absent':!good.length?'invalid':preferredMenu?'ready':'outside-first-page';
+    if (def===definitions[0]) {
+      const show=pager&&roots.length===1&&!preferredMenu&&!loose.length;
+      const node=document.getElementById(id);
+      if (!show||node?.previousElementSibling!==pager) node?.remove();
+      if (show&&!document.getElementById(id)) pager.after(make());
+    }
+    return state;
+  }
+  let scheduled=0;
+  const state={};
+  function refresh() {
+    scheduled=0;
+    const pager=placement();
+    for (const def of definitions) state[def.id]=check(def,pager);
+    updateBreadcrumbs();
+  }
+  function queue(){ if(!scheduled) scheduled=requestAnimationFrame(refresh); }
+  const relevant='.grid__description,.ec-store,.ec-pager,.ec-grid,.grid-product,.ecwid-productBrowser,.ec-wrapper,#ProductBrowser-1,'+crumbs;
+  const observer=new MutationObserver(records=>{
+    for(const m of records){
+      const el=m.target.nodeType===1?m.target:m.target.parentElement;
+      if(el&&(el.matches(relevant+',.pager__number,.ec-filters__applied')||
+        el.closest('.grid__description,.ec-pager,#ec-products-sort,.ec-filters__applied,'+crumbs))) return queue();
+      if(m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&
+        (n.matches(relevant)||n.querySelector('.ec-store,.grid__description,'+crumbs)))) return queue();
     }
   });
-  const onChange = e => { if (e.target.closest?.(category)) queue(); };
-  window[marker] = {dispose() {
-    observer.disconnect();
-    cancelAnimationFrame(scheduled);
+  const onChange=e=>{if(e.target.closest?.(category)) queue()};
+  window[marker]={state,dispose(){
+    observer.disconnect();cancelAnimationFrame(scheduled);
     removeEventListener('pageshow',queue);
     document.removeEventListener('change',onChange,true);
     document.getElementById(id)?.remove();
-    delete window[marker];
+    document.querySelectorAll('['+concealed+']').forEach(el=>el.removeAttribute(concealed));
+    for(const [a,href] of changed) if(a.href===preferred) a.setAttribute('href',href);
+    changed.clear();style.remove();delete window[marker];
   }};
-  observer.observe(document, {subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','aria-hidden']});
-  addEventListener('pageshow',queue);
-  document.addEventListener('change',onChange,true);
-  queue();
+  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,
+    attributeFilter:['class','hidden','aria-hidden','href','target','id','data-category-id','aria-label','data-page-number']});
+  addEventListener('pageshow',queue);document.addEventListener('change',onChange,true);queue();
 })();
