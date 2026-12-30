@@ -149,13 +149,24 @@
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(rank); };
   const watch = new MutationObserver(schedule);
+  // The async storefront script may subscribe after Ecwid's initial event.
+  // Only trust an already rendered native grid on the dedicated search route.
+  function renderedSearch() {
+    if (!/^\/wix\/app\/(store|mobile)\/search\/?$/.test(location.pathname)) return false;
+    const views = document.querySelectorAll('.ec-store.ec-store__search-page');
+    const view = views[0];
+    return views.length === 1 && view.getClientRects().length &&
+      view.querySelector('select#ec-products-sort') && view.querySelector('.grid__products > .grid-product') &&
+      !view.querySelector('.product-details, .ec-cart, .ec-checkout, .ec-confirmation') &&
+      ![...view.querySelectorAll('input[name="keyword"],input[name="keywords"]')].some(el => el.value.trim());
+  }
   function apply() {
-    if (!api || !desired || pending || page?.type !== 'SEARCH') return;
+    if (!api || !desired || pending || (page ? page.type !== 'SEARCH' : !renderedSearch())) return;
     const request = desired;
     desired = null;
-    const brands = page.filterParams?.attributes?.Brand || [];
-    const active = page.filterParams || {};
-    const sameFacets = ['priceFrom','priceTo','categories','offset'].every(k => {
+    const active = page?.filterParams || {};
+    const brands = active.attributes?.Brand || [];
+    const sameFacets = page && ['priceFrom','priceTo','categories','offset'].every(k => {
       const value = k === 'offset' ? (page.offset || '') : (active[k] ?? '');
       return String(value) === (request.facets[k] || '');
     });
