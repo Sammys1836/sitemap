@@ -11374,13 +11374,24 @@ addEventListener('message',e=>{
         for (const a of bar.querySelectorAll('a[href]')) {
           if ((a.hasAttribute('data-category-id')&&a.dataset.categoryId!=='191136590')||
               a.matches('.breadcrumbs__link--last,[aria-current="page"]')) continue;
-          if (a.href===previous) {
+          if (a.href===previous || a.href===previous.replace('&','%26')) {
             changed.set(a,a.getAttribute('href'));
             a.setAttribute('href',preferred);
           }
           if (a.href===preferred) seen.add(a);
         }
       }
+    }
+    for (const root of document.querySelectorAll(parentClass+'191136590')) {
+      if (!active(root)) continue;
+      const here = root.querySelectorAll('.ec-breadcrumbs > a.breadcrumbs__link--last[data-category-id="191136590"]');
+      if (here.length!==1) continue;
+      const a = here[0];
+      if (a.href===previous || a.href===previous.replace('&','%26')) {
+        changed.set(a,a.getAttribute('href'));
+        a.setAttribute('href',preferred);
+      }
+      if (a.href===preferred) seen.add(a);
     }
     for (const [a,href] of changed) if (!seen.has(a)) {
       if (a.href===preferred) a.setAttribute('href',href);
@@ -11443,10 +11454,13 @@ addEventListener('message',e=>{
     }
   });
   const onChange=e=>{if(e.target.closest?.(category)) queue()};
+  const onCrumb=e=>{if(e.target.closest?.('.ec-breadcrumbs a,.breadcrumbs a')) updateBreadcrumbs()};
+  const triggers=['pointerdown','focusin','click'];
   window[marker]={state,dispose(){
     observer.disconnect();cancelAnimationFrame(scheduled);
     removeEventListener('pageshow',queue);
     document.removeEventListener('change',onChange,true);
+    for(const t of triggers) document.removeEventListener(t,onCrumb,true);
     document.getElementById(id)?.remove();
     document.querySelectorAll('['+concealed+']').forEach(el=>el.removeAttribute(concealed));
     for(const [a,href] of changed) if(a.href===preferred) a.setAttribute('href',href);
@@ -11454,5 +11468,7 @@ addEventListener('message',e=>{
   }};
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,
     attributeFilter:['class','hidden','aria-hidden','href','target','id','data-category-id','aria-label','data-page-number']});
+  for(const t of triggers) document.addEventListener(t,onCrumb,true);
+  updateBreadcrumbs();
   addEventListener('pageshow',queue);document.addEventListener('change',onChange,true);queue();
 })();
