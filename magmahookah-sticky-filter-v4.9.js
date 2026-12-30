@@ -1,3 +1,330 @@
+;(()=>{try{const q=new URLSearchParams(location.search);if(self===top||parent!==top||location.origin!=='https://wix.ecwid.com'||!/^\/wix\/app\/(store|mobile)(?:\/|$)/.test(location.pathname)||q.get('compId')!=='TPASection_mhdutxbi'||q.get('viewMode')!=='site')return;
+// Optional iframe module. Load before the storefront search bridge.
+;(() => {
+  'use strict';
+  const marker=Symbol.for('mh-search-loading-101');
+  const q=new URL(location.href).searchParams;
+  if (self===top || parent!==top || self[marker] || location.origin!=='https://wix.ecwid.com' ||
+      !/^\/wix\/app\/(store|mobile)\/search\/?$/i.test(location.pathname) ||
+      q.get('compId')!=='TPASection_mhdutxbi' || q.get('viewMode')!=='site') return;
+  self[marker]=true;
+  const selector='.ec-store:is(.ec-store__search-page,[data-magma-search32]) .grid__products';
+  let active=false, deadline, late, used=false, done=false, limit, poll, watch, target, listener, event, style, spoken;
+  function clear(){
+    if (done) return;
+    done=true;
+    clearTimeout(limit);clearTimeout(late);clearInterval(poll);
+    removeEventListener('mh-search-101-inflight',extend);watch?.disconnect();
+    style?.remove();spoken?.remove();
+    event?.remove?.(listener);
+    for(const kind of ['pagehide','popstate','pointerdown','keydown'])removeEventListener(kind,clear,true);
+  }
+  // Extend the slow path only if the store bridge actually requested the keyword.
+  // Multiple startup events never extend the deadline past the original cap.
+  function extend(e) {
+    if (done || active || e.detail!==target) return;
+    active=true;
+    if (style) {
+      clearTimeout(limit);
+      limit=setTimeout(clear,Math.max(0,deadline-performance.now()));
+    }
+  }
+  function loaded(page) {
+    if (page?.type!=='SEARCH') return clear();
+    const value=String(page?.keywords || page?.keyword || page?.filterParams?.keyword || '').trim();
+    if (value) {
+      // Release on the requested result or a different user-initiated query.
+      if (value===target) requestAnimationFrame(()=>requestAnimationFrame(clear));
+      else clear();
+    }
+  }
+  function listen(e) {
+    const d=e.data;
+    if (used || e.source!==parent || e.origin!=='https://www.magmahookah.com' ||
+        d?.channel!=='mh-search-101-v1' || d.type!=='open' ||
+        typeof d.keyword!=='string'|| !d.keyword.trim() || d.keyword.length>256 ||
+        /[\u0000-\u001f\u007f\ufffd]/u.test(d.keyword))return;
+    used=true;
+    removeEventListener('message', listen);
+    target=d.keyword.trim();
+    addEventListener('mh-search-101-inflight',extend);
+    for(const kind of ['pagehide','popstate','pointerdown','keydown'])addEventListener(kind,clear,true);
+    // Bound both the pre-grid lifetime and the time products can be hidden.
+    limit=setTimeout(clear,45000);
+    function start() {
+      if (done || !document.head || !document.body || !document.querySelector(selector))return;
+      watch?.disconnect();clearTimeout(limit);
+      deadline=performance.now()+25000;
+      limit=setTimeout(clear,active ? 25000 : 6500);
+      late=setTimeout(()=>{
+        if (done || !active || !style || !spoken) return;
+        style.textContent=style.textContent.replace('Searching…','Still searching…');
+        spoken.textContent='Still searching the catalog';
+      },6500);
+      style=document.createElement('style');
+      style.dataset.mhWaiting='1';
+      style.textContent=selector+' > .grid-product { opacity:0!important;visibility:hidden!important;pointer-events:none!important }'
+        +selector+'::before { content:"Searching…";display:block;color:#eee;padding:14px;pointer-events:none }';
+      document.head.append(style);
+      spoken=document.createElement('span');
+      spoken.setAttribute('role','status');
+      spoken.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none';
+      document.body.append(spoken);
+      spoken.textContent='Searching the catalog';
+    }
+    function subscribe(){
+      if (done || event || !self.Ecwid?.OnPageLoaded?.add) return;
+      event=self.Ecwid.OnPageLoaded;listener=loaded;
+      event.add(listener);clearInterval(poll);
+    }
+    poll=setInterval(subscribe,80);
+    subscribe();
+    watch=new MutationObserver(start);
+    watch.observe(document.documentElement,{childList:true,subtree:true});
+    start();
+  }
+  addEventListener('message',listen);
+})();
+
+;(() => {
+  'use strict';
+  const SHOP = 'https://www.magmahookah.com', STORE = 'https://wix.ecwid.com';
+  const CHANNEL = 'mh-search-101-v1', installed = Symbol.for(CHANNEL);
+  const params = new URL(location.href).searchParams;
+  if (self === top || parent !== top || location.origin !== STORE || self[installed] ||
+      !/^\/wix\/app\/(store|mobile)(?:\/|$)/.test(location.pathname) ||
+      params.get('compId') !== 'TPASection_mhdutxbi' || params.get('viewMode') !== 'site') return;
+  self[installed] = true;
+  const okText = text => typeof text === 'string' && text.trim().length > 0 &&
+    text.length <= 256 && !/[\u0000-\u001f\u007f\ufffd]/u.test(text);
+  const norm = s => String(s || '').normalize('NFKD').replace(/\p{M}|[\u200B-\u200D\uFEFF]/gu,'')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+    .replace(/\b(charcoal|hookah|bowl|coal|hose|base|brush|tong)s\b/g,'$1');
+  function score(card,q) {
+    const label = card.querySelector('.grid-product__title-inner')?.dataset;
+    const names = [norm(card.querySelector('.grid-product__title')?.title || label?.mhPrimary),
+                   norm(label?.mhSecondary || label?.magmaCardBrand)];
+    const words = q.split(' '), all = names.join(' ');
+    if (names.includes(q)) return 0;
+    if (names.some(n => n.startsWith(q+' '))) return 1;
+    if (names.some(n => n.startsWith(q))) return 2;
+    if (!words.every(w => all.includes(w))) return 7;
+    if (names.some(n => n.startsWith(words[0]))) return 3;
+    if (names.some(n => n.includes(' '+q))) return 4;
+    if (words.every(w => all.includes(' '+w))) return 5;
+    return 6;
+  }
+  let desired, page, api, pending, timer, frame, settle, opening;
+  const root = () => document.querySelector('.ec-store.ec-store__search-page, .ec-store[data-magma-search32]');
+  const term = () => String(page?.keywords || page?.keyword || page?.filterParams?.keyword || '').trim();
+  function rank() {
+    frame = 0;
+    if (page?.type !== 'SEARCH') return;
+    const store = root(), keyword = norm(term());
+    const sort = store?.querySelector('#ec-products-sort');
+    if (!store || !keyword || !sort || sort.value !== 'relevance' ||
+        page.sort && page.sort !== 'relevance' || store.querySelector('.product-details, .ec-cart, .ec-checkout')) return;
+    for (const grid of store.querySelectorAll('.grid__products')) {
+      const cards = [...grid.children];
+      if (!cards.length || !cards.every(c => c.classList.contains('grid-product'))) continue;
+      const ordered = cards.map(card => ({card, priority:score(card,keyword)}))
+        .sort((a,b) => a.priority-b.priority);
+      // Reuse complete native nodes so URLs, imagery and event handlers remain intact.
+      for (let i=0;i<ordered.length;i++) {
+        const card = ordered[i].card;
+        if (grid.children[i] === card) continue;
+        if (!card.contains(document.activeElement)) {
+          grid.insertBefore(card,grid.children[i]);
+          continue;
+        }
+        // Moving a focused link's card blurs it. Keep that card connected and
+        // move the preceding siblings behind it in their original order.
+        const after = card.nextSibling;
+        for (const sibling of [...grid.children].slice(i)) {
+          if (sibling === card) break;
+          grid.insertBefore(sibling,after);
+        }
+      }
+    }
+  }
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(rank); };
+  const watch = new MutationObserver(schedule);
+  function apply() {
+    if (!api || !desired || pending || page?.type !== 'SEARCH') return;
+    const request = desired;
+    desired = null;
+    const brands = page.filterParams?.attributes?.Brand || [];
+    const active = page.filterParams || {};
+    const sameFacets = ['priceFrom','priceTo','categories','offset'].every(k => {
+      const value = k === 'offset' ? (page.offset || '') : (active[k] ?? '');
+      return String(value) === (request.facets[k] || '');
+    });
+    if (sameFacets && request.keyword === term() && (page.sort || 'relevance') === request.sort &&
+        JSON.stringify(brands) === JSON.stringify(request.brands)) {schedule();return;}
+    pending = true;
+    // A Wix startup event can supersede the first search before data arrives.
+    // Retry once only on a later empty search event, never on user input.
+    opening = !term() && !request.retried ? {...request, retried:true} : null;
+    const args = {keyword: request.keyword};
+    if (request.sort !== 'relevance') args.sort=request.sort;
+    if (request.brands.length) args.attribute_Brand=request.brands.join(',');
+    Object.assign(args,request.facets);
+    clearTimeout(timer);
+    timer=setTimeout(() => {pending=false;apply();}, 12000);
+    self.dispatchEvent(new CustomEvent('mh-search-101-inflight',{detail:request.keyword}));
+    try { api.openPage('search',args); } catch {pending=false;clearTimeout(timer);}
+  }
+  function loaded(event) {
+    page=event;
+    watch.disconnect();
+    if (event.type !== 'SEARCH') {
+      pending=false;clearTimeout(timer);opening=null;
+      if (desired && !/^\/wix\/app\/(store|mobile)\/search\/?$/.test(location.pathname)) desired=null;
+      return;
+    }
+    clearTimeout(timer);pending=false;
+    if (!term() && !desired && opening) desired=opening;
+    opening=null;
+    if (term()) parent.postMessage({channel:CHANNEL,type:'arrived',keyword:term()},SHOP);
+    watch.observe(document.documentElement,{childList:true,subtree:true,attributes:true,
+      attributeFilter:['data-mh-secondary','data-mh-primary','title']});
+    schedule();
+    clearTimeout(settle);
+    // Ecwid can emit several unfiltered events during Wix startup.
+    // Apply only after the last bootstrap event has settled.
+    settle=setTimeout(apply,term()?0:1250);
+  }
+  addEventListener('message', e => {
+    const d = e.data;
+    if (e.origin !== SHOP || e.source !== parent || d?.channel !== CHANNEL || d.type !== 'open' ||
+        !okText(d.keyword) || !Array.isArray(d.brands) || d.brands.length>16 ||
+        !d.brands.every(okText) || typeof d.sort !== 'string' ||
+        !/^(relevance|priceAsc|priceDesc|nameAsc|nameDesc|addedTimeDesc)$/.test(d.sort)) return;
+    const facets = {};
+    const rules = {
+      priceFrom:/^\d{1,8}(?:\.\d{1,2})?$/, priceTo:/^\d{1,8}(?:\.\d{1,2})?$/,
+      categories:/^\d{1,13}(?:,\d{1,13}){0,15}$/, offset:/^\d{1,6}$/
+    };
+    for (const [k,pattern] of Object.entries(rules)) {
+      if (d.facets?.[k] === undefined) continue;
+      if (typeof d.facets[k]!=='string' || !pattern.test(d.facets[k])) return;
+      facets[k]=d.facets[k];
+    }
+    if (+facets.priceFrom > +facets.priceTo) return;
+    opening=null;
+    desired={keyword:d.keyword.trim(),sort:d.sort,brands:[...d.brands],facets};
+    clearTimeout(settle);
+    settle=setTimeout(apply,term()?0:1250);
+  });
+  const cancel = e => {
+    if (e.isTrusted) {desired=null;opening=null;clearTimeout(settle);}
+  };
+  addEventListener('pointerdown',cancel,true);
+  addEventListener('keydown',cancel,true);
+  let tries=0;
+  function bind() {
+    if (api) return;
+    if (!window.Ecwid?.OnPageLoaded?.add || typeof window.Ecwid.openPage !== 'function') {
+      if (++tries < 300) setTimeout(bind,200);
+      return;
+    }
+    api=window.Ecwid;
+    api.OnPageLoaded.add(loaded);
+    parent.postMessage({channel:CHANNEL,type:'ready'},SHOP);
+  }
+  bind();
+})();
+
+/* Magma private candidate. Ecwid product and catalog UI only. */
+;(() => {
+  'use strict';
+  const once = Symbol.for('magma.private.catalog-labels.1');
+  if (window[once]) return;
+  const select = '.ec-store .product-details__product-options .details-product-option select.form-control__select';
+  const typo = /\bSebero\s+Artic Mix\b/gi;
+  const display = '.ec-filters .form-control__inline-label, .ec-filters__applied-body, .ec-filter__items-applied, .grid-category__title-inner, .grid-category__shadow-inner, .ec-breadcrumbs__link, .ec-breadcrumbs__current';
+  const previous = new Map();
+  function set(node, property, current, next) {
+    if (current === next) return;
+    if (!previous.has(node)) previous.set(node, new Map());
+    const tracked = previous.get(node);
+    const old = tracked.get(property);
+    tracked.set(property, {from:old && old.to === current ? old.from : current, to:next});
+    if (property === 'text') node.nodeValue = next;
+    else node.setAttribute(property, next);
+  }
+  function format(root, transform) {
+    if (!root) return;
+    const scan = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node; (node = scan.nextNode()); ) {
+      if (!node.parentElement.closest('script,style,select,option,textarea,svg')) {
+        const current = node.nodeValue;
+        set(node, 'text', current, transform(current));
+      }
+    }
+  }
+  function update() {
+    frame = 0;
+    for (const node of previous.keys()) if (!node.isConnected) previous.delete(node);
+    for (const box of document.querySelectorAll(select)) {
+      const caption = box.getAttribute('aria-label') || box.closest('.details-product-option')?.querySelector('.details-product-option__title')?.textContent || '';
+      if (!/^colou?rs?(?: options?)?\s*:?$/i.test(caption.trim())) continue;
+      const placeholder = box.options[0];
+      if (!placeholder || !/^Select an option$/i.test(placeholder.text.trim()) ||
+          !/^(?:Select an option|Please Select)$/i.test(placeholder.label.trim()) ||
+          !/^(?:Select an option)?$/i.test(placeholder.value.trim())) continue;
+      // An option with no value attribute derives its native value from its text.
+      // Change only the displayed label, keeping option text and form value intact.
+      set(placeholder, 'label', placeholder.getAttribute('label'), 'Please Select');
+      format(box.closest('.form-control')?.querySelector('.form-control__placeholder-inner'),
+             s => s.replace(/^(\s*)Select an option(\s*)$/i,'$1Please Select$2'));
+    }
+    const corrected = value => value.replace(typo,'Sebero Arctic Mix');
+    for (const node of document.querySelectorAll(display)) {
+      if (node.closest('.ec-store,.ec-filters')) format(node,corrected);
+    }
+    for (const el of document.querySelectorAll('.ec-store [data-category-id="192286255"],.ec-store a[href*="-c192286255"], .ec-filters [aria-label*="Sebero Artic"]')) {
+      for (const field of ['title','aria-label']) {
+        const old=el.getAttribute(field);
+        if (old) set(el,field,old,corrected(old));
+      }
+    }
+  }
+  let frame=0;
+  const scope='.ec-filters,.grid-category__card,.details-product-option,.ec-breadcrumbs';
+  const additions=scope+',.ec-store,.grid-category__title-inner,.grid-category__shadow-inner,.form-control__placeholder-inner,.ec-filters__applied-body';
+  const observer = new MutationObserver(records=>{
+    if (frame) return;
+    for (const r of records) {
+      const local = r.target.nodeType===1?r.target:r.target.parentElement;
+      if (local?.closest(scope) || Array.from(r.addedNodes).some(el=>el.nodeType===1&&(el.matches(additions)||el.querySelector(additions)))) {
+        frame=requestAnimationFrame(update);
+        return;
+      }
+    }
+  });
+  function begin() {
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['label','aria-label','title']});
+    update();
+  }
+  window[once] = {dispose(){
+    document.removeEventListener('DOMContentLoaded',begin);
+    observer.disconnect();
+    if(frame)cancelAnimationFrame(frame);
+    for(const [node,properties] of previous)for(const [key,record] of properties){
+      if(key==='text'){if(node.nodeValue===record.to)node.nodeValue=record.from;}
+      else if(node.getAttribute(key)===record.to){
+        if(record.from===null)node.removeAttribute(key);
+        else node.setAttribute(key,record.from);
+      }
+    }
+    previous.clear();
+    delete window[once];
+  }};
+  if(document.body)begin();else document.addEventListener('DOMContentLoaded',begin,{once:true});
+})();
+
+}catch(e){console.warn('Magma catalog extension unavailable')}})();
 ;(()=>{"use strict";const s="https://www.magmahookah.com",i="https://wix.ecwid.com",l=Symbol.for("mh.stale.host.m1");if(self===top||parent!==top||self.origin!==i||location.origin!==i||window[l])return;const r=new URL(location.href),h=r.searchParams,u=e=>h.getAll(e).length===1&&h.get(e),g=u("deviceType");let m=location.ancestorOrigins?.[0];try{m||(m=new URL(document.referrer).origin)}catch{return}if(m!==s||r.username||r.password||u("compId")!=="TPASection_mhdutxbi"||u("viewMode")!=="site"||!["desktop","mobile"].includes(g)||!(/^\/wix\/app\/store(?:\/|$)/.test(r.pathname)||g==="mobile"&&/^\/wix\/app\/mobile(?:\/|$)/.test(r.pathname)))return;const d=()=>document.getElementById("mh-fusion-stages")||document.getElementById("mh-fusion-cart");if(d())return;window[l]=!0;const x=".ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage,[data-magma-account62],[data-magma-account63]",k='.ec-store__order-confirmation-page,.ec-store__confirmation-page,.ec-store__thank-you-page,.ec-confirmation,.ec-cart__order-confirmation,.ec-cart-step--confirmation.ec-cart-step--current,[data-mh-stage="4"]',n=document.createElement("style");n.id="mh-cached-page-guard",n.textContent="@layer mhCachedPage{"+x+",.ec-store__checkout-page,.ec-store :is(.ec-sign-in,.ec-login,.ec-account__sign-in,.ec-account__login,.ec-cart__sign-in,.ec-cart__login,.ec-footer__cell--signin),[data-magma-account62-panel],.ec-store__cart-page :is(.ec-cart-step--email,.ec-cart__email,.ec-cart__button--checkout,.ec-cart__agreement,.ec-cart__custom-fields,.ec-cart__express-checkout,.ec-cart__checkout,.ec-cart__buttons,.ec-cart__button--payment){display:none!important}}";const o=document.createElement("div");o.style.cssText="display:grid;gap:10px;padding:16px 0";const f=s+"/online-store/";for(const e of[!1,!0]){const t=document.createElement("a");t.target="_top",t.href=f+"account?mhReturn=cart"+(e?"&mhAuth=signup":"")+"&mhShop=m2",t.textContent=e?"Create Account":"Sign In To Checkout",t.style.cssText="display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;font:600 15px/1.4 Sora,Arial,sans-serif;text-decoration:none;color:#fff;border:1px solid #a82b50;background:"+(e?"#24141d":"linear-gradient(150deg,#b5183c,#530e22)"),o.append(t)}let _=!1;const y=new MutationObserver(a),E=setTimeout(()=>{_=!0,a()},4e3),w=()=>/(?:^|[\/#~!])(?:checkoutPD|confirmation|order-confirmation|thank-you|thankyou|checkout-success|checkout-error)(?:[\/?#]|$)/i.test(location.pathname+location.hash)||document.querySelector(k);function S(){y.disconnect(),clearTimeout(E);for(const e of["pageshow","popstate","hashchange"])removeEventListener(e,a);removeEventListener("click",b,!0),n.remove(),o.remove()}function b(e){if(!e.isTrusted||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||d()||w())return;const t=e.composedPath().find(p=>p?.tagName==="A"&&typeof p.href=="string"&&p.href);if(!t||t.hasAttribute("download")||!["","_self","_parent","_top"].includes(t.target)||o.contains(t))return;let c;try{c=new URL(t.href)}catch{return}if(c.username||c.password||c.search||c.hash||![s,i].includes(c.origin))return;const v=c.pathname.match(/^\/(?:online-store|wix\/app\/(?:store|mobile))\/(cart|account)\/?$/i);v&&(e.preventDefault(),e.stopImmediatePropagation(),window.open(f+v[1].toLowerCase()+"?mhShop=m2","_top"))}function a(){if(d())return S();if(w()){n.remove(),o.remove();return}if(n.isConnected||document.documentElement.append(n),!_)return;const e=document.querySelector(".ec-store__cart-page:not(.ec-store__checkout-page) .ec-cart__summary");if(!e||document.getElementById("mh-store-status")||!document.querySelector(".ec-store__cart-page :is(.ec-cart-item,.ec-cart__products)")){o.remove();return}o.previousElementSibling!==e&&e.after(o)}addEventListener("click",b,!0),y.observe(document.documentElement,{childList:!0,subtree:!0,attributes:!0,attributeFilter:["class","data-magma-account62","data-magma-account63"]});for(const e of["pageshow","popstate","hashchange"])addEventListener(e,a);a()})();
 ;(()=>{"use strict";const u="https://www.magmahookah.com",v="https://wix.ecwid.com",y="mh-e8b199e17567e541e2a49085",E=Symbol.for("mh.store.live"),g=()=>{if(self===top||parent!==top||self.origin!==v||location.origin!==v||location.ancestorOrigins?.length&&location.ancestorOrigins[0]!==u||window.__mhStore14)return!1;const e=new URL(location.href),o=e.searchParams,r=d=>o.getAll(d).length===1&&o.get(d),n=r("deviceType");return!e.username&&!e.password&&r("compId")==="TPASection_mhdutxbi"&&r("viewMode")==="site"&&["mobile","desktop"].includes(n)&&(/^\/wix\/app\/store(?:\/|$)/.test(e.pathname)||n==="mobile"&&/^\/wix\/app\/mobile(?:\/|$)/.test(e.pathname))};if(window[E]||!g())return;window[E]=!0;const S="https://sitemap.magmahookah.com/releases/accounts/b87e106a64ad96e7b847028a/ecwid.js",k="sha384-SS5kM8N4SbljhWq2mwD3kfBHS+Xy6bLoRk6V6pTNl+kq/0DI3DWrRFGYGyZzmDpd";if(location.ancestorOrigins?.[0]===u){const e=document.createElement("link");e.rel="preload",e.as="script",e.crossOrigin="anonymous",e.referrerPolicy="no-referrer",e.integrity=k,e.href=S,(document.head||document.documentElement).append(e)}const l=document.createElement("style"),x=":is("+".ec-store__account-page,.ec-store__account-settings-page,.ecwid-productBrowser-AccountSettingsPage,.ec-store__cart-page,.ec-store__checkout-page"+"):not(.ec-store__confirmation-page,.ec-store__order-confirmation-page,.ec-store__thank-you-page):not(:has(.ec-confirmation,.ec-cart__order-confirmation))";l.textContent=x+",.ec-sign-in,.ec-login,[data-magma-account62],[data-magma-account62-panel]{display:none!important}";const L=()=>{l.isConnected||document.documentElement.append(l)};let m,t=!1,T=!1,p=!1,w=!1;const i=new Set,c=document.createElement("div");c.id="mh-store-status",c.style.cssText="padding:18px;background:#20171c;color:white;border-radius:14px",c.innerHTML="The store couldn\u2019t load. Please refresh this page.";function f(){clearTimeout(m);for(const e of i)e.close();i.clear()}function a(){if(p||(p=!0,f(),!l.isConnected))return;const e=()=>{const o=document.querySelector(x);o?c.nextElementSibling!==o&&o.before(c):c.remove()};new MutationObserver(e).observe(document.documentElement,{subtree:!0,childList:!0}),e()}const D=Date.now();let b=!1,_;function O(e){e.origin!==u||e.source!==parent||e.data?.type!=="mh:checkout-fit"||p||t||!b||!g()||h()}addEventListener("message",O);function h(){if(clearTimeout(m),p||w||!g()){f();return}const e=Date.now()-D;if(e>12e4&&!t&&!b){b=!0,f();return}if(t&&Date.now()>_)return a();if(b=!1,i.size>=12){const n=i.values().next().value;i.delete(n),n.close()}const o=new MessageChannel,r=o.port1;i.add(r),r.onmessage=n=>{if(!i.has(r)||n.target!==r||n.ports.length||n.data!==y||!g())return;if(t&&Date.now()>_)return a();f(),L();const d=window[Symbol.for("mh.accounts.store")];if(t&&typeof d=="function"){if(d(u),!window.__mhStore14)return a();l.remove();return}if(t||d)return a();t=!0,_=Date.now()+3e4;const s=document.createElement("script");s.fetchPriority="high",s.crossOrigin="anonymous",s.referrerPolicy="no-referrer",s.integrity=k,s.src=S,s.onload=()=>{T=!0,h()},s.onerror=a,m=setTimeout(a,15e3),(document.head||document.documentElement).append(s)},m=setTimeout(h,e<2e4||t?300:1500),parent.postMessage(y,u,[o.port2])}addEventListener("pagehide",()=>{w=!0,f()}),addEventListener("pageshow",e=>{if(!(!e.persisted||!w)&&(w=!1,!(p||window.__mhStore14))){if(t&&(_=Date.now()+3e4,!T)){m=setTimeout(a,15e3);return}h()}}),h()})();
 
