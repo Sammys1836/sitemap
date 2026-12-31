@@ -2929,3 +2929,38 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
   }
 }
 }
+
+/* MAGMA — Mobile landscape title spacing */
+@media screen and (max-width: 1024px)
+  and (orientation: landscape)
+  and (hover: none)
+  and (pointer: coarse) {
+
+  @layer mhProductPhotos {
+    body#ecwid_body.mobile .ec-store .grid-product
+    .grid-product__title-inner[data-mh-primary]::before,
+    body#ecwid_body.mobile .ec-store .grid-product
+    .grid-product__title-inner:not([data-mh-primary]):not(.magma-stage21-title),
+    body#ecwid_body.mobile .ec-store .grid-product
+    .magma-stage21-brand {
+      min-height: 15px !important;
+    }
+  }
+}
+/* MAGMA — Mobile landscape three-column layout */
+@media screen and (max-width: 1024px)
+  and (orientation: landscape)
+  and (hover: none)
+  and (pointer: coarse) {
+
+  @layer mhProductPhotos {
+    body#ecwid_body.mobile .ec-store
+    .grid__products .grid-product {
+      width: 33.3333% !important;
+      max-width: 33.3333% !important;
+      flex: 0 0 33.3333% !important;
+      min-width: 0 !important;
+      box-sizing: border-box !important;
+    }
+  }
+}
