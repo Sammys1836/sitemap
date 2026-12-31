@@ -2857,3 +2857,19 @@ html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_htm
 html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html#ecwid_html body#ecwid_body .ec-store.ec-store__category-page:not(.ec-store__product-page,.ec-store__search-page,.ec-store__cart-page,.ec-store__checkout-page,.ec-store__account-page,.ec-store__favorites-page):is(.ec-store__category-page--0,.ec-store__category-page--209510814,.ec-store__category-page--191486349,.ec-store__category-page--191136590,.ec-store__category-page--192272864,:has(.grid__description .magma-category-v81 h2)) :is(.grid__title,.grid__title-inner,.ec-page-title,.ec-header-h1):not(.grid__description *,.magma-layout-v81 *,.grid-product *,.grid-category *,.ec-filters *,.ec-footer *):not(:has(.grid__description,.magma-layout-v81,.grid__products,.grid__categories,.grid__sort,.ec-filters,.ec-footer)) {
   display:none!important;
 }
+
+/* Mobile product cards: shared typography and full, uncropped images */
+@layer mhProductPhotos {
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__title-inner[data-mh-primary]::before,
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__title-inner:not([data-mh-primary]):not(.magma-stage21-title){
+font-size:12px!important;line-height:15px!important;letter-spacing:-.18px!important;white-space:normal!important;overflow-wrap:anywhere!important;transform:none!important;margin-inline:0px!important;text-wrap:balance!important
+}
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__title-inner[data-mh-secondary]::after,
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__subtitle{
+font-size:9.5px!important;line-height:14px!important;letter-spacing:-.35px!important;white-space:normal!important;overflow-wrap:anywhere!important;margin-inline:0px!important;text-wrap:balance!important
+}
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__image .grid-product__spacer-inner{padding-top:100%!important}
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__image-wrap img.grid-product__picture,
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__image-wrap img.grid-product__picture-additional{padding:4px!important;object-fit:contain!important}
+body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh-primary]){display:flex!important;flex-direction:column!important;justify-content:flex-end!important;overflow:visible!important;width:calc(100% + 6px)!important;max-width:none!important;margin-inline:-3px!important}
+}
