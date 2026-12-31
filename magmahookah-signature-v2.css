@@ -2903,6 +2903,7 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
     display: block !important;
     font-size: 12px !important;
     line-height: 15px !important;
+    min-height: 30px !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: clip !important;
