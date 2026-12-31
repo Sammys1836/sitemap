@@ -2875,8 +2875,8 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
 }
 
 /* MAGMA — Mobile product card compact title alignment */
-@layer mhProductPhotos {
-
+@media screen and (max-width: 1024px) and (hover: none) and (pointer: coarse) {
+  @layer mhProductPhotos {
   body#ecwid_body.mobile .ec-store .grid-product
   .grid-product__title {
     justify-content: flex-start !important;
@@ -2927,4 +2927,4 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
     max-width: 100% !important;
   }
 }
-
+}
