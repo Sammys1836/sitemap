@@ -2873,3 +2873,58 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__image-wrap img.gri
 body#ecwid_body.mobile .ec-store .grid-product .grid-product__image-wrap img.grid-product__picture-additional{padding:4px!important;object-fit:contain!important}
 body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh-primary]){display:flex!important;flex-direction:column!important;justify-content:flex-end!important;overflow:visible!important;width:calc(100% + 6px)!important;max-width:none!important;margin-inline:-3px!important}
 }
+
+/* MAGMA — Mobile product card compact title alignment */
+@layer mhProductPhotos {
+
+  body#ecwid_body.mobile .ec-store .grid-product
+  .grid-product__title {
+    justify-content: flex-start !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin-top: 0 !important;
+    margin-bottom: 4px !important;
+    text-align: center !important;
+  }
+
+  body#ecwid_body.mobile .ec-store .grid-product
+  .grid-product__title:has([data-mh-primary]) {
+    justify-content: flex-start !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  body#ecwid_body.mobile .ec-store .grid-product
+  .grid-product__title-inner[data-mh-primary]::before,
+  body#ecwid_body.mobile .ec-store .grid-product
+  .grid-product__title-inner:not([data-mh-primary]):not(.magma-stage21-title),
+  body#ecwid_body.mobile .ec-store .grid-product
+  .magma-stage21-brand {
+    display: block !important;
+    font-size: 12px !important;
+    line-height: 15px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-wrap: nowrap !important;
+    text-align: center !important;
+    max-width: 100% !important;
+  }
+
+  body#ecwid_body.mobile .ec-store .grid-product
+  .grid-product__title-inner[data-mh-secondary]::after,
+  body#ecwid_body.mobile .ec-store .grid-product
+  .grid-product__subtitle,
+  body#ecwid_body.mobile .ec-store .grid-product
+  .magma-stage21-model {
+    font-size: 9.5px !important;
+    line-height: 14px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-wrap: nowrap !important;
+    text-align: center !important;
+    max-width: 100% !important;
+  }
+}
+
