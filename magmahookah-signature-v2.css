@@ -3135,3 +3135,101 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
       }
   }
 }
+/* Mobile storefront audit • keep the preview private on shared shopping surfaces.
+   The account dashboard and redemption logic are separate. */
+@layer mhProductPhotos {
+  body#ecwid_body.mobile [data-mh-earn] {
+    visibility: hidden !important;
+    content-visibility: hidden !important;
+    position: absolute !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    clip-path: inset(100%) !important;
+  }
+}
+@layer mhProductPhotos {
+  body#ecwid_body.mobile .ec-store__search-page .grid__sort .form-control__select-text {
+    display:block!important;font:600 13px/1.3 Sora,Arial,sans-serif!important;color:white!important;
+  }
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--filter .form-control__select-text:empty::before,
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--filter .form-control__select-text:has(>.ec-filters__applied-count:only-child)::before {content:"Filter"!important}
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby .form-control__select-text:empty::before {content:var(--mh-order,"Sort by")!important}
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="priceAsc"]:checked) {--mh-order:"Price ↑"}
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="priceDesc"]:checked) {--mh-order:"Price ↓"}
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="nameAsc"]:checked) {--mh-order:"A – Z"}
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="nameDesc"]:checked) {--mh-order:"Z – A"}
+  body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="addedTimeDesc"]:checked) {--mh-order:"Newest"}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search .ec-filter__body {display:none!important}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search .ec-filter__items-applied {display:block!important;white-space:normal!important}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search .ec-filter__head .form-control {display:none!important}
+  @media(min-width:520px) {
+    body#ecwid_body.mobile .ec-store__search-page .grid__wrap:has(.ec-filters--inline.ec-filters--opened) .grid__products {
+      grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    }
+    html#ecwid_html body#ecwid_body.mobile .ec-store__search-page .grid__wrap:has(.ec-filters--inline.ec-filters--opened) .grid__products > .grid-product {width:100%!important;max-width:100%!important}
+  }
+  /* Only separate broader matches on the audited query in relevance order.
+     Leave user sorts, filtered lists without both exact hits and pagination intact. */
+  body#ecwid_body.mobile .ec-store__search-page:has(.breadcrumbs__link:is([href$="keyword=Crown+Charcoal" i],[href$="keyword=Crown%20Charcoal" i])):has(#ec-products-sort option[value="relevance"]:checked) .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) {
+    display:grid!important;
+    --mh-related: "Related results";
+    --mh-ranking:-2;
+    --mh-separator:block;
+  }
+  body#ecwid_body.mobile .ec-store__search-page .grid__products > .grid-product:is(.grid-product--id-883315510,.grid-product--id-883291754) {order:var(--mh-ranking,0)!important}
+  body#ecwid_body.mobile .ec-store__search-page .grid__products::before {
+    display:var(--mh-separator,none)!important;content:var(--mh-related,none)!important;
+    grid-column:1/-1!important;order:-1!important;text-align:left;color:#fff;
+    border-top:1px solid #ffffff30;padding:16px 8px 2px;font:600 17px/1.4 Sora,Arial,sans-serif;
+  }
+  body#ecwid_body.mobile .ec-store__search-page:has(.breadcrumbs__link:is([href$="keyword=Crown+Charcoal" i],[href$="keyword=Crown%20Charcoal" i])) [data-magma-search32-created="panel"] h2 {font-size:0!important}
+  body#ecwid_body.mobile .ec-store__search-page:has(.breadcrumbs__link:is([href$="keyword=Crown+Charcoal" i],[href$="keyword=Crown%20Charcoal" i])) [data-magma-search32-created="panel"] h2::before {content:"Crown Charcoal";font-size:16px!important;}
+  @media(max-width:559px) {
+    body#ecwid_body.mobile .ec-store .magma-category-v81:has(img[alt="All Products Category Image"]) {
+      margin:0 auto 12px!important;gap:10px!important;padding:12px!important;flex-direction:column!important;
+    }
+    body#ecwid_body.mobile .ec-store .magma-category-v81:has(img[alt="All Products Category Image"]) > div {
+      padding:0!important;border-left:none!important;flex:0 0 auto!important;width:100%!important;text-align:center!important;
+    }
+    body#ecwid_body.mobile .ec-store .magma-category-v81:has(img[alt="All Products Category Image"]) > div + div::before {
+      display:block!important;content:""!important;margin:0 auto 9px!important;width:52px!important;height:2px!important;background:#ff1044!important;
+    }
+    body#ecwid_body.mobile .ec-store .magma-category-v81 img[alt="All Products Category Image"] {max-height:65px!important}
+    body#ecwid_body.mobile .ec-store .magma-category-v81:has(img[alt="All Products Category Image"]) p {line-height:1.45!important;font-size:13px!important}
+    /* The native buttons carry inline important widths. Extend the touch surface
+       into the card padding without taking space away from the view link. */
+    body#ecwid_body.mobile .ec-store .grid-product [data-magma-signature-cart-row] > [data-magma-signature-native]:not(:disabled) {
+      position:relative!important;overflow:visible!important;
+    }
+    body#ecwid_body.mobile .ec-store .grid-product [data-magma-signature-cart-row] > [data-magma-signature-native]:not(:disabled)::after {
+      content:""!important;position:absolute!important;inset:-4px -6px -4px -3px!important;
+      background:none!important;pointer-events:auto!important;
+    }
+  }
+}
+@media(max-width:519px) {
+  @layer mhProductPhotos {
+    body#ecwid_body.mobile .ec-store__search-page .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) {
+      grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    }
+    body#ecwid_body.mobile .ec-store__search-page .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) > .grid-product {
+      width:100%!important;max-width:100%!important;margin-inline:0!important;
+    }
+  }
+}
+@layer mhProductPhotos {
+  body#ecwid_body.mobile .ec-store__search-page .ec-filter--attribute-Brand {--mh-facet:"Brand"}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filter--category {--mh-facet:"Category"}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filter--price {--mh-facet:"Price"}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filter--sortby {--mh-facet:"Sort by"}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filter__name-inner .form-control__select-text:empty::before {content:var(--mh-facet,none)!important;color:white!important;font-size:14px!important}
+  body#ecwid_body.mobile .ec-store__search-page :is(.filters-sticky-bar,.filters-button-container,.filter-section-sticky-bar) .form-control__button-text:empty::before {content:"Show results"!important;color:white!important;font-size:14px!important}
+}
+@media(max-width:519px) {
+  @layer mhProductPhotos {
+    body#ecwid_body.mobile .ec-store .grid-product [data-magma-signature-cart-row] > [data-magma-signature-native][style*="30px"] {
+      scale:1.2 1.16!important;translate:1px 0!important;
+    }
+    body#ecwid_body.mobile .ec-store .grid-product [data-magma-signature-cart-row] > [data-magma-signature-native][style*="30px"]::after {inset:0!important}
+  }
+}
