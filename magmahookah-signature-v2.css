@@ -3159,9 +3159,9 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
   body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="nameAsc"]:checked) {--mh-order:"A – Z"}
   body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="nameDesc"]:checked) {--mh-order:"Z – A"}
   body#ecwid_body.mobile .ec-store__search-page .grid-sort__item--sortby:has(option[value="addedTimeDesc"]:checked) {--mh-order:"Newest"}
-  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search .ec-filter__body {display:none!important}
-  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search .ec-filter__items-applied {display:block!important;white-space:normal!important}
-  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search .ec-filter__head .form-control {display:none!important}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search.ec-filter--applied .ec-filter__body {display:none!important}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search.ec-filter--applied .ec-filter__items-applied {display:block!important;white-space:normal!important}
+  body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search.ec-filter--applied .ec-filter__head .form-control {display:none!important}
   @media(min-width:520px) {
     body#ecwid_body.mobile .ec-store__search-page .grid__wrap:has(.ec-filters--inline.ec-filters--opened) .grid__products {
       grid-template-columns:repeat(2,minmax(0,1fr))!important;
@@ -3209,10 +3209,10 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
 }
 @media(max-width:519px) {
   @layer mhProductPhotos {
-    body#ecwid_body.mobile .ec-store__search-page .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) {
+    body#ecwid_body.mobile .ec-store__search-page:has(.breadcrumbs__link:is([href$="keyword=Crown+Charcoal" i],[href$="keyword=Crown%20Charcoal" i])):has(#ec-products-sort option[value="relevance"]:checked) .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) {
       grid-template-columns:repeat(2,minmax(0,1fr))!important;
     }
-    body#ecwid_body.mobile .ec-store__search-page .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) > .grid-product {
+    body#ecwid_body.mobile .ec-store__search-page:has(.breadcrumbs__link:is([href$="keyword=Crown+Charcoal" i],[href$="keyword=Crown%20Charcoal" i])):has(#ec-products-sort option[value="relevance"]:checked) .grid__products:has(>.grid-product--id-883315510:first-child + .grid-product--id-883291754 + .grid-product) > .grid-product {
       width:100%!important;max-width:100%!important;margin-inline:0!important;
     }
   }
