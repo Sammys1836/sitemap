@@ -3028,3 +3028,23 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
     }
   }
 }
+
+/* On SATYR category grids the heading already identifies the brand.
+   Leave search, related products and the original catalog names intact. */
+@layer mhProductPhotos {
+  .ec-store:is(.ec-store__category-page--204798011, .ec-store__category-page--204797766,
+               .ec-store__category-page--204797021, .ec-store__category-page--204797767) .grid__products .grid-product__title-inner[data-mh-secondary="SATYR Aroma Collection"]::after {
+      content: "Aroma Collection" !important;
+      content: "Aroma Collection" / "" !important;
+    }
+  .ec-store:is(.ec-store__category-page--204798011, .ec-store__category-page--204797766,
+               .ec-store__category-page--204797021, .ec-store__category-page--204797767) .grid__products .grid-product__title-inner[data-mh-secondary="SATYR Brilliant Collection"]::after {
+      content: "Brilliant Collection" !important;
+      content: "Brilliant Collection" / "" !important;
+    }
+  .ec-store:is(.ec-store__category-page--204798011, .ec-store__category-page--204797766,
+               .ec-store__category-page--204797021, .ec-store__category-page--204797767) .grid__products .grid-product__title-inner[data-mh-secondary="SATYR Old School Collection"]::after {
+      content: "Old School Collection" !important;
+      content: "Old School Collection" / "" !important;
+    }
+}
