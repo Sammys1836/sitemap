@@ -3114,8 +3114,18 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
       html#ecwid_html body#ecwid_body.mobile .ec-store:is(.ec-store__category-page,.ec-store__search-page) .grid__products > .grid-product .grid-product__button .form-control__button {
         min-height: 44px !important;
       }
+      html#ecwid_html body#ecwid_body.mobile .ec-store:is(.ec-store__category-page,.ec-store__search-page) .grid__products > .grid-product [data-magma-signature-cart-row] > a.magma-signature-view {
+        font-size: clamp(11px, 1.7vw, 14px) !important;
+        min-height: 44px !important;
+      }
+    }
+  }
+}
+
+@media screen and (max-width: 1024px) and (pointer: coarse) {
+  @layer mhProductPhotos {
       /* Keep the store's native Buy Now control visible while the paired controls load. */
-      html#ecwid_html body#ecwid_body.mobile .ec-store:is(.ec-store__category-page,.ec-store__search-page) .grid__products > .grid-product .grid-product__buy-now .form-control:not([data-magma-signature-cart-row]) > button.form-control__button:not([data-magma-signature-native]):not(:disabled)::before {
+      html#ecwid_html body#ecwid_body.mobile .ec-store:is(.ec-store__category-page,.ec-store__search-page) .grid__products > .grid-product .grid-product__buy-now .form-control:not([data-magma-signature-cart-row]) > button.form-control__button.form-control__button--icon-center:not([data-magma-signature-native]):not(:disabled)::before {
         content: "" !important;
         display: inline-block !important;
         vertical-align: middle !important;
@@ -3123,10 +3133,5 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
         height: 21px !important;
         background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6f4f1' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h3l2.5 12h11l3-9H6'/%3E%3Ccircle cx='9' cy='20' r='1'/%3E%3Ccircle cx='18' cy='20' r='1'/%3E%3C/svg%3E") center/contain no-repeat !important;
       }
-      html#ecwid_html body#ecwid_body.mobile .ec-store:is(.ec-store__category-page,.ec-store__search-page) .grid__products > .grid-product [data-magma-signature-cart-row] > a.magma-signature-view {
-        font-size: clamp(11px, 1.7vw, 14px) !important;
-        min-height: 44px !important;
-      }
-    }
   }
 }
