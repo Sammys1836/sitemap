@@ -3000,3 +3000,29 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
 
   }
 }
+
+/* Compact names for narrow mobile product cards. Keep long names readable. */
+@media (max-width: 480px) {
+  @layer mhProductPhotos {
+    body#ecwid_body.mobile .ec-store .grid-product .grid-product__title {
+      overflow: clip !important;
+    }
+    body#ecwid_body.mobile .ec-store .grid-product .grid-product__title-inner[data-mh-primary]::before,
+    body#ecwid_body.mobile .ec-store .grid-product .grid-product__title-inner:not([data-mh-primary]):not(.magma-stage21-title),
+    body#ecwid_body.mobile .ec-store .grid-product .magma-stage21-brand {
+      font-size: 11px !important;
+      line-height: 15px !important;
+      min-height: 0 !important;
+      height: auto !important;
+      letter-spacing: -.35px !important;
+      margin: 0 -12% 2px !important;
+      width: 124% !important;
+      max-width: none !important;
+      transform-origin: center !important;
+      transform: scaleX(.80645) !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+      text-wrap: balance !important;
+    }
+  }
+}
