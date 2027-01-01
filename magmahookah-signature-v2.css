@@ -3163,7 +3163,7 @@ body#ecwid_body.mobile .ec-store .grid-product .grid-product__title:has([data-mh
   body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search.ec-filter--applied .ec-filter__items-applied {display:block!important;white-space:normal!important}
   body#ecwid_body.mobile .ec-store__search-page .ec-filters--inline .ec-filter--search.ec-filter--applied .ec-filter__head .form-control {display:none!important}
   @media(min-width:520px) {
-    body#ecwid_body.mobile .ec-store__search-page .grid__wrap:has(.ec-filters--inline.ec-filters--opened) .grid__products {
+    html#ecwid_html body#ecwid_body.mobile .ec-store__search-page .grid__wrap:has(.ec-filters--inline.ec-filters--opened) .grid__products {
       grid-template-columns:repeat(2,minmax(0,1fr))!important;
     }
     html#ecwid_html body#ecwid_body.mobile .ec-store__search-page .grid__wrap:has(.ec-filters--inline.ec-filters--opened) .grid__products > .grid-product {width:100%!important;max-width:100%!important}
